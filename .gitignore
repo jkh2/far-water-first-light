@@ -1,0 +1,5 @@
+node_modules/
+camps.json*
+.explorer-*.json
+.env*
+*.log
