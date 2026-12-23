@@ -516,6 +516,13 @@ window.addEventListener('keydown', (e) => {
   }
   pressed[k] = true
 })
+// Many games crouch with Ctrl, and Ctrl+W closes a browser tab. If someone is
+// crouching when the page is told to close, let the browser ask them first.
+window.addEventListener('beforeunload', (e) => {
+  if (!pressed.control) return
+  e.preventDefault()
+  e.returnValue = ''
+})
 window.onkeyup = (e) => delete pressed[e.key.toLowerCase()]
 window.onblur = () => {
   look.release()

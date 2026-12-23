@@ -65,7 +65,7 @@ On touchscreens, drag the scenery to look and use the left stick to move. Push i
 
 **Walk through the firs.** Aim for the tree beside the first orange flag. A head-on approach stops at the bark, even at a sprint or during a jump. Approach off-center and you can slide around it. Low branches and thick grass slow you down. The third-person camera pulls in near trunks. Pitch on flat, dry ground clear of trees.
 
-**Go below the surface.** Swim north from First Light into deep water. Hold C to dive. The view switches to first person and shows depth and air. A full breath gives you 30 seconds. Hold Space to surface, then wait for your air to refill. Running out returns you to camp. Use C for movement in browsers where Ctrl+W closes the tab.
+**Go below the surface.** Swim north from First Light into deep water. Hold C to dive. The view switches to first person and shows depth and air. A full breath gives you 30 seconds. Hold Space to surface, then wait for your air to refill. Running out returns you to camp. Crouch with C. Ctrl works too, but Ctrl+W closes a browser tab, so the browser will ask before leaving if you were crouching with Ctrl.
 
 **Make the view comfortable.** Press O or open **? → Settings**. High supports up to 2560 × 1440 on a hardware-accelerated desktop. The working performance target is a desktop RTX 3060 at 1080p. We still need measurements on that card. Try a wider field of view, a slower turn or inverted vertical look. For a lighter workload, select Light and lower render scale. Reset defaults restores the original controls and graphics without moving camp.
 
