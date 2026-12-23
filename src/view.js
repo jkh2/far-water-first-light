@@ -13,7 +13,7 @@ import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
 import { spawn, campSite, seat, drinkable, tick } from './shared.js'
 import * as T from 'three'
-import { height, noise, clamp, biome, points, food, ramp } from './land.js'
+import { height, noise, clamp, biome, points, food, ramp, onLoch } from './land.js'
 import { sky, water, uniforms as U } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
@@ -618,7 +618,9 @@ function drawMap() {
     c.fillStyle = color
     c.fillText(s, x / 2 - px + 255, z / 2 - pz + 215)
   }
-  for (let [n, x, z] of points) mark(x + 15, z - 25, n)
+  // The loch's name sits on its water; every other name sits by its lookout.
+  for (let [n, x, z] of points)
+    n === 'Loch Sentinel' ? mark(-400, 190, n) : mark(x + 15, z - 25, n)
   for (let it of near) mark(it.x, it.z, '◆', '#ff9a38')
   for (let { data } of peers.values())
     mark(data.x, data.z, data.name, '#abfbff')
@@ -641,7 +643,9 @@ function hud() {
     )[0]
   show(
     'region',
-    Math.hypot(x - closest[1], z - closest[2]) > 300
+    onLoch(x, z)
+      ? 'Loch Sentinel'
+      : Math.hypot(x - closest[1], z - closest[2]) > 300
       ? 'Backcountry'
       : closest[0],
   )

@@ -1,4 +1,4 @@
-import { height, creek, biome } from './land.js'
+import { height, creek, biome, onLoch } from './land.js'
 import { forest } from './forest.js'
 
 // What a visitor standing at (x, z) could notice without a screen: nearby
@@ -21,8 +21,9 @@ export function flowing(x, z) {
 }
 
 // Nearest water surface within `reach` metres, sampled on rings 2 m apart.
+const named = (x, z) => (onLoch(x, z) ? { name: 'Loch Sentinel' } : {})
 export function nearestWater(x, z, reach = 40) {
-  if (height(x, z) < 0) return { distance: 0, bearing: null, toward: 'here', flowing: flowing(x, z) }
+  if (height(x, z) < 0) return { distance: 0, bearing: null, toward: 'here', flowing: flowing(x, z), ...named(x, z) }
   for (let r = 2; r <= reach; r += 2) {
     const n = Math.max(16, Math.ceil(r * 1.6))
     let best = null
@@ -32,7 +33,7 @@ export function nearestWater(x, z, reach = 40) {
         dz = -Math.cos(a) * r
       if (height(x + dx, z + dz) < 0) {
         const b = bearing(dx, dz)
-        if (!best) best = { distance: r, bearing: Math.round(b), toward: direction(b), flowing: flowing(x + dx, z + dz) }
+        if (!best) best = { distance: r, bearing: Math.round(b), toward: direction(b), flowing: flowing(x + dx, z + dz), ...named(x + dx, z + dz) }
       }
     }
     if (best) return best

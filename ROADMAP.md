@@ -9,7 +9,7 @@ This is a working proposal. A checked item describes the current build. Open wor
 ## First Light · Playable baseline
 
 - [x] Sample a common landscape by world coordinate. Stream 96 m tiles in five levels of detail as explorers travel.
-- [x] Explore a lake, creek, fir woods, steppe, wildflower meadows, ridges and snowfields. Travel to six named locations.
+- [x] Explore a lake, creek, fir woods, steppe, wildflower meadows, ridges and snowfields. Travel to seven named locations, one of them found and named by an explorer: Loch Sentinel.
 - [x] Walk, jump, crouch, climb and swim with a visible avatar, free mouse look, touch controls and first-person view.
 - [x] Dive, track depth and remaining breath, surface and recover air. Use the same water rules from a visiting Home.
 - [x] Tune field of view, sensitivity, inverted look and render scale independently of camp saves.
@@ -53,7 +53,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 - [x] Give everyone in a room the same clock, moving sun, cloud drift and moonlit nights. Share day, hour and phase with visiting Homes. Keep the clock through host restarts.
 - [ ] Walk the route at night with the interface hidden. Check reflected stars, the path through the firs and how easily a visitor finds the tent. Let dawn burn through mist above the lake. Add long evening shadows.
-- [ ] Give a tent a small optional campfire, a warm pool of light and a seat. Let its owner decide whether it can be seen from afar.
+- [x] Light a campfire by hand, feed it with friends, sit facing it, and see it from across the water after dark. A cold ring waits beside the welcome porch, and anyone can build another.
+- [ ] Let a fire’s owner decide whether it can be seen from afar.
 - [x] Sit on the shore or a deck. Follow the warm glow of a tent or lantern rail through the trees after dusk.
 - [ ] Add a wave. Make the fire and the sky agree between connected clients.
 

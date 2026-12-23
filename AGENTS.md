@@ -22,7 +22,7 @@ For code work, check the latest main branch first. Use a focused branch and desc
 
 | Area | Starting point |
 | --- | --- |
-| Seed 947, elevation, biomes, six lookouts, food | [src/land.js](src/land.js) |
+| Seed 947, elevation, biomes, seven lookouts, Loch Sentinel, food | [src/land.js](src/land.js) |
 | Seeded fir placement, trunk contact, branch resistance and camera clearance | [src/forest.js](src/forest.js) and [src/contact.js](src/contact.js) |
 | Terrain mesh levels, trees and grass shaders | [src/flora.js](src/flora.js) and [src/meadow.js](src/meadow.js) |
 | Room time, sky phases and private previews | [src/clock.js](src/clock.js) |

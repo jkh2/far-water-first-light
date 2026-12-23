@@ -345,6 +345,31 @@ test('A visiting Home can hear the creek at Willow Run and the lake from First L
   assert.deepEqual(senses(63, 70), senses(63, 70))
 })
 
+import { onLoch } from './src/land.js'
+test('Loch Sentinel is one lake, and no other water borrows its name', () => {
+  // Follow the water outward from the middle, 8 m at a time.
+  const reached = new Set(), next = [[-50, 31]]
+  while (next.length) {
+    const [i, j] = next.pop(), k = i + ',' + j
+    if (reached.has(k) || height(i * 8, j * 8) >= 0) continue
+    reached.add(k)
+    assert(onLoch(i * 8, j * 8), 'unnamed water at ' + k)
+    next.push([i + 1, j], [i - 1, j], [i, j + 1], [i, j - 1])
+  }
+  assert(reached.size > 8000)
+  let named = 0
+  for (let i = -200; i <= 60; i++)
+    for (let j = -60; j <= 110; j++) if (onLoch(i * 8, j * 8)) named++
+  assert(Math.abs(named - reached.size) <= reached.size * 0.002, named + ' named, ' + reached.size + ' reached')
+  for (const [x, z] of [[0, -24], [-110, -120], [46, 0], [-117, 129]]) assert(!onLoch(x, z))
+  // Someone standing on its near shore learns what they are looking at.
+  const [, x, z] = points.find((p) => p[0] === 'Loch Sentinel')
+  const { water } = senses(x, z)
+  assert.equal(water.name, 'Loch Sentinel')
+  assert(water.distance <= 40)
+  assert.equal(senses(0, 0).water.name, undefined)
+})
+
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 test('The walking tools take one Home to Willow Run and bring a friend beside it', async () => {

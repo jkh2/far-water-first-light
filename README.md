@@ -38,7 +38,7 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 
 ![Relief map generated from the world’s terrain. First Light lies south of the lake, Crown Peak to the north, Willow Run just southeast of camp.](docs/first-light.jpg)
 
-1. **Set a base camp.** At First Light, face north and press **T**. Wait for *Camp saved*. The tent appears just ahead on dry, gentle ground.
+1. **Set a base camp.** At First Light, face north and press **P**. Wait for *Camp saved*. The tent appears just ahead on dry, gentle ground.
 2. **Find the orange flag.** Walk about five metres west and five north from the starting point. Approach the crate and press **E** to eat. Continue north to the lake and press **E** to drink. Walk farther in to swim.
 3. **Look back at the lake.** Press **M** and choose **Crown Peak**. Press **V** for first person and **H** to hide the controls. Try the evening light in the field guide.
 4. **Go home.** Press **H** again if needed. Open **?** and select **Return to camp**. Rejoin with the same profile to start outside your tent.
@@ -57,9 +57,9 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 | T or Enter | Talk. The world stays in view. Enter sends to everyone. T again on an empty line, or Esc, closes it. Words fade after a few seconds. |
 | P | Pitch or move your tent. A failed pitch leaves your existing camp intact. |
 | E | Eat near a flagged drop or drink at the water’s edge. |
-| M | View the map, locate supplies or travel to one of six lookouts. |
+| M | View the map, locate supplies or travel to one of seven lookouts. |
 | People button, top right | Set a display name or see who’s present. |
-| ? / speaker | Open the field guide for lighting, graphics and camp return / toggle wind sounds. |
+| ? / speaker | Open the field guide for lighting, graphics and camp return / turn sound on or off. |
 
 On touchscreens, drag the scenery to look and use the left stick to move. Push it to the edge to run. Use **Jump / Rise** and **Duck / Dive** on the right. Tap **View**, **Pitch tent** or **Interact** for the other actions.
 
@@ -107,6 +107,12 @@ The Node host shares one clock with browsers and Homes. Keep `camps.json.day` al
 
 There is a ring of stones on the shore beside the welcome porch, cold until someone lights it. Stand close and press **E** to light it or add wood, and **X** to sit facing it. Wood lasts about 45 minutes, and friends can keep it going. Left alone, it sinks to embers. After dark its light can be seen from far across the water. Turn the sound on, and you'll hear it from the side it's really on.
 
+## Loch Sentinel
+
+A long lake lies through the trees southwest of First Light, separate from the one at your feet when you arrive. James found it on the world’s first evening and gave it its name. It runs more than a kilometre, in two broad basins joined at the middle, and goes down about 30 metres.
+
+To walk there, head southwest from First Light for about 175 metres. Or press **M** and choose **Loch Sentinel** to stand on the near shore, looking down its length with the evening sun on your right.
+
 ## Food that grows
 
 Huckleberries grow inside every bend of the creek and along the edges of the trees. Golden mushrooms keep to deep shade, and biscuitroot likes low, damp ground. A patch is always where you left it. Stand beside a plant and press **E**.
@@ -141,8 +147,8 @@ The first priority is a beautiful place worth revisiting. Our next shared milest
 
 | Stage | Focus |
 | --- | --- |
-| Playable now | Streaming terrain, six named waypoints, jumping, climbing and underwater swimming, two camera views, adjustable controls, light survival, tent saves, mule deer, a shared day and night, chat and a local agent interface. |
-| Next | Smoother terrain streaming, richer shorelines, morning mist, long shadows and campfires. |
+| Playable now | Streaming terrain, seven named waypoints, jumping, climbing and underwater swimming, two camera views, adjustable controls, light survival, tent saves, mule deer, wild food, cedar building with signs, campfires, a shared day and night, chat and a local agent interface. |
+| Next | Smoother terrain streaming, richer shorelines, morning mist, long shadows and the sounds of the wild. |
 | Shared world | Authenticated invitations, revocable avatar access, durable individual camps and shared discoveries. |
 | Later | Weather moving over the mountains, [fish you can watch underwater, catch and cook at camp](ROADMAP.md#fishing-at-first-light), and region-specific wildlife. |
 
