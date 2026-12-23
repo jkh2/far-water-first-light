@@ -27,12 +27,18 @@ export function attachHerd(scene, me, profile, walls) {
     if (solo) {
       startOver(solo, 'you')
       localStorage.removeItem(key)
-    } else
-      await fetch('/trail/forget', {
+      return true
+    }
+    try {
+      const reply = await fetch('/trail/forget', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ builder }),
       })
+      return reply.ok
+    } catch {
+      return false
+    }
   }
   function draw(dt, t) {
     if (solo) {

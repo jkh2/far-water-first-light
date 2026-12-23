@@ -86,6 +86,11 @@ export function deer({ kind, mark }) {
       )
   }
   mesh(neck, head)
+  // Where the muzzle is, for anyone checking that it reaches the water.
+  const nose = new T.Object3D()
+  nose.name = 'nose'
+  nose.position.set(0, 0.45, -0.482)
+  neck.add(nose)
 
   const legs = []
   for (const [x, z] of [
@@ -120,14 +125,15 @@ export function deer({ kind, mark }) {
         ? -2.05 + 0.05 * Math.sin(t * 5 + d.id)
         : bounding
           ? -0.12
-          : d.mood === 'watching'
+          : d.mood === 'watching' || d.mood === 'alert'
             ? 0.12
             : -0.35
     nod += (want - nod) * (1 - Math.exp(-dt * 3.2))
     neck.rotation.x = nod
     // Lower the shoulders into the grass as the head goes down.
     const reach = Math.max(0, Math.min(1, (-nod - 0.5) / 1.5))
-    neck.position.set(0, 1 - 0.27 * reach, -0.42 - 0.07 * reach)
+    const bow = d.mood === 'drinking' ? 0.33 : 0.27
+    neck.position.set(0, 1 - bow * reach, -0.42 - 0.07 * reach)
     tail.rotation.x = bounding ? -1.5 : 0.18 * Math.max(0, Math.sin(t * 2.7 + d.id * 4)) ** 12
     if (bounding) {
       // All four feet leave and land together.

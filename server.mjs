@@ -71,7 +71,7 @@ function settle() {
   stepHerd(herd, visitors, dt)
 }
 setInterval(settle, 250).unref()
-setInterval(() => {
+function keepMemory() {
   const next = JSON.stringify(remembered(herd))
   if (next === memory) return
   writeFileSync(
@@ -81,7 +81,14 @@ setInterval(() => {
   )
   renameSync(wildlifeFile + '.tmp', wildlifeFile)
   memory = next
-}, 2000).unref()
+}
+setInterval(keepMemory, 2000).unref()
+// Say it is done only once it would survive a restart.
+function startOver(trail) {
+  forget(herd, trail)
+  keepMemory()
+  return 'The animals no longer know you'
+}
 let revision = randomUUID()
 function version() {
   return revision
@@ -328,8 +335,7 @@ function agent(d) {
         result = 'Spoke'
         break
       case 'forget':
-        forget(herd, p.trail)
-        result = 'The animals no longer know you'
+        result = startOver(p.trail)
         break
       case 'leave':
         people.delete(p.id)
@@ -435,8 +441,7 @@ const server = http.createServer(async (req, res) => {
         })
       }
       if (req.url === '/trail/forget') {
-        forget(herd, trailId(builderId(d)))
-        return send({ result: 'The animals no longer know you' })
+        return send({ result: startOver(trailId(builderId(d))) })
       }
       if (req.url === '/trail/build') {
         const owner = builderId(d)

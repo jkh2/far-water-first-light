@@ -116,9 +116,14 @@ for (const key of ['fov', 'sensitivity', 'resolution']) {
 $('invert').onchange = (e) =>
   applyPreferences({ ...prefs, invert: e.target.checked })
 $('forget').onclick = async () => {
-  await herd.forget(bench.builder)
-  toast('The animals no longer know you', 3)
+  const done = await herd.forget(bench.builder)
   dial.close()
+  toast(
+    done
+      ? 'The animals no longer know you'
+      : 'That did not go through · Try again',
+    3,
+  )
 }
 $('defaults').onclick = () => applyPreferences(preferences({}, defaultHigh))
 reflectPreferences()

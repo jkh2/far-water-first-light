@@ -1,6 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { height } from './src/land.js'
+import { deer } from './src/deer.js'
 import { createHerd, stepHerd, sightings, remembered, flightDistance, inView, forget, herdView, meadow, wary } from './src/wildlife.js'
 
 const nearest = (herd, v) => Math.min(...herd.deer.map((d) => Math.hypot(d.x - v.x, d.z - v.z)))
@@ -27,11 +28,11 @@ test('Unwatched, the herd grazes, goes down to the creek to drink, and comes hom
   let farthest = 0
   run(herd, [], 1500, () => {
     for (const d of herd.deer) {
-      assert(height(d.x, d.z) > 0.6)
+      assert(height(d.x, d.z) > (d.errand || drank.has(d.id) ? -0.06 : 0.6))
       farthest = Math.max(farthest, Math.hypot(d.x - meadow.x, d.z - meadow.z))
       if (d.mood === 'drinking') {
         drank.add(d.id)
-        assert(height(d.x + 2, d.z) < 0.75, 'drinks at the water')
+        assert(Math.abs(height(d.x, d.z)) < 0.12, 'stands at the shoreline')
       }
     }
   })
@@ -39,6 +40,58 @@ test('Unwatched, the herd grazes, goes down to the creek to drink, and comes hom
   assert(farthest > 40 && farthest < 110, 'farthest ' + farthest)
   run(herd, [], 400, () => !herd.deer.every((d) => Math.hypot(d.x - meadow.x, d.z - meadow.z) < 30))
   assert(herd.deer.every((d) => Math.hypot(d.x - meadow.x, d.z - meadow.z) < 30))
+})
+
+test('A drinking muzzle reaches the water', () => {
+  const herd = createHerd(), models = new Map(), low = new Map()
+  let clock = 0
+  run(herd, [], 700, () => {
+    clock += 0.25
+    for (const d of herd.deer) {
+      if (d.mood !== 'drinking') continue
+      let m = models.get(d.id)
+      if (!m) models.set(d.id, (m = deer(d)))
+      m.position.set(d.x, height(d.x, d.z), d.z)
+      m.rotation.y = d.yaw
+      m.pose(d, 0.25, clock)
+      m.updateMatrixWorld(true)
+      const e = m.getObjectByName('nose').matrixWorld.elements
+      if (!low.has(d.id) || e[13] < low.get(d.id).y) low.set(d.id, { y: e[13], bed: height(e[12], e[14]) })
+    }
+  })
+  assert.equal(low.size, 5)
+  for (const [id, n] of low) {
+    assert(n.y > -0.06 && n.y < 0.09, `deer ${id} muzzle at ${n.y}`)
+    assert(n.bed < 0, `deer ${id} is over dry ground`)
+  }
+})
+
+test('Only the deer who sensed a visitor looks at them. The others look to her', () => {
+  // Astra's case: from (-56, 58) one still visitor is in view of the buck alone.
+  const herd = createHerd(), v = { key: 'edge', x: -56, z: 58 }
+  stepHerd(herd, [v], 0.25)
+  const inSight = herd.deer.filter((d) => inView(d.x, d.z, v.x, v.z))
+  assert.deepEqual(inSight.map((d) => d.kind), ['buck'])
+  assert.deepEqual(herd.deer.filter((d) => d.facing === 'edge').map((d) => d.kind), ['buck'])
+  const buck = inSight[0]
+  for (const d of herd.deer) {
+    if (d === buck) continue
+    assert.equal(d.mood, 'alert')
+    assert(Math.abs(Math.sin(d.yaw - Math.atan2(d.x - buck.x, d.z - buck.z))) < 1e-9)
+  }
+})
+
+test('One person in two tabs is one memory, and a fright outweighs stillness', () => {
+  const learn = (bodies) => {
+    const herd = createHerd()
+    run(herd, bodies.map((id) => ({ id, key: 'same', x: meadow.x, z: meadow.z + 42 })), 50)
+    return herd.known.get('same')
+  }
+  assert(learn(['a']) > 0.1)
+  assert.equal(learn(['a', 'b']), learn(['a']))
+  const herd = createHerd()
+  run(herd, [{ id: 'far', key: 'same', x: meadow.x, z: meadow.z + 45 }, { id: 'close', key: 'same', x: meadow.x, z: meadow.z + 5 }], 0.25)
+  assert.equal(herd.known.get('same'), -0.08)
 })
 
 test('A fawn keeps near its mother', () => {
@@ -176,7 +229,9 @@ test('A host shows people and Homes one herd, keeps its memory private, and lets
     await post('agent', { key, name: 'Quiet', action: 'join' })
     assert.match((await post('agent', { key, action: 'forget' })).result, /no longer know you/)
     await post('forget', { builder })
-    await wait(2300)
+    // Acknowledged means kept, even if the host stops this instant.
+    proc.kill()
+    await once(proc, 'exit')
     assert.deepEqual(JSON.parse(file()), { salt: kept.salt, known: [] })
   } finally {
     proc.kill()

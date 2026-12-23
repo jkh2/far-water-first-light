@@ -47,10 +47,11 @@ export function inView(ax, az, bx, bz) {
 }
 const heard = (d, pace) => d < 8 + 3 * Math.min(pace, 9)
 
-// Walk east from the meadow to the edge of the creek.
-function bank(home, z) {
+// Walk east from the meadow to where the ground meets the water at y = 0.
+function shoreline(home, z) {
   let x = home.x
-  while (x < home.x + 160 && height(x + 0.5, z) > 0.75) x += 0.5
+  while (x < home.x + 160 && height(x + 0.5, z) > 0) x += 0.5
+  while (height(x + 0.02, z) > 0) x += 0.02
   return { x, z }
 }
 
@@ -85,16 +86,21 @@ const passable = (x, z) => {
   const h = height(x, z)
   return h > 0.7 && h < 82
 }
+export const arrival = 0.1
 
 // Walk toward a heading, swinging wider if water or high ground is in the way.
-function step(d, dx, dz, speed, dt, walls) {
+// Climbing out of the shallows is always allowed. Only a drinker walks in.
+function step(d, dx, dz, speed, dt, walls, drinking = false) {
   const angle = Math.atan2(dx, dz),
-    ahead = Math.min(4, speed)
+    here = height(d.x, d.z),
+    ahead = drinking ? 0 : Math.min(4, speed),
+    clear = (x, z) => passable(x, z) || (drinking && height(x, z) > -0.05) || (height(x, z) > here && here < 0.8)
   for (const turn of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4]) {
     const a = angle + turn,
       sx = Math.sin(a),
       sz = Math.cos(a)
-    if (!passable(d.x + sx * ahead, d.z + sz * ahead) || !passable(d.x + sx * speed * dt, d.z + sz * speed * dt)) continue
+    if (!clear(d.x + sx * ahead, d.z + sz * ahead) && ahead) continue
+    if (!clear(d.x + sx * speed * dt, d.z + sz * speed * dt)) continue
     travel(d, sx * speed * dt, sz * speed * dt, walls)
     d.y = height(d.x, d.z)
     d.yaw = Math.atan2(-sx, -sz)
@@ -103,13 +109,15 @@ function step(d, dx, dz, speed, dt, walls) {
   }
 }
 
-// Notice who is around. Returns the visitor who sets the herd running, if any,
-// the one worth a look, and one who is keeping still in familiar company.
+// Notice who is around. A fright passes through the whole herd at once, but each
+// deer keeps its own account of whom it has personally seen or heard.
+// Returns the visitor who sets them running, if any.
 function notice(herd, visitors, dt) {
   const present = new Set()
-  let threat = null,
-    watched = null,
-    company = null
+  // One person is one memory, however many bodies or tabs they bring.
+  const lessons = new Map()
+  let threat = null
+  for (const deer of herd.deer) deer.sensed = null
   for (const v of visitors) {
     // Two tabs may share a profile. Track each body's pace on its own.
     const body = v.id ?? v.key
@@ -127,9 +135,11 @@ function notice(herd, visitors, dt) {
       margin = Infinity
     for (const deer of herd.deer) {
       const far = Math.hypot(v.x - deer.x, v.z - deer.z)
-      if (far > sight || far > Math.max(d, margin + 95)) continue
+      if (far > sight) continue
       // They act only on what one of them could have seen or heard.
       if (!heard(far, s.pace) && !inView(deer.x, deer.z, v.x, v.z)) continue
+      if (far < 60 && (!deer.sensed || far < deer.sensed.d))
+        deer.sensed = { key: v.key, x: v.x, z: v.z, d: far, pace: s.pace, familiar: f }
       d = Math.min(d, far)
       margin = Math.min(margin, far - flightDistance(f, s.pace, deer.room))
     }
@@ -137,20 +147,18 @@ function notice(herd, visitors, dt) {
     if (margin < 0) {
       if (!threat || margin < threat.margin) threat = { ...v, margin }
       // One fright is one memory, however long the chase that follows it.
-      if (herd.alarm <= 0) herd.known.set(v.key, Math.max(wary, f - (s.pace > 5 ? 0.15 : 0.08)))
-    } else if (herd.alarm <= 0) {
-      if (d < 60 && (!watched || d < watched.d)) watched = { ...v, d, pace: s.pace }
+      lessons.set(v.key, Math.min(lessons.get(v.key) ?? 0, s.pace > 5 ? -0.15 : -0.08))
+    } else if (s.pace < 0.6 && d < 75 && !lessons.has(v.key)) {
       // Stillness is the whole skill. About eight quiet minutes in their sight.
       // Hanging back earns exactly as much as coming close.
-      if (s.pace < 0.6 && d < 75) {
-        herd.known.set(v.key, Math.min(1, f + dt / 480))
-        if (f > 0.7 && s.pace < 0.2 && d < 40 && (!company || d < company.d))
-          company = { ...v, d, near: flightDistance(f, 0, 1.4) + 2 }
-      }
+      lessons.set(v.key, dt / 480)
     }
   }
+  if (herd.alarm <= 0)
+    for (const [key, change] of lessons)
+      herd.known.set(key, clamp((herd.known.get(key) || 0) + change, wary, 1))
   for (const body of herd.seen.keys()) if (!present.has(body)) herd.seen.delete(body)
-  return { threat, watched, company }
+  return threat
 }
 
 function wander(herd, d) {
@@ -180,7 +188,7 @@ function wander(herd, d) {
 }
 
 function tick(herd, visitors, dt) {
-  const { threat, watched, company } = notice(herd, visitors, dt)
+  const threat = notice(herd, visitors, dt)
   if (threat) {
     herd.alarm = between(herd, 3.5, 5)
     herd.from = { x: threat.x, z: threat.z }
@@ -191,7 +199,7 @@ function tick(herd, visitors, dt) {
   if (herd.alarm <= 0 && (herd.thirst -= dt) < 0) {
     herd.thirst = between(herd, 420, 780)
     for (const d of herd.deer) {
-      const spot = bank(herd.home, herd.home.z + (d.id - 2) * 3.2)
+      const spot = shoreline(herd.home, herd.home.z + (d.id - 2) * 3.2)
       d.errand = { ...spot, delay: between(herd, 0, 9), drink: between(herd, 20, 45), time: 240 }
       d.goal = null
     }
@@ -199,7 +207,8 @@ function tick(herd, visitors, dt) {
   // Curiosity comes and goes by itself. Good behaviour only makes it possible.
   herd.interest -= dt
   if (herd.interest < -45) herd.interest = between(herd, 120, 360)
-  const curious = company && herd.interest < 0
+  // Someone who has looked up at a visitor. The others notice her, not the visitor.
+  const lookout = herd.deer.find((d) => d.sensed && d.heed > 0)
 
   for (const d of herd.deer) {
     d.pace = 0
@@ -211,14 +220,16 @@ function tick(herd, visitors, dt) {
       step(d, d.x - herd.from.x, d.z - herd.from.z, d.kind === 'fawn' ? 9.8 : 10.4, dt, herd.walls)
       continue
     }
-    // Look up at a newcomer for a while, then get on with the day.
-    // Hurrying makes them look again.
-    d.heed = watched ? d.heed - dt * (watched.pace > 2 && d.heed > 0 ? 0.3 : 1) : Math.min(d.heed + dt, 8 + d.id)
-    if (watched && watched.pace > 2 && d.heed < -6) d.heed = between(herd, 4, 9)
-    if (watched && d.heed > 0) {
-      d.mood = 'watching'
-      d.facing = watched.key
-      d.yaw = Math.atan2(d.x - watched.x, d.z - watched.z)
+    // Look up at a newcomer for a while, then get on with the day. Hurrying makes
+    // them look again. A deer who has sensed nothing herself looks to the one who has.
+    const seen = d.sensed,
+      cue = seen || (lookout !== d && lookout)
+    d.heed = cue ? d.heed - dt * (seen?.pace > 2 && d.heed > 0 ? 0.3 : 1) : Math.min(d.heed + dt, 8 + d.id)
+    if (seen?.pace > 2 && d.heed < -6) d.heed = between(herd, 4, 9)
+    if (cue && d.heed > 0) {
+      d.mood = seen ? 'watching' : 'alert'
+      d.facing = seen ? seen.key : null
+      d.yaw = Math.atan2(d.x - cue.x, d.z - cue.z)
       continue
     }
     if (d.errand) {
@@ -228,7 +239,8 @@ function tick(herd, visitors, dt) {
       d.mood = 'grazing'
       if ((e.delay -= dt) > 0) continue
       if ((e.time -= dt) < 0) d.errand = null
-      else if (Math.hypot(dx, dz) > 1) step(d, dx, dz, 1.2, dt, herd.walls)
+      else if (Math.hypot(dx, dz) > arrival)
+        step(d, dx, dz, Math.min(1.2, Math.hypot(dx, dz) / dt), dt, herd.walls, Math.hypot(dx, dz) < 6)
       else {
         d.mood = 'drinking'
         d.yaw = -Math.PI / 2
@@ -236,11 +248,11 @@ function tick(herd, visitors, dt) {
       }
       continue
     }
-    if (d.bold && curious) {
-      const dx = company.x - d.x,
-        dz = company.z - d.z
-      d.facing = company.key
-      if (Math.hypot(dx, dz) > company.near) {
+    if (d.bold && herd.interest < 0 && seen && seen.familiar > 0.7 && seen.pace < 0.2 && seen.d < 40) {
+      const dx = seen.x - d.x,
+        dz = seen.z - d.z
+      d.facing = seen.key
+      if (seen.d > flightDistance(seen.familiar, 0, 1.4) + 2) {
         d.mood = 'approaching'
         step(d, dx, dz, 0.7, dt, herd.walls)
       } else {
@@ -277,6 +289,7 @@ const doing = {
   grazing: 'grazing',
   drinking: 'drinking',
   leaving: 'bounding away',
+  alert: 'looking where another deer is looking',
 }
 // What someone at (x, z) can see: behaviour, never the number behind it.
 export function sightings(herd, key, x, z) {
