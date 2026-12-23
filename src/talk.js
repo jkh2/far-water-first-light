@@ -7,7 +7,8 @@ const readMs = 12000,
 export function attachTalk({ box, log, form, line, view, say, hold }) {
   let active = false
   function open() {
-    if (active) return
+    // Already open but the keys went elsewhere? Take them back.
+    if (active) return line.focus()
     active = true
     hold()
     box.classList.add('open')

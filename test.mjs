@@ -934,6 +934,13 @@ test('T opens and closes the chat line, Enter sends, and a t inside a word is on
   talk.open()
   doc.on.pointerlockchange()
   assert(!talk.active, 'the browser took the first Escape')
+  // If the line is open but lost the keys, T must win them back, not go dead.
+  let focused = 0
+  line.focus = () => focused++
+  talk.open()
+  talk.open()
+  assert.equal(focused, 2)
+  assert.equal(held, 6, 'and it only settles the body once')
 })
 
 import { wording, signsNear, change as alter, publicPlan as shown } from './src/build.js'

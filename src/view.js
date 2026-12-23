@@ -713,6 +713,8 @@ const talk = attachTalk({
   line: $('line'),
   view,
   hold() {
+    // A hidden line can't take the keys, so talking brings the screen back.
+    $('ui').hidden = false
     // Stop where you are. Sitting stays sitting.
     jumpPending = false
     pressed = {}
