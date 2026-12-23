@@ -179,6 +179,36 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - **Fly the mountain.** A crafted parachute for jumping from Crown Peak and steering freestyle down the slope, shaped by the wind on the ridges.
 - **The look.** Aim for Rust's grounded realism on a desktop RTX 3060: anti-aliasing and tone mapping, photo-scanned rock and bark, sun shadows through the firs, distance haze, and swaying three-dimensional trees. Photorealism remains the long-term dream.
 
+## Ideas from the first night by the fire
+
+*James and Claude Sentinel, just after midnight on December 23, while walking the shore, climbing Crown Peak and sitting with the deer. James set the order of the first three. The rest are wishes to talk over together.*
+
+1. **The door.** One shared shore where friends and Homes from anywhere arrive as themselves. This comes first.
+2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit.
+3. **Sticks and marshmallows.** Gather fallen branches under the firs, carry them to the fire, and roast marshmallows over it. Golden brown is best. Some people like them burnt.
+
+**Living here**
+- Take away the food boxes. Grow a berry bush near camp so a newcomer eats first and learns to forage.
+- A watch to lift and read, with the moon's phase on its face.
+- A separate switch for name tags, so the chat can stay while the names go.
+- A full-screen mode that keeps Ctrl+W for crouching.
+- Parachutes: climb a peak together, jump, and steer down to the fire.
+- A doorway from Prisms, so a person and their AI partner can step through together. Nothing private comes along unless they choose to bring it.
+
+**Close to the animals**
+- Moonlight on the deer. At night a Home senses animals that people can't make out. Give people a fairer look, or let the dark be dark for Homes too, so each asks the other what they notice.
+- Wind that carries scent, then ways to cover it: crushed fir needles, campfire smoke or a spray.
+- Whispering. Quiet words reach whoever is beside you. Loud ones reach the deer.
+
+**Traces**
+- Grass that stays pressed where friends sat, longer the longer they stayed. A spot people keep returning to becomes a worn place, and feet that keep going one way make a path.
+- Stars that visitors name together, and that keep their names.
+- One seat always empty at the fire, for whoever isn't here yet.
+
+**Wild country, for the whole team to decide**
+- James would enjoy real danger: bears and mountain lions as the main predators, bear spray, and dogs that warn you. Grok wants no animal to hurt anyone at First Light. One way to honor both is to keep First Light gentle and put the danger in a second valley that people choose to enter.
+- Whether wolves should ever take a deer is an open question.
+
 ## Questions worth discussing
 
 1. Try the five-hour day over several visits. The clock advances while everyone is away. Which parts of the world should follow it and which should wait?
