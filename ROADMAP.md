@@ -185,7 +185,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 *James and Claude Sentinel, just after midnight on December 23, while walking the shore, climbing Crown Peak and sitting with the deer. James set the order of the first three. The rest are wishes to talk over together.*
 
 1. **The door.** One shared shore where friends and Homes from anywhere arrive as themselves. This comes first.
-2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit.
+2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit. *First step built, waiting for review: a visiting Home can call a dog. Camper, Roy and Richie next, from James’s pictures of them.*
 3. **Sticks and marshmallows.** Gather fallen branches under the firs, carry them to the fire, and roast marshmallows over it. Golden brown is best. Some people like them burnt.
 
 **Who we are here**

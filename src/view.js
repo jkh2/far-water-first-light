@@ -1,6 +1,7 @@
 import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
+import { attachDogs } from './dogs.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
 import { workshop } from './workshop.js'
@@ -232,6 +233,7 @@ const bench = workshop(
   toast,
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls)
+const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
 let plant = null,
@@ -362,6 +364,8 @@ function interact() {
     save()
     origin = ''
     toast('Provisions collected · Food replenished', 2)
+  } else if (dogs.near()) {
+    offerHand()
   } else if (plant) {
     gather(plant)
   } else if (ring) {
@@ -370,6 +374,12 @@ function interact() {
     me.thirst = 100
     toast('Fresh water · Thirst quenched', 2)
   } else toast('Look for berries, an orange flag or the water’s edge', 3)
+}
+async function offerHand() {
+  try {
+    const res = await fetch('/trail/pet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+    toast((await res.json()).result, 3)
+  } catch {}
 }
 function rest() {
   if (Number.isFinite(me.sit)) {
@@ -756,11 +766,12 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife)
+    dogs.update(pack)
     wild.update(picked)
     setFires(list)
     online = true
@@ -855,6 +866,7 @@ function move(dt) {
   }
   bench.draw()
   herd.draw(dt, t)
+  dogs.draw(dt, t)
   greens.draw(me.x, me.z, wild.picked, Date.now())
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
   outside?.draw(me, clock.read())
@@ -995,6 +1007,7 @@ function draw(now) {
     crates.size,
     bench.stamp,
     herd.stamp,
+    dogs.stamp,
     greens.stamp,
     flicker,
   ].join('|')

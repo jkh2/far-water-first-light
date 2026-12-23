@@ -16,6 +16,7 @@ import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
   stepHerd,
+  inView,
   sightings,
   remembered,
   herdView,
@@ -33,6 +34,7 @@ import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
 import { senses, bearing, direction } from './src/senses.js'
 import { openVoices } from './voice.mjs'
+import { createDog, stepDog, pet, dogView, dogSeen, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json'
@@ -120,6 +122,55 @@ const trailId = (owner) =>
   createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
 let herdAt = Date.now(),
   memory = JSON.stringify(remembered(herd))
+// Dogs belong to an explorer, not to a body, and are there whenever they are.
+const dogFile = db + '.dogs',
+  named = new Map(existsSync(dogFile) ? JSON.parse(readFileSync(dogFile, 'utf8')) : []),
+  pack = new Map()
+const saveDogs = () => keep(dogFile, JSON.stringify([...named]))
+function callDog(owner, p, want) {
+  const name = nameOf(want)
+  if (!name) return named.has(owner) ? 'Your dog is ' + named.get(owner).name : 'You have no dog yet. Call one by name'
+  const d = pack.get(owner)
+  named.set(owner, { name })
+  saveDogs()
+  if (d) d.name = name
+  else fetchDog(owner, p)
+  return name + ' comes running'
+}
+function fetchDog(owner, p) {
+  // Out of the trees behind you, already at a run.
+  pack.set(owner, createDog({ name: named.get(owner).name, x: p.x + Math.sin(p.yaw) * 7, z: p.z + Math.cos(p.yaw) * 7, seed: parseInt(owner.slice(3, 9), 16) || 1 }))
+}
+function runDogs(dt) {
+  const here = new Set(),
+    rings = fireplaces(pieces)
+  for (const p of people.values()) {
+    if (!p.owner || !named.has(p.owner) || here.has(p.owner)) continue
+    here.add(p.owner)
+    if (!pack.has(p.owner)) fetchDog(p.owner, p)
+    const d = pack.get(p.owner),
+      last = d.last || p
+    const friend = { x: p.x, z: p.z, yaw: p.yaw, seated: Number.isFinite(p.sit), pace: dt > 0 ? Math.hypot(p.x - last.x, p.z - last.z) / dt : 0 }
+    d.last = { x: p.x, z: p.z }
+    const around = herd.deer
+      .map((a) => ({ id: 'deer', kind: 'deer', x: a.x, z: a.z, far: Math.hypot(a.x - d.x, a.z - d.z) }))
+      .filter((a) => a.far < 60 && inView(d.x, d.z, a.x, a.z))
+      .sort((a, b) => a.far - b.far)
+      .slice(0, 1)
+    for (const c of lately(elapsedMs(), d.x, d.z, 12000))
+      if (/wol/.test(c.heard)) {
+        const a = compass(c.toward)
+        around.unshift({ id: 'wolf', kind: 'wolf', x: d.x + Math.sin(a) * 50, z: d.z - Math.cos(a) * 50 })
+      }
+    stepDog(d, friend, around, { walls, fires: rings, floor: surface }, dt)
+  }
+  for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
+}
+const compass = (word) => (['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'].indexOf(word) * Math.PI) / 4
+function petDog(p) {
+  const near = [...pack.values()].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
+  return near ? pet(near, p) : 'There is no dog here'
+}
 function settle() {
   const now = Date.now(),
     dt = (now - herdAt) / 1000
@@ -132,6 +183,7 @@ function settle() {
     if (p.trail)
       visitors.push({ id, key: p.trail, x: p.x, z: p.z, under: p.under, seated: Number.isFinite(p.sit) })
   stepHerd(herd, visitors, dt)
+  runDogs(dt)
 }
 setInterval(settle, 250).unref()
 function keepMemory() {
@@ -469,6 +521,13 @@ function agent(d) {
         result = 'Spoke'
         break
       }
+      case 'dog':
+        p.owner = mine
+        result = callDog(mine, p, d.dog)
+        break
+      case 'pet':
+        result = petDog(p)
+        break
       case 'forget':
         result = startOver(p.trail)
         break
@@ -483,6 +542,7 @@ function agent(d) {
       default:
         throw Error('Unknown action')
     }
+  p.owner = mine
   people.set(p.id, p)
   settle()
   const { id, name, x, z, yaw, tent, hunger, thirst } = p
@@ -538,6 +598,10 @@ function agent(d) {
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
     wildlife: sightings(herd, p.trail, x, z),
+    dogs: [...pack]
+      .map(([owner, d]) => dogSeen(d, x, z, owner === mine))
+      .filter((d) => d.distance < 60)
+      .sort((a, b) => a.distance - b.distance),
     // Wild food in sight, nearest first. `eat` takes whatever is in reach.
     forage: ripeNear(picked, x, z, 25, now)
       .slice(0, 8)
@@ -618,6 +682,7 @@ const server = http.createServer(async (req, res) => {
           players,
           elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
+          dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),
           site: d.revision === version() ? undefined : site(who),
@@ -632,6 +697,11 @@ const server = http.createServer(async (req, res) => {
         const fire = fireNear(pieces, d.x, d.z)
         const result = fire ? tend(fires, fire.id, Date.now()) : 'No fire ring in reach'
         return send({ result, fires: burning() })
+      }
+      if (req.url === '/trail/pet') {
+        claim(d)
+        human(d)
+        return send({ result: petDog(d) })
       }
       if (req.url === '/trail/pick') {
         claim(d)

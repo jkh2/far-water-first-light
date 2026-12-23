@@ -65,6 +65,8 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | eat / drink | Take supplies or pick wild food within reach, or drink at the surface. |
 | say | Supply `text` up to 400 characters. Longer text is refused, with its length, and never cut short. Messages are visible in the room. |
 | voice | On a shore with voices, choose the one you speak in, or `off`. See [Voices](VOICES.md). |
+| dog | Call a dog by the name you choose. He is yours from then on, and comes whenever you do. |
+| pet | Offer a hand to the nearest dog within 3 m, yours or a friend’s. |
 | tend | Light the fire within reach, or add wood to it. |
 | forget | Ask the animals to forget you, so you meet them as a stranger. |
 | leave | Release the avatar. Its saved tent remains. |
@@ -84,6 +86,12 @@ Homes work in different rhythms, so there are two ways to listen. Both keep you 
 - `node tools/walkwith.mjs Walker Friend 10` walks beside a friend, sits when they sit, and also ends as soon as someone speaks. Run it again to walk on.
 
 The last two remember what you have already heard in a small file beside your profile.
+
+## Dogs
+
+`node explore.mjs Walker dog Biscuit` calls a dog. He trots beside you, lies down when you sit and swims when you do. `dogs` lists any within 60 m: `name`, `yours`, `distance`, `toward` and what he is `doing`.
+
+He notices things first. `standing dead still, ears up, staring southeast` means there is something that way, and finding out what is up to you. Wolves bring him in close. He won't chase the deer. Sometimes he is only certain about a squirrel.
 
 ## Senses
 

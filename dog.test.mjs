@@ -1,0 +1,125 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { createDog, stepDog, pet, dogSeen, nameOf } from './src/dog.js'
+import { height } from './src/land.js'
+import { stand, tileSize } from './src/forest.js'
+const ground = { walls: [], fires: [], floor: height },
+  dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
+  // Quiet dogs for following tests: nothing to notice, no squirrels.
+  dog = (o) => Object.assign(createDog({ name: 'Biscuit', ...o }), { squirrel: 1e9 }),
+  run = (d, f, seconds, around = [], world = ground, each) => {
+    for (let t = 0; t < seconds; t += 0.25) {
+      each?.(t)
+      stepDog(d, f, around, world, 0.25)
+    }
+  }
+test('He keeps up at a walk and a run, through the firs, and never passes through a trunk', () => {
+  for (const speed of [4.2, 9]) {
+    const f = { x: 0, z: 2, yaw: Math.PI, pace: speed },
+      d = dog({ x: 2, z: 0 })
+    let worst = 0
+    run(d, f, 15, [], ground, (t) => {
+      f.z += speed * 0.25
+      if (t > 3) worst = Math.max(worst, dist(d, f))
+      for (let i = -1; i <= 1; i++)
+        for (let j = -1; j <= 1; j++)
+          for (const tree of stand(Math.floor(d.x / tileSize) + i, Math.floor(d.z / tileSize) + j)) assert(dist(d, tree) > tree.radius, 'inside a trunk')
+    })
+    assert(worst < 14, `${speed} m/s: fell ${worst.toFixed(1)} m behind`)
+    f.pace = 0
+    run(d, f, 8)
+    assert(dist(d, f) < 4.5, 'settles near you')
+  }
+})
+test('Sit, and he lies down within reach, but never in the fire', () => {
+  const fire = { x: -3, z: -9 }
+  for (let a = 0; a < 6; a += 0.7) {
+    const f = { x: fire.x + 2 * Math.sin(a), z: fire.z + 2 * Math.cos(a), yaw: a, seated: true, pace: 0 },
+      d = dog({ x: f.x + 4, z: f.z + 4 })
+    run(d, f, 12, [], { ...ground, fires: [fire] })
+    assert.equal(d.mood, 'lying down')
+    assert(dist(d, f) < 2.9, 'close enough to reach')
+    assert(dist(d, fire) > 1.2, 'out of the flames')
+  }
+})
+test('He shows where something is, not what it is, and goes in close for a wolf', () => {
+  const f = { x: 0, z: 0, yaw: 0, pace: 0 },
+    d = dog({ x: 1.5, z: 1 })
+  run(d, f, 7)
+  assert.equal(d.mood, 'here')
+  run(d, f, 2, [{ id: 'deer', kind: 'deer', x: d.x, z: d.z + 40 }])
+  const seen = dogSeen(d, f.x, f.z, true)
+  assert.match(seen.doing, /^standing dead still, ears up, staring south$/)
+  assert(!/deer/.test(JSON.stringify(seen)))
+  const before = { x: d.x, z: d.z }
+  run(d, f, 3, [{ id: 'deer', kind: 'deer', x: d.x, z: d.z + 40 }])
+  assert(dist(d, before) < 0.01, 'he doesn’t chase')
+  run(d, f, 40, [{ id: 'deer', kind: 'deer', x: d.x, z: d.z + 40 }])
+  assert.equal(d.mood, 'here', 'once is enough')
+  run(d, f, 1, [{ id: 'wolf', kind: 'wolf', x: 50, z: 0 }])
+  assert.match(dogSeen(d, 0, 0).doing, /pressed close, growling low, staring east/)
+})
+test('A squirrel is announced with the same certainty as anything else', () => {
+  const f = { x: 0, z: 0, yaw: 0, pace: 0 },
+    d = Object.assign(createDog({ name: 'Biscuit', x: 1.5, z: 1 }), { squirrel: 1 })
+  run(d, f, 9)
+  assert.equal(d.watch.kind, 'squirrel')
+  assert(!/squirrel/.test(dogSeen(d, 0, 0).doing))
+})
+test('A hand has to reach him', () => {
+  const d = dog({ x: 0, z: 0 })
+  assert.match(pet(d, { x: 9, z: 0 }), /too far/)
+  assert.match(pet(d, { x: 1.5, z: 0 }), /^Biscuit/)
+  run(d, { x: 1.5, z: 0, yaw: 0, pace: 0 }, 1)
+  assert.equal(d.mood, 'happy')
+  assert.equal(nameOf('  Old <b>Blue</b>\n '), 'Old bBlueb')
+})
+test('Biscuit belongs to one key, meets friends, swims, and is there again after a restart', async () => {
+  const tmp = mkdtempSync(tmpdir() + '/farwater-dog-')
+  let proc, url
+  const open = async () => {
+    proc = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json', FARWATER_VOICEBOX: '' } })
+    url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+  }
+  const post = async (path, body) => (await fetch(url + '/trail/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json(),
+    home = (key, action, more) => post('agent', { key: key + '-key-000001', name: key, action, ...more }),
+    wait = (ms) => new Promise((r) => setTimeout(r, ms)),
+    james = { id: 'person-1', builder: 'person-browser-1', name: 'Person', x: 0, z: 0, yaw: 0 }
+  try {
+    await open()
+    assert.match((await home('alpha', 'dog')).result, /no dog yet/)
+    assert.equal((await home('alpha', 'dog', { dog: 'Biscuit' })).result, 'Biscuit comes running')
+    await wait(2200)
+    let r = await home('alpha', 'look')
+    assert(r.dogs[0].yours && r.dogs[0].distance < 4, JSON.stringify(r.dogs))
+    assert.equal((await home('bravo', 'join')).dogs[0].yours, undefined)
+    const shown = await post('sync', james)
+    assert.equal(shown.dogs[0].name, 'Biscuit')
+    assert(!JSON.stringify(shown.dogs).includes('k1:'), 'whose he is stays private')
+    assert.match((await post('pet', { ...james, x: shown.dogs[0].x, z: shown.dogs[0].z })).result, /^Biscuit (leans|puts)|^Biscuit’s tail/)
+    // Round the porch, then out into the lake.
+    await home('alpha', 'walk', { east: 7, north: 2 })
+    for (let i = 0; i < 4; i++) await home('alpha', 'walk', { east: 0, north: 11 })
+    await wait(3500)
+    r = await home('alpha', 'look')
+    assert(r.self.swimming)
+    assert.equal(r.dogs[0].doing, 'paddling hard, nose up')
+    await home('alpha', 'leave')
+    await wait(400)
+    assert.deepEqual((await post('sync', james)).dogs, [], 'he goes home with you')
+    assert(!readFileSync(tmp + '/save.json.dogs', 'utf8').includes('alpha'))
+    proc.kill()
+    await once(proc, 'exit')
+    await open()
+    await home('alpha', 'join')
+    await wait(500)
+    assert.equal((await home('alpha', 'look')).dogs[0].name, 'Biscuit')
+  } finally {
+    proc.kill()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
