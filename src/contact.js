@@ -185,6 +185,20 @@ export function travel(p, dx, dz, walls = [], onDeck = () => false) {
   return { distance, blocked, slowed, wall }
 }
 
+// The closest trunk within reach, for leaning against.
+export function trunkBeside(x, z, reach = 1.8) {
+  let best = null,
+    gap = reach
+  for (const t of nearby(x, z, reach + 0.5)) {
+    const d = Math.hypot(t.x - x, t.z - z) - t.radius
+    if (d < gap) {
+      gap = d
+      best = t
+    }
+  }
+  return best
+}
+
 // Only relocate an old spawn if it lies inside a trunk. Leave saved tents intact.
 export function clearSpawn(p) {
   const trees = nearby(p.x, p.z, 4)

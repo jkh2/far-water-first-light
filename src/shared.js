@@ -1,4 +1,4 @@
-import { tentFits, clearSpawn } from './contact.js'
+import { tentFits, clearSpawn, trunkBeside } from './contact.js'
 import { height, wet, food, biome, points, clamp } from './land.js'
 export function campSite(me) {
   let x = me.x - 2.5 * Math.sin(me.yaw),
@@ -32,11 +32,28 @@ export function drinkable(x, z) {
       return true
   return false
 }
+// Where a visitor would settle: back to the nearest trunk, facing away from it,
+// or right where they stand. `sit` holds the way the body faces while seated.
+export function seat(p) {
+  if (p.swimming || p.airborne || height(p.x, p.z) < 0.1) return null
+  const t = trunkBeside(p.x, p.z)
+  if (!t) return { x: p.x, z: p.z, sit: p.yaw, against: false }
+  const dx = p.x - t.x,
+    dz = p.z - t.z,
+    d = Math.hypot(dx, dz) || 1,
+    r = t.radius + 0.46
+  const x = t.x + (dx / d) * r,
+    z = t.z + (dz / d) * r
+  return { x, z, sit: Math.atan2(-dx, -dz), against: true }
+}
+// Sitting quietly should be able to last an evening, so needs nearly pause.
+export const resting = 0.05
 export function tick(v, dt, moving) {
+  if (Number.isFinite(v.sit)) dt *= resting
   v.thirst -= dt * (moving ? 0.094 : 0.04)
   v.hunger -= dt * (moving ? 0.069 : 0.032)
   if (v.thirst <= 0 || v.hunger <= 0) {
-    Object.assign(v, spawn(v.tent), { thirst: 100, hunger: 100 })
+    Object.assign(v, spawn(v.tent), { thirst: 100, hunger: 100, sit: null })
     return true
   }
   return false

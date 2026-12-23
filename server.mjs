@@ -23,7 +23,7 @@ import http from 'node:http'
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { randomUUID, createHmac } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
-import { campSite, spawn, drinkable, tick } from './src/shared.js'
+import { campSite, spawn, seat, drinkable, tick } from './src/shared.js'
 import { worldTime } from './src/clock.js'
 import { senses } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
@@ -74,7 +74,7 @@ function settle() {
   const visitors = []
   for (const [id, p] of people)
     if (p.trail)
-      visitors.push({ id, key: p.trail, x: p.x, z: p.z, under: p.under })
+      visitors.push({ id, key: p.trail, x: p.x, z: p.z, under: p.under, seated: Number.isFinite(p.sit) })
   stepHerd(herd, visitors, dt)
 }
 setInterval(settle, 250).unref()
@@ -144,6 +144,7 @@ function present() {
       under,
       airborne,
       crouch,
+      sit,
     } = p
     a.push({
       x,
@@ -159,6 +160,7 @@ function present() {
       under,
       airborne,
       crouch,
+      sit,
     })
   }
   return a
@@ -180,6 +182,7 @@ function human(d) {
     under: !!d.under,
     airborne: !!d.airborne,
     crouch: clamp(Number(d.crouch) || 0),
+    sit: Number.isFinite(d.sit) ? d.sit : null,
     x: d.x,
     z: d.z,
     yaw: d.yaw,
@@ -242,7 +245,23 @@ function agent(d) {
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
+      case 'sit': {
+        const place = seat(p)
+        if (!place) {
+          result = 'Find dry ground'
+          break
+        }
+        Object.assign(p, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
+        stepMotion(p, surface(p.x, p.z), 0)
+        result = place.against ? 'Seated against a fir' : 'Seated'
+        break
+      }
+      case 'stand':
+        p.sit = null
+        result = 'Standing'
+        break
       case 'walk': {
+        p.sit = null
         let dx = Number(d.east || 0),
           dz = -Number(d.north || 0),
           len = Math.hypot(dx, dz)
@@ -274,6 +293,7 @@ function agent(d) {
         break
       }
       case 'jump': {
+        p.sit = null
         stepMotion(p, surface(p.x, p.z), 0, { jump: true })
         result = p.airborne ? 'Airborne' : 'Cannot jump here'
         break
@@ -374,6 +394,7 @@ function agent(d) {
       y: p.y,
       swimming: p.swimming,
       airborne: p.airborne,
+      seated: Number.isFinite(p.sit),
       under: p.under,
       airSeconds: p.air,
       depth: Math.max(0, -p.y - eye),

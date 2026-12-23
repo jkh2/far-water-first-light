@@ -94,6 +94,8 @@ The Node host shares one clock with browsers and Homes. Keep `camps.json.day` al
 
 A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They notice how you behave, and they remember it. The rest is for you to find out.
 
+Press **X** to sit. Beside a fir you settle with your back against the trunk. Hunger and thirst nearly stop, so you can stay for an evening. Move to stand up.
+
 If you would like to be a stranger again, choose **Let the animals forget me** in Settings.
 
 ## Meet at the water
