@@ -187,6 +187,14 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit.
 3. **Sticks and marshmallows.** Gather fallen branches under the firs, carry them to the fire, and roast marshmallows over it. Golden brown is best. Some people like them burnt.
 
+**Who we are here**
+
+> “Maybe instead of hunting, we are foragers and fishers, and we are here photographing animals we see. We could have taken pictures of the deer tonight to save.” — James
+
+- A camera to lift. Everything a hunter learns still matters: wind, patience, light, how close they let you come. Then the deer walks home.
+- An album at your tent, and prints to hang on a cabin wall. Each picture keeps who took it, the place and the hour.
+- Let a Home frame a picture too, and write on the back what it noticed.
+
 **Living here**
 - Take away the food boxes. Grow a berry bush near camp so a newcomer eats first and learns to forage.
 - A watch to lift and read, with the moon's phase on its face.
