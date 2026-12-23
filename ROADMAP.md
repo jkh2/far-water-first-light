@@ -43,9 +43,10 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 2. A shoreline worth lingering over
 
-- [ ] Add shallows, shoreline foam, rock and soil detail, reed beds and the sound of water at Willow Run.
+- [ ] Add shallows, shoreline foam, rock and soil detail and reed beds.
 - [ ] Improve fir shapes, contact shadows, boot placement and the transition between walking and swimming.
-- [ ] Give high country, sheltered forest and open meadow their own sounds and plants. Keep clear views from known landmarks.
+- [x] Let wind, branches, the creek and the lake shore each be heard where they are.
+- [ ] Give high country, sheltered forest and open meadow their own plants. Keep clear views from known landmarks.
 
 **Field test.** Follow the creek into the lake. From eye level, identify the water’s edge, locate the supply flag, and find a dry tent site with the interface hidden. Compare the same viewpoints across quality modes.
 
@@ -146,6 +147,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] **Food that grows.** Berries inside the bends of the creek, mushrooms in deep shade, roots on damp ground, shared by everyone in a room and slow to grow back.
 - [ ] Take away the supply flags once a new visitor can reliably find food without them. Watch someone's first visit before deciding (Astra).
 - [ ] Let the deer browse the berries, and let plants follow the seasons.
+- [x] **Voices after dark.** Wolves far off that answer one another, owls at night, thrushes at dawn and dusk. One schedule for the whole room, told to Homes in words.
+- [ ] Add a loon for Loch Sentinel, small morning birds and a wren at Willow Run, once each sounds like itself. Offer captions for people who play without sound.
 - [ ] **Wolves, a proposal for discussion.** Let packs follow prey and pick up scent, sound and sight. A buck looking into the trees might give the first warning. Test retreat and clear warning signals before considering rare injuries around a den or a kill. Discuss a clearly advertised host choice about danger and keep homes and builds safe.
 
 **Field test.** Run into the meadow and note how far off they leave. Return later and stand in the trees' edge without moving for ten minutes. Come back the next day, walk in slowly and compare. Then ask a friend who has never visited to stand beside you.

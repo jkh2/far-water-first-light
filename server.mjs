@@ -30,6 +30,7 @@ import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, seat, drinkable, tick } from './src/shared.js'
 import { worldTime, sunlight } from './src/clock.js'
 import { overGround } from './src/sight.js'
+import { lately } from './src/wild.js'
 import { senses, bearing, direction } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
@@ -187,7 +188,9 @@ function feel(x, z, y, now) {
     .map(({ a, h, d }) => ({ distance: Math.round(d), toward: d < 0.5 ? 'here' : direction(bearing(a.x - x, a.z - z)), x: a.x, z: a.z, looks: looks(h) }))
   const close = seen.find((f) => f.distance <= 16 && f.looks.startsWith('burning'))
   if (close) s.hear.push('a fire crackling to the ' + close.toward)
-  return { ...s, fires: seen }
+  // Under water, none of it reaches you.
+  const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
+  return { ...s, fires: seen, calls }
 }
 function present() {
   const a = []

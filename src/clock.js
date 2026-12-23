@@ -24,6 +24,9 @@ export function worldTime(elapsedMs) {
   return { day, hour, phase }
 }
 
+// The other way round: how long the world has been running at a given time.
+export const elapsedAt = ({ day, hour }) => (((day - 1) * 24 + hour - startHour) * dayMs) / 24
+
 export function clockLabel({ day, hour, phase }) {
   const minutes = Math.floor(hour * 60 + 1e-8) % 1440
   const two = (n) => String(n).padStart(2, '0')

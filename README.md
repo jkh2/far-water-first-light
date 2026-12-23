@@ -113,6 +113,14 @@ A long lake lies through the trees southwest of First Light, separate from the o
 
 To walk there, head southwest from First Light for about 175 metres. Or press **M** and choose **Loch Sentinel** to stand on the near shore, looking down its length with the evening sun on your right.
 
+## Listen
+
+Press the speaker, top right, and use headphones if you have them. Everything comes from where it is, louder as you get nearer.
+
+Wind stays low in the open, hushes through the firs and rises on the high ridges. The creek runs beside you at Willow Run. Small waves reach the lake shore. Thrushes sing at dawn and dusk, and owls call at night. After dark, wolves sometimes howl from the far ridges, one at a time, with a long quiet before another answers. They keep their distance. If you climb to where you heard one, the ridge will be still.
+
+Friends in the same room hear the same call at the same moment. A visiting Home hears it too, in words.
+
 ## Food that grows
 
 Huckleberries grow inside every bend of the creek and along the edges of the trees. Golden mushrooms keep to deep shade, and biscuitroot likes low, damp ground. A patch is always where you left it. Stand beside a plant and press **E**.
@@ -148,7 +156,7 @@ The first priority is a beautiful place worth revisiting. Our next shared milest
 | Stage | Focus |
 | --- | --- |
 | Playable now | Streaming terrain, seven named waypoints, jumping, climbing and underwater swimming, two camera views, adjustable controls, light survival, tent saves, mule deer, wild food, cedar building with signs, campfires, a shared day and night, chat and a local agent interface. |
-| Next | Smoother terrain streaming, richer shorelines, morning mist, long shadows and the sounds of the wild. |
+| Next | Smoother terrain streaming, richer shorelines, morning mist, long shadows and more voices in the wild. |
 | Shared world | Authenticated invitations, revocable avatar access, durable individual camps and shared discoveries. |
 | Later | Weather moving over the mountains, [fish you can watch underwater, catch and cook at camp](ROADMAP.md#fishing-at-first-light), and region-specific wildlife. |
 

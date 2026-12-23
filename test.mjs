@@ -345,6 +345,62 @@ test('A visiting Home can hear the creek at Willow Run and the lake from First L
   assert.deepEqual(senses(63, 70), senses(63, 70))
 })
 
+import { callsBetween, lately, callers, ridges, carries } from './src/wild.js'
+import * as voices from './src/voices.js'
+import { elapsedAt } from './src/clock.js'
+test('Everyone in a room hears the same calls, at the hours they belong to', () => {
+  const night = callsBetween(dayMs, dayMs * 2, 0, 0)
+  for (const kind of ['wolf', 'owl', 'thrush']) assert(night.some((c) => c.kind === kind), 'no ' + kind + ' at First Light')
+  // Listening in small sips hears exactly what one long listen does.
+  const sips = []
+  for (let t = dayMs; t < dayMs * 2; t += 7001) sips.push(...callsBetween(t, Math.min(dayMs * 2, t + 7001), 0, 0))
+  assert.deepEqual(sips.map((c) => c.id), night.map((c) => c.id))
+  // A friend across camp hears the same wolves from the same places.
+  const wolves = (list) => list.filter((c) => c.kind === 'wolf').map((c) => [c.id, c.at, c.x, c.z])
+  assert.deepEqual(wolves(callsBetween(dayMs, dayMs * 2, 60, 70)), wolves(night))
+  assert(wolves(night).length < 45)
+  for (const c of night) {
+    const { hour } = worldTime(c.at)
+    if (c.kind === 'owl') assert(hour >= 19 || hour < 5.5)
+    if (c.kind === 'wolf') assert(hour >= 18.5 || hour < 6.75)
+  }
+  assert(!callsBetween(dayMs + 3 * 750000, dayMs + 8 * 750000, 0, 0).length, 'midday should be quiet')
+})
+test('Wolves are heard from far off, never beside anyone, and take turns', () => {
+  for (const [x, z] of ridges) assert(Math.hypot(x, z) > 600)
+  const all = callsBetween(0, dayMs * 12, 0, 0).filter((c) => c.kind === 'wolf')
+  for (let i = 1; i < all.length; i++) assert(all[i].at - all[i - 1].at > callers.wolf.long * 1000)
+  const c = all[0]
+  assert(!callsBetween(c.at - 1, c.at, c.x + 50, c.z).length, 'the ridge goes quiet when you come close')
+  assert.equal(carries('wolf', 100), 0)
+  assert(carries('wolf', 700) > carries('wolf', 1500))
+  assert.equal(carries('wolf', 5000), 0)
+})
+test('A Home is told in words what a person would have heard', () => {
+  const c = callsBetween(dayMs, dayMs * 2, 0, 0).find((c) => c.kind === 'wolf')
+  const told = lately(c.at + 20000, 0, 0).find((w) => w.secondsAgo === 20)
+  assert.equal(told.heard, 'a wolf howling')
+  assert.equal(told.from, 'far away')
+  assert.equal(told.toward, direction(bearing(c.x, c.z)))
+  assert(!lately(c.at + 95000, 0, 0).some((w) => w.secondsAgo >= 90))
+  assert.equal(Math.round(elapsedAt(worldTime(c.at))), Math.round(c.at))
+})
+test('Every voice is a whole sound: finite, audible, and silent at its edges', () => {
+  let s = 9
+  const r = () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
+  for (const name of ['wolf', 'owl', 'thrush', 'creek', 'lapping']) {
+    const d = voices[name](22050, r)
+    let most = 0
+    for (const v of d) {
+      assert(Number.isFinite(v), name)
+      most = Math.max(most, Math.abs(v))
+    }
+    assert(most > 0.7 && most <= 1, name + ' peaks at ' + most)
+    // A loop has no edges, so its end must meet its beginning without a jump.
+    if (name === 'creek' || name === 'lapping') assert(Math.abs(d[0] - d.at(-1)) < 0.25, name + ' clicks')
+    else assert(Math.abs(d[0]) < 0.02 && Math.abs(d.at(-1)) < 0.02, name + ' clicks')
+  }
+})
 import { onLoch } from './src/land.js'
 test('Loch Sentinel is one lake, and no other water borrows its name', () => {
   // Follow the water outward from the middle, 8 m at a time.

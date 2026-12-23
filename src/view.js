@@ -1,4 +1,5 @@
 import { detectRoom } from './room.js'
+import { openAir } from './air.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
 import { workshop } from './workshop.js'
@@ -468,31 +469,12 @@ $('light').onclick = () => {
   toast(['Live sky', 'Evening preview · Only you', 'Morning preview · Only you'][preview], 3)
   dial.close()
 }
-let audio
+let audio, outside
 $('sound').onclick = () => {
   if (!audio) {
     audio = new AudioContext()
     blaze.listen(audio)
-    let buf = audio.createBuffer(1, audio.sampleRate * 7, audio.sampleRate),
-      data = buf.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() - 0.5
-    for (let f of [320, 920]) {
-      let src = audio.createBufferSource(),
-        filter = audio.createBiquadFilter(),
-        gain = audio.createGain()
-      src.buffer = buf
-      src.loop = true
-      filter.frequency.value = f
-      gain.gain.value = f === 320 ? 0.19 : 0.039
-      src.connect(filter).connect(gain).connect(audio.destination)
-      src.start()
-      let mod = audio.createOscillator(),
-        a = audio.createGain()
-      a.gain.value = f * 0.47
-      mod.frequency.value = f === 320 ? 0.109 : 0.178
-      mod.connect(a).connect(filter.frequency)
-      mod.start()
-    }
+    outside = openAir(audio)
   }
   sound = !sound
   if (sound) audio.resume()
@@ -857,6 +839,7 @@ function move(dt) {
   herd.draw(dt, t)
   greens.draw(me.x, me.z, wild.picked, Date.now())
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
+  outside?.draw(me, clock.read())
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')
