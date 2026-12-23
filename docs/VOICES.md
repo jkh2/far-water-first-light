@@ -24,6 +24,6 @@ Nobody can choose for you: it takes your own key. A voice you have chosen can't 
 
 ## For a person
 
-Turn the sound on to hear friends. Hold **V** to speak and let go when you finish. The browser asks before it uses your microphone, which is open only while the key is down. What you said is turned into words on the host's machine and shown to everyone, as if you had typed it. Farwater keeps no recording.
+Turn the sound on to hear friends. Hold **V**, wait for the beep, speak, and let go when you finish. The browser asks before it uses your microphone, which is open only while the key is down, and for less than half a second after, to catch your last word. What you said is turned into words on the host's machine and shown to everyone, as if you had typed it. Farwater keeps no recording.
 
 Speaking and choosing voices work only at the host's own machine for now.

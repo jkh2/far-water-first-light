@@ -5,7 +5,7 @@ import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, readFileSync, existsSync, readdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { wav, spoken, earshot, hearingRange } from './src/voice.js'
+import { wav, spoken, earshot, hearingRange, awake, lift, level } from './src/voice.js'
 
 // Stands in for the speech program. It remembers what it was asked.
 async function studio() {
@@ -137,4 +137,21 @@ test('A voice fades with distance, and silence is never sent to be guessed at', 
   const v = new DataView(wav(new Float32Array([0, 1, -1, 2])))
   assert.equal(v.byteLength, 52)
   assert.deepEqual([v.getUint32(24, true), v.getInt16(46, true), v.getInt16(48, true), v.getInt16(50, true)], [16000, 32767, -32767, 32767])
+})
+import { readFileSync as read } from 'node:fs'
+test('The microphone note has a style of its own and changes nobody else’s', () => {
+  const css = read(new URL('./src/style.css', import.meta.url), 'utf8').replaceAll('\r', '')
+  const rules = [...css.matchAll(/([^{}]+)\{/g)].map((m) => m[1].trim()).filter((s) => s.includes('#mic'))
+  assert.deepEqual(rules, ['#mic', '#mic:empty'])
+})
+test('The beep waits for a headset that is still waking up, and a faint voice is lifted', async () => {
+  const sleep = async () => {}
+  let n = 0
+  const waking = () => (++n > 30 ? [0, 0.0001] : [0, 0])
+  assert.equal(await awake(waking, { sleep }), true)
+  assert(n >= 33, 'not on the first flicker')
+  assert.equal(await awake(() => [0, 0], { sleep }), false, 'a muted microphone never beeps')
+  const faint = Float32Array.from({ length: 1600 }, (_, i) => 0.05 * Math.sin(i / 5))
+  assert(Math.abs(level(lift(faint)).peak - 0.85) < 0.01)
+  assert.equal(level(lift(new Float32Array(1600))).peak, 0)
 })

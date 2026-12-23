@@ -73,18 +73,6 @@ footer,
 #status,
 #bearing,
 #notice,
-#mic {
-  position: absolute;
-  left: 50%;
-  bottom: 15vh;
-  transform: translateX(-50%);
-  padding: 8px 16px;
-  border-radius: 20px;
-  background: #0c242ad9;
-}
-#mic:empty {
-  display: none;
-}
 #pad {
   position: absolute;
 }
@@ -289,6 +277,18 @@ input {
   border: 1px solid #e0cd9777;
   min-width: 0;
   cursor: text;
+}
+#mic {
+  position: absolute;
+  left: 50%;
+  bottom: 15vh;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #0c242ad9;
+}
+#mic:empty {
+  display: none;
 }
 #talk {
   position: absolute;

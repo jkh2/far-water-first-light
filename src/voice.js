@@ -35,7 +35,36 @@ export function spoken(samples, at = rate) {
     for (let j = i; j < i + step; j++) sum += samples[j] ** 2
     if (Math.sqrt(sum / step) > 0.008) loud++
   }
-  return loud >= 3
+  // More than the length of our own beep.
+  return loud >= 4
+}
+// How a recording came out, in numbers only: length, how loud speech ran and the
+// loudest moment. Enough to tell a faint microphone from a poor guess.
+export function level(samples, at = rate) {
+  let peak = 0,
+    sum = 0
+  for (const v of samples) {
+    peak = Math.max(peak, Math.abs(v))
+    sum += v * v
+  }
+  return { seconds: samples.length / at, loud: Math.sqrt(sum / (samples.length || 1)), peak }
+}
+// Bring a faint voice up to a good level before anyone tries to read it.
+export function lift(samples) {
+  const { peak } = level(samples),
+    k = peak > 0.001 ? Math.min(20, 0.85 / peak) : 1
+  return k > 1.05 ? samples.map((v) => v * k) : samples
+}
+// A wireless headset says it is on a second or two before it is: until then it
+// sends perfect silence. Wait for real sound, however quiet, before the beep.
+export async function awake(read, { limit = 4000, every = 40, enough = 3, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
+  let alive = 0
+  for (let t = 0; t < limit; t += every) {
+    alive = read().some((v) => v !== 0) ? alive + 1 : 0
+    if (alive >= enough) return true
+    await sleep(every)
+  }
+  return false
 }
 export function attachVoice({ say, toast, mark }) {
   const speaking = new Map(),
@@ -83,8 +112,26 @@ export function attachVoice({ say, toast, mark }) {
     side.positionZ.setTargetAtTime(v.z / n, now, ease)
   }
 
+  // Two small notes: going up when the microphone is truly open, down when it
+  // has closed. James asked for this, so nobody loses their first words.
+  let bell
+  function note(from, to) {
+    const a = audio?.state === 'running' ? audio : (bell ||= new AudioContext()),
+      o = a.createOscillator(),
+      g = a.createGain(),
+      t = a.currentTime
+    o.frequency.setValueAtTime(from, t)
+    o.frequency.linearRampToValueAtTime(to, t + 0.07)
+    g.gain.setValueAtTime(0, t)
+    g.gain.linearRampToValueAtTime(0.09, t + 0.008)
+    g.gain.linearRampToValueAtTime(0, t + 0.08)
+    o.connect(g).connect(a.destination)
+    o.start(t)
+    o.stop(t + 0.09)
+  }
   let held = false,
     busy = false,
+    mic0 = '',
     mic = null
   async function press() {
     if (held || busy) return
@@ -97,13 +144,31 @@ export function attachVoice({ say, toast, mark }) {
       return toast('The browser needs your OK to use the microphone')
     }
     const off = () => stream.getTracks().forEach((t) => t.stop())
+    mic0 = stream.getAudioTracks()[0]?.label || 'unnamed'
     // Let go before it opened? Then nothing was said.
     if (!held) return off()
+    mark('One moment…')
+    const a = audio || (bell ||= new AudioContext()),
+      ear = a.createAnalyser(),
+      tap = a.createMediaStreamSource(stream),
+      frame = new Float32Array(ear.fftSize)
+    await a.resume()
+    tap.connect(ear)
+    const ready = await awake(() => (held ? (ear.getFloatTimeDomainData(frame), frame) : [1]))
+    tap.disconnect()
+    if (!held || !ready) {
+      off()
+      mark('')
+      held = false
+      if (!ready) toast('No sound from the microphone. Is it muted?')
+      return
+    }
     const rec = new MediaRecorder(stream),
       parts = []
     rec.ondataavailable = (e) => parts.push(e.data)
     rec.onstop = async () => {
       off()
+      note(660, 440)
       mark('')
       busy = true
       try {
@@ -114,16 +179,22 @@ export function attachVoice({ say, toast, mark }) {
       busy = false
       mark('')
     }
+    // Ready only once it is really recording.
+    rec.onstart = () => {
+      note(620, 930)
+      mark('Listening · let go of V when you’re done')
+    }
     rec.start()
     mic = rec
-    mark('Listening · let go of V when you’re done')
     // Half a minute is plenty, and a stuck key can't hold the microphone open.
     setTimeout(() => mic === rec && release(), 28000)
   }
   function release() {
     held = false
-    if (mic?.state === 'recording') mic.stop()
+    // Fingers are quicker than last words, so listen a moment longer.
+    const rec = mic
     mic = null
+    if (rec?.state === 'recording') setTimeout(() => rec.state === 'recording' && rec.stop(), 400)
   }
   async function words(blob) {
     const own = audio || new AudioContext(),
@@ -135,9 +206,11 @@ export function attachVoice({ say, toast, mark }) {
     src.connect(off.destination)
     src.start()
     const samples = (await off.startRendering()).getChannelData(0)
+    const how = level(samples)
+    console.info('Microphone:', mic0, how.seconds.toFixed(1) + ' s, loudness ' + how.loud.toFixed(3) + ', peak ' + how.peak.toFixed(2))
     if (!spoken(samples)) return toast('I didn’t hear anything. Hold V while you talk')
     mark('…')
-    const res = await fetch('/trail/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav(samples) })
+    const res = await fetch('/trail/hear', { method: 'POST', headers: { 'Content-Type': 'audio/wav' }, body: wav(lift(samples)) })
     if (res.status === 404) return toast('This shore has no ears yet. Press T to type')
     if (!res.ok) throw Error()
     let { text } = await res.json()
