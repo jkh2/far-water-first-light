@@ -144,4 +144,8 @@ npm run build
 npm test
 ```
 
+## Free for everyone
+
+Farwater is free software under the [GNU Affero General Public License](LICENSE), version 3 or any later version. Walk in it, study it, change it and share it. If you share a changed copy, or run one that other people visit, offer those people your source under the same license. In a copy you host yourself, point **? → its source** at your own repository.
+
 Three.js is bundled under its [MIT license](dist/three-license.txt). The First Light map samples the same [terrain function](src/land.js) as the client and host.

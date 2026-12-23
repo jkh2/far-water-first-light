@@ -606,3 +606,6 @@ dialog.adjust::backdrop {
     display: none;
   }
 }
+dialog a {
+  color: #ffe2a0;
+}
