@@ -34,6 +34,7 @@ import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
 import { senses, bearing, direction } from './src/senses.js'
 import { openVoices } from './voice.mjs'
+import { startFollowing, keepStep, sightline } from './src/instep.js'
 import { createDog, stepDog, pet, dogView, dogSeen, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
@@ -122,6 +123,46 @@ const trailId = (owner) =>
   createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
 let herdAt = Date.now(),
   memory = JSON.stringify(remembered(herd))
+function follow(p, who) {
+  const name = clean(who, 24).toLowerCase()
+  if (!name || name === 'off') {
+    const was = p.follow
+    p.follow = null
+    return was ? `You stop following ${was.name}` : 'Follow whom? Give a name'
+  }
+  // Two people may share a name. Choose the nearest, then keep to that one.
+  const [friend] = [...people]
+    .map(([id, o]) => ({ id, o }))
+    .filter(({ o }) => o !== p && o.name.toLowerCase() === name)
+    .map(({ id, o }) => ({ id, o, d: Math.hypot(o.x - p.x, o.z - p.z) }))
+    .filter(({ d }) => d <= sightline)
+    .sort((a, b) => a.d - b.d)
+  if (!friend) return `You can’t see ${clean(who, 24)} from here`
+  // Two friends following each other would never get anywhere.
+  for (let o = friend.o, i = 0; o?.follow && i < 20; o = people.get(o.follow.id), i++)
+    if (o.follow.id === p.id) return `${friend.o.name} is already following you`
+  p.follow = startFollowing(friend.o, friend.id)
+  p.stopped = null
+  return `Keeping step with ${friend.o.name}. Move for yourself to stop`
+}
+function keepCompany(now) {
+  for (const p of people.values()) {
+    if (!p.follow) continue
+    const dt = Math.min(1, (now - (p.bodyAt ?? now)) / 1000)
+    p.bodyAt = now
+    if (dt <= 0) continue
+    const why = keepStep(p, p.follow, people.get(p.follow.id), { walls, floor: surface, onDeck: (x, z) => findDeck(pieces, x, z), seat: (o) => seat(o, pieces, walls) }, dt)
+    if (p.air <= 0) p.thirst = 0
+    if (tick(p, dt, p.follow.moving)) {
+      resetMotion(p, surface(p.x, p.z))
+      p.follow = null
+      p.stopped = 'You woke at your camp'
+    } else if (why) {
+      p.follow = null
+      p.stopped = why
+    }
+  }
+}
 // Dogs belong to an explorer, not to a body, and are there whenever they are.
 const dogFile = db + '.dogs',
   named = new Map(existsSync(dogFile) ? JSON.parse(readFileSync(dogFile, 'utf8')) : []),
@@ -176,6 +217,7 @@ function settle() {
     dt = (now - herdAt) / 1000
   herdAt = now
   present()
+  keepCompany(now)
   if (!people.size) return
   herd.walls = walls
   const visitors = []
@@ -254,7 +296,7 @@ function feel(x, z, y, now) {
 // A browser reports several times a second. A Home may think for a while between
 // moves, and one that has sat down can keep quiet company for half an hour.
 const quietAfter = 90000,
-  stays = (p) => (p.kind !== 'Agent' ? 5500 : Number.isFinite(p.sit) ? 30 * 60000 : quietAfter)
+  stays = (p) => (p.kind !== 'Agent' ? 5500 : p.follow || Number.isFinite(p.sit) ? 30 * 60000 : quietAfter)
 // The last few minutes of talk, so words said while a Home was thinking wait for it.
 const breath = 400,
   recall = 3 * 60000
@@ -302,6 +344,7 @@ function present() {
       sit,
       // Still sitting there, but no word or look for a while.
       ...(p.kind === 'Agent' && Date.now() - p.at > quietAfter && { resting: true }),
+      ...(p.follow && { following: p.follow.name }),
     })
   }
   return a
@@ -371,15 +414,28 @@ function agent(d) {
     resetMotion(p, surface(p.x, p.z))
     agents.set(key, p)
   }
-  dt = (now - p.at) / 1000
-  p.at = now
-  const airOut = stepMotion(p, surface(p.x, p.z), dt)
+  // Following a friend, the body has been moving all along.
+  dt = (now - (p.bodyAt ?? p.at)) / 1000
+  p.at = p.bodyAt = now
+  // Looking up from the grass is not standing up.
+  const airOut = stepMotion(p, surface(p.x, p.z), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
   if (airOut) p.thirst = 0
   if (tick(p, dt, d.action === 'walk')) {
     resetMotion(p, surface(p.x, p.z))
     result = 'Respawned'
-  } else
+  } else {
+    // Your own feet always win over a habit.
+    if (['walk', 'sit', 'stand', 'jump', 'dive', 'surface', 'camp', 'crouch'].includes(d.action)) p.follow = null
+    if (['sit', 'stand', 'jump', 'follow', 'camp'].includes(d.action)) p.low = false
     switch (d.action) {
+      case 'crouch':
+        p.sit = null
+        p.low = !p.swimming && !p.airborne
+        result = p.low ? 'Crouched. Stand to rise' : 'Cannot crouch here'
+        break
+      case 'follow':
+        result = follow(p, d.who)
+        break
       case 'build':
       case 'preview':
       case 'undo': {
@@ -415,7 +471,8 @@ function agent(d) {
           len = Math.hypot(dx, dz)
         if (!Number.isFinite(len) || len === 0)
           throw Error('Specify east and/or north in metres')
-        let dist = Math.min(len, 12)
+        // Creeping, a step is a short one.
+        let dist = Math.min(len, p.low ? 2 : 12)
         p.yaw = Math.atan2(-dx, -dz)
         const move = travel(
           p,
@@ -542,10 +599,15 @@ function agent(d) {
       default:
         throw Error('Unknown action')
     }
+  }
   p.owner = mine
+  // Only a follower’s body moves between requests, so everyone else settles now.
+  if (!p.follow) p.crouch = p.low && !p.swimming ? 1 : 0
   people.set(p.id, p)
   settle()
-  const { id, name, x, z, yaw, tent, hunger, thirst } = p
+  const { id, name, x, z, yaw, tent, hunger, thirst } = p,
+    stopped = p.stopped
+  p.stopped = null
   const floor = surface(x, z)
   return {
     result,
@@ -563,6 +625,10 @@ function agent(d) {
       swimming: p.swimming,
       airborne: p.airborne,
       seated: Number.isFinite(p.sit),
+      crouched: p.crouch > 0.5,
+      ...(p.follow && { following: p.follow.name }),
+      // Said once, when a friend was lost or a camp was reached.
+      ...(stopped && { stopped }),
       under: p.under,
       airSeconds: p.air,
       depth: Math.max(0, -p.y - eye),

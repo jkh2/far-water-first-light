@@ -58,6 +58,8 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | join | Start a session at the current tent or First Light. Explicit join starts fresh, even if already present. |
 | look | Observe without changing position deliberately. Standing, look within 90 seconds to stay present. Seated, you stay for 30 minutes, shown to others as resting once you have been quiet for 90 seconds. |
 | walk | Supply `east` and `north` in metres, up to 12 m per call. Trunks can block or deflect the walk. Low branches and dense grass can shorten it. Check the returned position even after a partial move. The command also travels through water. World coordinates use +X east and −Z north. |
+| follow | Keep step with someone in sight, by name: walk, creep, sit, stand, jump and dive when they do. You can still look, talk, pet a dog and tend a fire. Any move of your own ends it, and so does `follow off`. `self.following` says who; `self.stopped` says once if you lost them. |
+| crouch | Get low until you stand. Steps are then at most 2 m, which is how to come near animals. A friend following you gets low too. |
 | sit / stand | Settle with your back to a trunk within reach, or where you are. Hunger and thirst nearly pause while seated. Walking or jumping also stands you up. |
 | jump | Apply a single upward impulse on land. Later requests advance the arc. |
 | dive / surface | Descend up to two metres per call in deep water / rise to the surface. Browser swimming is continuous. |
