@@ -895,7 +895,7 @@ test('A static web visit can start without a host, including a missing trail end
 })
 
 import { attachTalk } from './src/talk.js'
-test('T opens and closes the chat line, Enter sends, and a t inside a word is only a letter', () => {
+test('T opens the chat line, Enter sends, Escape closes, and every t typed is only a letter', () => {
   const node = () => {
     const on = {}, names = new Set(), kids = []
     return { on, kids, children: kids, value: '', textContent: '', scrollTop: 0, scrollHeight: 0,
@@ -916,9 +916,8 @@ test('T opens and closes the chat line, Enter sends, and a t inside a word is on
   }
   talk.open()
   assert(talk.active && box.classList.has('open') && held === 1)
-  assert(!press('t', { repeat: true }) && talk.active, 'holding T does not flicker')
-  assert(press('t') && !talk.active)
-  talk.open()
+  assert(!press('t') && talk.active, 'a sentence may start with T')
+  assert(press('T', { repeat: true }) && talk.active, 'a held T writes nothing')
   line.value = 'wai'
   assert(!press('t') && talk.active)
   line.value = ' wait for me '
@@ -940,7 +939,7 @@ test('T opens and closes the chat line, Enter sends, and a t inside a word is on
   talk.open()
   talk.open()
   assert.equal(focused, 2)
-  assert.equal(held, 6, 'and it only settles the body once')
+  assert.equal(held, 5, 'and it only settles the body once')
 })
 
 import { wording, signsNear, change as alter, publicPlan as shown } from './src/build.js'
