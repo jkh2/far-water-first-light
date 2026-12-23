@@ -690,3 +690,37 @@ test('A lighting preview leaves the room time and clouds alone', () => {
   assert.deepEqual(live, skyView(time))
   assert(Math.abs(skyView(worldTime(dayMs)).drift - 7.1) < 1e-6)
 })
+
+import { relief } from './src/relief.js'
+import { lampLevel, seepAt, overGround } from './src/glow.js'
+test('Neighbouring terrain tiles agree on height and slope where they meet', () => {
+  // The mountain front across the lake, where low sun once drew bright seams.
+  for (const [i, j, n] of [[-1, -5, 12], [0, -5, 20], [1, -4, 6]]) {
+    const step = 96 / n,
+      west = relief(i * 96, j * 96, step, n),
+      east = relief((i + 1) * 96, j * 96, step, n)
+    for (let b = 0; b <= n; b++) {
+      const p = b * (n + 1) + n,
+        q = b * (n + 1)
+      assert.equal(west.ys[p], east.ys[q])
+      for (let k = 0; k < 3; k++)
+        assert(Math.abs(west.normals[3 * p + k] - east.normals[3 * q + k]) < 1e-9)
+    }
+    assert(west.normals.every((v, k) => k % 3 !== 1 || v > 0))
+  }
+})
+test('Lanterns are dark at noon, waking at dusk and full at night', () => {
+  assert.equal(lampLevel(sunlight(12)), 0)
+  const dusk = lampLevel(sunlight(17.8))
+  assert(dusk > 0.2 && dusk < 0.9, 'dusk ' + dusk)
+  assert(lampLevel(sunlight(0)) > 0.98)
+})
+test('Lamplight seeps through trees but never through a hill', () => {
+  const lamp = { x: 0, y: height(0, -3) + 2.2, z: -3 },
+    eye = (x, z) => ({ x, y: height(x, z) + 1.7, z })
+  assert(overGround(eye(0, 28), lamp))
+  assert(!overGround(eye(-93, -625), { x: -93, y: height(-93, -900) + 2, z: -900 }))
+  assert.equal(seepAt(3), 0)
+  assert(seepAt(29) > 0.9)
+  assert.equal(seepAt(95), 0)
+})

@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { glow, seep, canvas } from './glow.js'
 const mat = new Map()
 function part(parent, g, color, x, y, z) {
   if (!mat.has(color))
@@ -159,6 +160,8 @@ export function shelter() {
   for (let s of [-1, 1]) {
     let roof = box(p, yellow, 0.63 * s, 0.74, 0, 0.045, 2.12, 2.86)
     roof.rotation.z = s * 0.66
+    roof.material.emissive.set(0xc4661a)
+    canvas(roof.material)
     for (let e of [-1, 1]) {
       stick(p, leather, [s * 1.31, -0.17, e * 1.41], [0, 1.65, e * 1.41], 0.035)
       stick(p, ivory, [0, 1.61, e * 1.41], [s * 1.68, 0, e * 1.79], 0.014)
@@ -182,6 +185,9 @@ export function shelter() {
   let lamp = new T.PointLight(0xff9a38, 2, 3)
   lamp.position.set(1.4, 0.46, 1.5)
   p.add(lamp)
+  glow(p, 1.39, 0.3, 1.49, 1.5)
+  glow(p, 0, 0.9, 0, 5)
+  seep(p, 0, 2.2, 0, 7)
   return p
 }
 export function parcel() {

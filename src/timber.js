@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { height } from './land.js'
 import { rand } from './forest.js'
+import { glow, seep } from './glow.js'
 
 // One instanced mesh per piece. The same cut list drives both placement
 // previews and finished joinery, including posts cut to the riverbed.
@@ -174,6 +175,8 @@ export function timber(a, ghost = false, ok = true) {
     glass.position.set(1.416, 1.255, -1.5)
     glass.scale.set(0.207, 0.274, 0.207)
     mesh.add(glass)
+    glow(mesh, 1.416, 1.255, -1.5, 2.6)
+    seep(mesh, 1.416, 1.6, -1.5, 3.5)
   }
   mesh.position.set(a.x, a.y, a.z)
   mesh.rotation.y = (-a.side * Math.PI) / 2
