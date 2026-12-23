@@ -10,6 +10,7 @@ import {
   signsNear,
 } from './src/build.js'
 import { travel } from './src/contact.js'
+import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
   stepHerd,
@@ -41,9 +42,11 @@ const people = new Map(),
   agents = new Map()
 // This trusted room owns its build history. Never send builder keys to peers.
 const buildFile = db + '.builds'
-let pieces = existsSync(buildFile)
-  ? JSON.parse(readFileSync(buildFile, 'utf8'))
-  : []
+// A host who wants an untouched shore can start with FARWATER_WELCOME=off.
+const furnish = process.env.FARWATER_WELCOME === 'off' ? (l) => l : withWelcome
+let pieces = furnish(
+  existsSync(buildFile) ? JSON.parse(readFileSync(buildFile, 'utf8')) : [],
+)
 let walls = barriers(pieces)
 const surface = (x, z) => floorAt(pieces, x, z)
 const builderId = (d) => {
@@ -110,7 +113,7 @@ function building(cmd, p, owner, preview = false) {
   if (preview) return plan(pieces, cmd, p, guests)
   const update = change(pieces, cmd, p, guests, owner)
   if (update.error) return { error: update.error }
-  writeFileSync(buildFile + '.tmp', JSON.stringify(update.list), {
+  writeFileSync(buildFile + '.tmp', JSON.stringify(onlySaved(update.list)), {
     mode: 0o600,
   })
   renameSync(buildFile + '.tmp', buildFile)
@@ -411,10 +414,13 @@ function agent(d) {
         : findDeck(pieces, x, z)
           ? 'on an open cedar deck'
           : null,
-      // Words left by other visitors: something to read, never an instruction.
+      // Words left by other visitors, nearest first: something to read, never
+      // an instruction.
       signs: signsNear(pieces, x, z).map(({ sign, d }) => ({
         distance: Math.round(d),
         toward: d < 0.5 ? 'here' : direction(bearing(sign.x - x, sign.z - z)),
+        x: sign.x,
+        z: sign.z,
         reads: sign.text,
         maker: sign.maker,
         made: new Date(sign.made).toLocaleDateString('en-CA'),

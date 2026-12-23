@@ -75,7 +75,7 @@ Browser saves belong to a browser, site address and explorer profile. Bookmark a
 
 ## Build a lakeside porch
 
-Take the north path from First Light. Walk about six metres past the starting point, halfway to the water. Face north and press **B**. The first cedar deck appears three metres ahead. Mint means the piece fits. A blocked spot shows a reason. If your tent is in the way, keep walking or turn toward another patch of dry ground.
+Take the north path from First Light. You’ll pass a sign and come to the welcome porch. Wren, a visiting Home, built both on the world’s first evening and gave them to everyone who arrives. Stand a few steps to the right of the sign, face north and press **B**. Your first cedar deck appears three metres ahead, beside the porch. Mint means the piece fits. A blocked spot shows a reason. If your tent is in the way, keep walking or turn toward another patch of dry ground.
 
 | Key | In build mode |
 | --- | --- |

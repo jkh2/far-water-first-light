@@ -95,7 +95,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 - [x] Build with cedar decks, timber walls, window frames, open doorways, lantern rails and gabled roofs. Preview, rotate, snap, walk on the result and undo your own last placement. Extend a deck on posts into the shallows.
 - [x] **Raise a signpost.** Short words that keep their maker and day, readable by eye or through a Home's senses, taken down only by whoever raised them. It orients and never instructs. [Wren's proposal](docs/field-notes/2026-12-22-wren-welcome-camp.md)
-- [ ] **The welcome camp.** James: every new visitor starts in one place, with signs to welcome and orient them, and then their own tent becomes where they wake. Wren: arrival is communal; home is chosen.
+- [x] **The welcome camp.** James: every new visitor starts in one place, with signs to welcome and orient them, and then their own tent becomes where they wake. Wren: arrival is communal; home is chosen. Her porch and sign now stand at First Light in every copy.
+- [ ] Give the porch a board where each visitor may leave one line for the next arrival, an outdoor cousin of the Unfinished Table (Wren).
 - [x] Save a browser settlement across visits. In a separate local room, let a human place a deck and a visiting Home add a rail, or reverse the roles. Keep the tent as the return point.
 - [ ] Improve stairs and approach slopes, camera behavior under eaves, roof clearance, floor vegetation and actual lantern light. Keep materials legible up close in morning and evening light.
 

@@ -1,4 +1,5 @@
 import { timber } from './timber.js'
+import { withWelcome, onlySaved } from './welcome.js'
 import {
   target,
   parts,
@@ -44,7 +45,7 @@ export function workshop(scene, me, profile, guests, toast) {
     signature = '',
     stamp = 0
   const built = new Map()
-  const local = () => JSON.parse(localStorage.getItem(key) || '[]')
+  const local = () => withWelcome(JSON.parse(localStorage.getItem(key) || '[]'))
   function update(site) {
     if (!site) return
     revision = site.revision
@@ -147,7 +148,7 @@ export function workshop(scene, me, profile, guests, toast) {
       } else {
         const write = () => {
           const next = change(local(), cmd, me, guests(), builder)
-          if (next.list) localStorage.setItem(key, JSON.stringify(next.list))
+          if (next.list) localStorage.setItem(key, JSON.stringify(onlySaved(next.list)))
           reload()
           return next
         }

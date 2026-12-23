@@ -446,6 +446,8 @@ test('A Home and a browser build together, retain ownership and reload after res
     ...process.env,
     CAMP_FILE: dir + '/camp',
     FARWATER_PROFILE: dir + '/walker',
+    // Raised here from bare ground, as this test always has.
+    FARWATER_WELCOME: 'off',
     PORT: '0',
   }
   async function open() {
@@ -568,7 +570,7 @@ test('Browser workshop places all seven models, persists them locally and restor
         configurable: true,
       },
     })
-    const p = { x: 0, z: -6, yaw: 0 }
+    const p = { x: 3, z: -6, yaw: 0 }
     const open = (scene) => {
       const kit = workshop(
         scene,
@@ -592,9 +594,12 @@ test('Browser workshop places all seven models, persists them locally and restor
     kit.keyDown('f')
     await new Promise((resolve) => setImmediate(resolve))
     kit.keyDown('b')
-    assert.equal(kit.pieces.length, 7)
+    // The welcome camp stands beside whatever this visitor builds.
+    assert.equal(kit.pieces.length, 4 + 7)
+    assert.equal(kit.pieces.filter((a) => a.mine).length, 7)
+    assert(!data.get('farwater.structures.1').includes('welcomed and loved'))
     assert.equal(kit.pieces.at(-1).text, 'Rest here')
-    assert.equal(scene.children.length, 7)
+    assert.equal(scene.children.length, 4 + 7)
     for (const m of scene.children) {
       m.computeBoundingBox()
       assert(Number.isFinite(m.boundingBox.max.y) && m.count >= 3)
@@ -603,7 +608,7 @@ test('Browser workshop places all seven models, persists them locally and restor
     assert.deepEqual(other.pieces, kit.pieces)
     other.keyDown('z')
     await new Promise((resolve) => setImmediate(resolve))
-    assert.equal(other.pieces.length, 6)
+    assert.equal(other.pieces.length, 4 + 6)
   } finally {
     for (const [k, d] of old)
       if (d) Object.defineProperty(globalThis, k, d)
@@ -713,7 +718,7 @@ test('A dry porch over water is a seat, and leaning never crosses a wall', () =>
 test('A Home can wait under a roof over the lake and stand up again', async () => {
   const dir = mkdtempSync(tmpdir() + '/farwater-pier-')
   const host = start(process.execPath, ['server.mjs'], {
-    env: { ...process.env, PORT: '0', CAMP_FILE: dir + '/camp' },
+    env: { ...process.env, PORT: '0', FARWATER_WELCOME: 'off', CAMP_FILE: dir + '/camp' },
   })
   try {
     const url = (await once(host.stdout, 'data'))[0]
@@ -882,18 +887,41 @@ test('A Home reads a sign without eyes, and the words survive a restart', async 
   try {
     await boot()
     await run('w.json', 'Wren', 'join')
-    await run('w.json', 'Wren', 'walk', '0', '3')
-    const built = await run('w.json', 'Wren', 'build', 'sign', '0', '-6', 'north', 'Some', 'peaks', 'you', 'save', 'for', 'company.')
+    await run('w.json', 'Wren', 'walk', '3', '3')
+    const built = await run('w.json', 'Wren', 'build', 'sign', '3', '-6', 'north', 'Some', 'peaks', 'you', 'save', 'for', 'company.')
     assert.equal(built.result, 'Signpost placed')
     proc.kill()
     await once(proc, 'exit')
     await boot()
     const guest = await run('g.json', 'Guest', 'join')
-    assert.deepEqual(guest.senses.signs, [
-      { distance: 6, toward: 'north', reads: 'Some peaks you save for company.', maker: 'Wren', made: new Date().toLocaleDateString('en-CA') },
+    assert.equal(guest.senses.signs[0].maker, 'Wren')
+    assert.match(guest.senses.signs[0].reads, /^You are welcomed and loved\..*Some peaks you save for company\./)
+    assert.deepEqual(guest.senses.signs.slice(1), [
+      { distance: 7, toward: 'northeast', x: 3, z: -6, reads: 'Some peaks you save for company.', maker: 'Wren', made: new Date().toLocaleDateString('en-CA') },
     ])
   } finally {
     proc.kill()
     rmSync(tmp, { recursive: true, force: true })
   }
+})
+
+import { welcome, withWelcome, onlySaved } from './src/welcome.js'
+test('Every copy opens with Wren’s porch and sign, which step aside for earlier builders', () => {
+  assert.deepEqual(welcome.map((a) => a.kind), ['deck', 'rail', 'roof', 'sign'])
+  const sign = welcome.at(-1)
+  assert.equal(sign.maker, 'Wren')
+  assert(sign.text.includes('save for company.'))
+  assert.deepEqual(onlySaved(withWelcome([])), [])
+  // Nobody can take it down, and it never lands in anyone's save.
+  const p = { name: 'New', x: 3, z: -6, yaw: 0 }
+  assert.equal(alter(withWelcome([]), { undo: true, undoId: 'welcome-sign' }, p, [], 'home-x').error, 'Nothing of yours to undo')
+  const built = alter(withWelcome([]), { kind: 'deck', x: 3, z: -9, side: 0 }, p, [], 'home-x').list
+  assert.equal(onlySaved(built).length, 1)
+  assert.equal(built.find((a) => a.x === 3).y, welcome[0].y)
+  // A porch raised here before the camp shipped stays exactly as it was.
+  const old = [{ kind: 'deck', x: 0, z: -9, side: 0, y: 2, owner: 'home-y', id: 'mine' }]
+  assert.deepEqual(withWelcome(old).map((a) => a.id), ['welcome-sign', 'mine'])
+  const theirs = [{ kind: 'sign', x: 0, z: -6, side: 0, y: 1, text: 'Hi', owner: 'home-y', id: 'hi' }]
+  assert.equal(withWelcome(theirs).filter((a) => a.kind === 'sign').length, 1)
+  assert.match(alter([], { undo: true }, p, [], 'x').error, /undoId/)
 })

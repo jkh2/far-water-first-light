@@ -79,8 +79,6 @@ const onEdge = (a) => !['deck', 'roof', 'sign'].includes(a.kind)
 export function barriers(list) {
   const result = []
   for (const a of list) {
-    if (a.kind === 'sign')
-      result.push({ x: a.x, z: a.z, w: 0.09, d: 0.09, bottom: a.y, top: a.y + 1.9 })
     if (!onEdge(a)) continue
     const [x, z] = edge(a)
     for (const [offset, half] of a.kind === 'doorway'
@@ -190,6 +188,7 @@ export function plan(list, request, p, visitors = []) {
 }
 export function change(list, cmd, p, visitors, owner) {
   if (cmd.undo === true) {
+    if (!cmd.undoId) return { error: 'Say which piece: undo needs your undoId' }
     const i = list.findLastIndex((a) => a.owner === owner)
     if (i < 0) return { error: 'Nothing of yours to undo' }
     const a = list[i]
