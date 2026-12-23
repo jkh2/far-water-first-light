@@ -17,7 +17,7 @@ test('A move replaces camp and both death and re-entry return to the new site', 
   let p = { ...spawn(null), thirst: 10, hunger: 20 }
   p.tent = campSite(p)
   assert(p.tent)
-  p.x = -6
+  p.x = -4
   p.z = 2
   p.tent = campSite(p)
   assert(p.tent)
@@ -25,7 +25,7 @@ test('A move replaces camp and both death and re-entry return to the new site', 
   p.x = 499
   p.z = 300
   assert(tick(p, 200, true))
-  assert.equal(p.x, -6)
+  assert.equal(p.x, -4)
   assert.equal(p.z, 2)
   assert.equal(p.x, login.x)
   assert.equal(p.z, login.z)
@@ -88,6 +88,10 @@ test('Two agent homes and a human share movement, speech and distinct camps acro
     assert.equal(back.self.z, 0)
     assert.equal(back.self.tent.z, -2.5)
     assert((await post('jump')).self.airborne)
+    const bump = await post('walk', { east: -9.75, north: 5.55 })
+    assert.equal(bump.result, 'Trunk in path')
+    assert(bump.self.x > -6.5 && bump.self.z > -3.7)
+    assert(Math.hypot(bump.self.x + 6.5, bump.self.z + 3.7) > 0.52)
   } finally {
     proc?.kill()
     rmSync(tmp, { recursive: true, force: true })
@@ -232,4 +236,80 @@ test('Comfort controls persist, scale motion, invert pitch, and reset without to
   assert.equal(preferences({ resolution: 2 }).resolution, 50)
   assert.equal(preferences({ fov: 999 }).fov, 100)
   assert.notEqual(settingsKey, 'farwater.1')
+})
+
+import { stand } from './src/forest.js'
+import { travel, cameraLimit, shoulders, tentFits } from './src/contact.js'
+import { renderRatio } from './src/settings.js'
+
+test('A planted fir stops a direct sprint or jump, but allows sliding and backing away', () => {
+  const tree = stand(-1, -1).find((t) => t.x === -6.5)
+  const stop = tree.x + tree.radius + shoulders
+  for (const airborne of [true, false]) {
+    const p = { x: -4, z: tree.z, y: tree.y + 1.6, airborne }
+    assert(travel(p, -12, 0).blocked)
+    assert(p.x >= stop && p.x - stop < 1e-5)
+    for (let i = 0; i < 20; i++) assert(travel(p, -0.9, 0).distance < 1e-5)
+    assert(travel(p, 1, 0).distance > 0.5)
+  }
+  const p = { x: -4, z: tree.z + 0.25 }
+  assert(travel(p, -4, 0).blocked)
+  assert(p.z > tree.z + 0.5 && p.x < tree.x)
+  assert(Math.hypot(p.x - tree.x, p.z - tree.z) >= tree.radius + shoulders)
+  const fraction = cameraLimit(-4, tree.z, -4.35, 0)
+  assert(fraction > 0 && fraction < 1)
+  assert(-4 - 4.35 * fraction > tree.x + tree.radius)
+  assert.equal(cameraLimit(-4, tree.z, 4.35, 0), 1)
+})
+
+test('A procedural trunk across a tile edge is solid from the adjacent tile', () => {
+  const tree = stand(0, 0).find((t) => t.x < 0.5 && t.z > 80)
+  const p = { x: tree.x - 1.5, z: tree.z }
+  assert(p.x < 0)
+  assert(travel(p, 4, 0).blocked)
+  assert(p.x < 0 && Math.abs(tree.x - p.x - tree.radius - shoulders) < 1e-5)
+})
+
+test('Branches resist movement, thick grass yields to a jump, and plain paths stay clear', () => {
+  const brush = travel({ x: -5.5, z: -3.7 }, 0.1, 0)
+  assert(
+    brush.slowed &&
+      !brush.blocked &&
+      brush.distance > 0.05 &&
+      brush.distance < 0.09,
+  )
+  const grass = travel({ x: 16, z: 24 }, 0.1, 0)
+  assert(grass.slowed && grass.distance > 0.08 && grass.distance < 0.1)
+  assert.equal(
+    travel({ x: 16, z: 24, airborne: true, y: height(16, 24) + 1 }, 0.1, 0)
+      .distance,
+    0.1,
+  )
+  assert.equal(travel({ x: 0, z: 0 }, 0, -1).distance, 1)
+})
+
+test('A tent cannot intersect a trunk. Old camps keep their records and spawn clear', () => {
+  assert(!tentFits(-6, -0.5, 0))
+  assert.equal(campSite({ x: -6, z: 2, yaw: 0 }), null)
+  const legacy = Object.freeze({ x: -6.5, z: -6.2, yaw: 0 })
+  const p = spawn(legacy)
+  const d = Math.hypot(p.x + 6.5, p.z + 3.7)
+  assert(d > 0.52 && d < 1)
+  assert.deepEqual(spawn(legacy), p)
+  assert.deepEqual(spawn({ x: -6, z: -0.5, yaw: 0 }), { x: -6, z: 2, yaw: 0 })
+})
+
+test('Desktop High allows native 1080p and 1440p, respecting scale and Light', () => {
+  const high = preferences()
+  assert.equal(renderRatio(1920, 1080, 1, false, high), 1)
+  assert.equal(renderRatio(2560, 1440, 1, false, high), 1)
+  assert.equal(renderRatio(3840, 2160, 1, false, high), 2 / 3)
+  assert.equal(
+    renderRatio(1920, 1080, 1, false, { ...high, resolution: 75 }),
+    0.75,
+  )
+  assert.equal(
+    renderRatio(1920, 1080, 1, false, preferences({}, false)),
+    980 / 1920,
+  )
 })

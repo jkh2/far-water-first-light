@@ -14,3 +14,13 @@ export function lookDelta(dx, dy, settings) {
   const s = settings.sensitivity / 100
   return [-dx * 0.005 * s, dy * 0.004 * s * (settings.invert ? 1 : -1)]
 }
+
+// High can use the full desktop viewport up to 1440p. Bound pixel count
+// on 4K, portrait and ultrawide displays as well as the reflection pass.
+export function renderRatio(w, h, dpr, soft, prefs) {
+  const cap =
+    prefs.high && !soft
+      ? Math.min(2560 / w, Math.sqrt((2560 * 1440) / (w * h)))
+      : (prefs.high ? 1640 : soft ? 808 : 980) / w
+  return Math.min(dpr, cap, prefs.high ? 2 : 1) * (prefs.resolution / 100)
+}

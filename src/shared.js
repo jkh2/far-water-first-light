@@ -1,3 +1,4 @@
+import { tentFits, clearSpawn } from './contact.js'
 import { height, wet, food, biome, points, clamp } from './land.js'
 export function campSite(me) {
   let x = me.x - 2.5 * Math.sin(me.yaw),
@@ -13,15 +14,15 @@ export function campSite(me) {
       ),
     )
   if (h < 0.67 || height(me.x, me.z) < 0.4 || variation > 0.58) return null
-  return { x, z, yaw: me.yaw }
+  return tentFits(x, z, me.yaw) ? { x, z, yaw: me.yaw } : null
 }
 export function spawn(b) {
   return b
-    ? {
+    ? clearSpawn({
         x: b.x + Math.sin(b.yaw) * 2.5,
         z: b.z + Math.cos(b.yaw) * 2.5,
         yaw: b.yaw,
-      }
+      })
     : { x: 0, z: 0, yaw: 0 }
 }
 export function drinkable(x, z) {

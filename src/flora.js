@@ -1,12 +1,8 @@
 import { layers, streamMeadow, span } from './meadow.js'
 import * as T from 'three'
-import { hash, noise, clamp, height, ramp } from './land.js'
+import { clamp, height } from './land.js'
 import { ground, common, uniforms } from './light.js'
-const rand = (x, z) => {
-  let s = (hash(x, z) * 2147483647) | 0
-  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
-}
-const forest = (x, z) => noise(x * 0.008 + 31, z * 0.008)
+import { rand, forest, stand, tileSize, grassDensity } from './forest.js'
 // Needle sprays are drawn once and shared by all firs.
 function fir() {
   const canvas = document.createElement('canvas')
@@ -76,6 +72,29 @@ const pine = new T.ShaderMaterial({
  c+=vec3(.19,.13,.038)*smoothstep(.52,1.,v.x)*v.y*k;
  if(v.y<.12)c=vec3(.24,.17,.12);
  gl_FragColor=vec4(mist(c,wp),1.);}`,
+})
+// The needles can fade near the camera, but bark remains visible at arm’s length.
+const bark = new T.ShaderMaterial({
+  uniforms,
+  vertexShader: `varying vec2 v; varying vec3 wp,n;
+  void main(){
+    v=uv;
+    wp=(instanceMatrix*vec4(position,1.)).xyz;
+    n=normalize(mat3(instanceMatrix)*vec3(normal.x,0.,normal.z));
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+  }`,
+  fragmentShader:
+    common +
+    `
+  varying vec2 v; varying vec3 wp,n;
+  void main(){
+    vec2 p=vec2(v.x,wp.y*.048);
+    float fissure=cloud(p*1.5+cloud(p*.64)*.08);
+    float grainLight=.62+.42*fissure+.24*grit(p*vec2(2.,8.));
+    float light=.74+.47*max(dot(normalize(n),sun),0.);
+    vec3 wood=mix(vec3(.115,.074,.051),vec3(.35,.255,.173),smoothstep(.28,.75,fissure));
+    gl_FragColor=vec4(mist(wood*grainLight*light,wp),1.);
+  }`,
 })
 const object = new T.Object3D()
 function instances(g, mat, rows) {
@@ -151,7 +170,6 @@ export function dispose(group) {
   group.removeFromParent()
 }
 let low = false
-const tileSize = 96
 function chunk(i, j, l) {
   let n = (low ? [32, 20, 12, 8, 4] : [64, 32, 20, 12, 6])[l],
     step = tileSize / n,
@@ -199,43 +217,41 @@ function chunk(i, j, l) {
   g.computeVertexNormals()
   group.add(new T.Mesh(g, ground))
   if (l > 2) return group
-  let trees = [],
+  const trees = [],
     rocks = [],
-    shadows = [],
+    trunks = [],
     r = rand(i + 658, j)
-  for (let k = 0; k < (l === 2 ? 250 : 395); k++) {
-    const x = x0 + r() * 96,
-      z = z0 + r() * 96,
-      t = r(),
-      sz = r(),
-      rot = r() * Math.PI,
-      v = r(),
-      f = forest(x, z)
-    if (
-      t > Math.max(z < -240 ? 0.48 : 0.11, (f - 0.29) * 1.8) ||
-      (Math.abs(x) < 5 + Math.max(0, -z) * 0.67 && z > -58 && z < 12)
-    )
-      continue
-    let h = height(x, z)
-    if (h < 1.3 || h > 108 + v * 23 || Math.hypot(x - 63, z - 70) < 6) continue
-    let s = 5 + sz * 10 + 3 * f
+  for (const { x, y, z, size, angle, shade, planted, radius } of stand(
+    i,
+    j,
+    r,
+    l === 2 ? 250 : 395,
+  )) {
     for (let a = 0; a < 2; a++)
-      trees.push([x, h - 0.59, z, s * 0.54, s, s, rot + a * 1.57, v])
+      trees.push([
+        x,
+        y,
+        z,
+        size * (planted ? 0.53 : 0.54),
+        size,
+        size,
+        angle + a * (planted ? 1.5 : 1.57),
+        shade,
+      ])
+    if (l === 0) trunks.push([x, y, z, radius, size, radius, angle])
   }
-  if ((i === 0 && j === -1) || (i === -1 && j === -1)) {
-    for (let [x, z, w] of [
-      [-6.5, -3.7, 12],
-      [-8.4, -4.8, 8],
-      [7.2, -4.4, 11],
-      [8.6, -3.7, 14],
-      [6.9, -6.3, 6.3],
-      [-9.3, -6.6, 15],
-    ]) {
-      if (Math.floor(x / 96) === i)
-        for (let a of [0, 1.5])
-          trees.push([x, height(x, z) - 0.32, z, w * 0.53, w, w, a, 0.55])
-    }
-  }
+  if (trunks.length)
+    group.add(
+      instances(
+        new T.CylinderGeometry(0.12, 1.05, 0.88, 10, 1, true).translate(
+          0,
+          0.44,
+          0,
+        ),
+        bark,
+        trunks,
+      ),
+    )
   if (trees.length)
     group.add(
       instances(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pine, trees),
@@ -296,7 +312,7 @@ function field({ i: cx, j: cz, layer }) {
     let x = x0 + r() * span,
       z = z0 + r() * span,
       y = height(x, z),
-      dens = noise(x * 0.25, z * 0.25)
+      dens = grassDensity(x, z)
     if (y < 0.75 || y > 85 || dens < 0.19) continue
     anchorX = x
     anchorZ = z

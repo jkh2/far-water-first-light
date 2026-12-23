@@ -14,6 +14,7 @@ This is a working proposal. A checked item describes the current build. Open wor
 - [x] Dive, track depth and remaining breath, surface and recover air. Use the same water rules from a visiting Home.
 - [x] Tune field of view, sensitivity, inverted look and render scale independently of camp saves.
 - [x] Keep grass anchored to 12 m cells and taper two layers of vegetation with distance. Test the old 13 m regeneration boundary.
+- [x] Stop or slide at fir trunks, slow down in low boughs and dense grass, and keep new tents clear of trunks. Preserve the same forest for visitors using the local client.
 - [x] Eat at supply flags, drink at shorelines and return to the last successful camp after death or re-entry.
 - [x] Meet through local browser tabs or the Node host. Let a local Home observe, move, chat and camp through a small JSON interface.
 
@@ -23,7 +24,11 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 1. A smoother crossing
 
-- [ ] Measure frame time, first-frame delay, memory, queued tiles and GPU upload time on desktop and a modest phone. Record device, resolution, browser and graphics mode.
+**Desktop first.** Use a desktop RTX 3060 as the working reference. Start at 1920 × 1080 on High, 100% scale and 62° vertical field of view. Aim for 60 fps. This is a target pending hardware testing. Preserve the Light preset and existing touch input where practical. Mobile performance does not set the visual budget.
+
+- [ ] Record GPU model and VRAM, CPU, driver, browser, display resolution and settings. Measure first-frame delay, median and 95th percentile frame time, worst stalls, memory, queued tiles and GPU uploads. Repeat each route three times after a warm-up.
+- [ ] Face north at First Light, pan across the lake, then walk past the flag through the firs. Travel to South Wood, run north for 30 seconds, turn and return. Separate travel loading from steady walking. Compare 1080p and 1440p on High.
+- [ ] Compare the current Three.js WebGL 2 renderer with a WebGPU prototype on the same camera path. Begin with the lake reflection, nearby foliage and bark. Compare image quality, frame times and memory. Keep a working WebGL 2 path while evaluating shader changes. Preserve terrain, saves and collision rules across rendering backends.
 - [ ] Move heavy generation off the render thread. Keep a ring around the traveler, prioritize travel direction and spread mesh uploads across frames. Retain a buffer behind the camera for fast turns.
 - [ ] Blend between detail levels, reconcile neighboring normals and test a camera-relative rendering origin. Preserve absolute positions for saves and networking.
 

@@ -1,9 +1,10 @@
-import { settingsKey, preferences, lookDelta } from './settings.js'
+import { travel, cameraLimit } from './contact.js'
+import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
 import { spawn, campSite, drinkable, tick } from './shared.js'
 import * as T from 'three'
-import { height, noise, clamp, biome, points, food } from './land.js'
+import { height, noise, clamp, biome, points, food, ramp } from './land.js'
 import { sky, water, uniforms as U } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
@@ -121,15 +122,7 @@ function resize() {
   cam.updateProjectionMatrix()
   mirrorCam.copy(cam)
   mirrorCam.layers.set(0)
-  renderer.setPixelRatio(
-    (Math.min(
-      devicePixelRatio,
-      (high ? 1640 : soft ? 808 : 980) / w,
-      high ? 1.6 : 1,
-    ) *
-      prefs.resolution) /
-      100,
-  )
+  renderer.setPixelRatio(renderRatio(w, h, devicePixelRatio, soft, prefs))
   renderer.setSize(w, h)
   renderer.getDrawingBufferSize(U.size.value)
   target.setSize(
@@ -160,7 +153,8 @@ const stream = world(scene, soft || innerWidth < 750),
   player = hiker(),
   tent = shelter()
 scene.add(player, tent)
-let jumpPending = false
+let jumpPending = false,
+  cameraReach = 1
 let crates = new Map(),
   near = [],
   box,
@@ -183,6 +177,7 @@ function go(x, z, yaw = 0) {
   resetMotion(me, height(x, z))
   jumpPending = false
   pitch = 0.07
+  cameraReach = 1
   stream(x, z, true)
   skip = 0
   origin = ''
@@ -201,7 +196,7 @@ function camp() {
   if (me.airborne || me.swimming)
     return toast('Stand on dry ground to pitch your tent')
   let site = campSite(me)
-  if (!site) return toast('Find a flatter, dry patch ahead')
+  if (!site) return toast('Find flat, dry ground clear of trunks')
   me.tent = site
   campModel(tent, me.tent)
   save()
@@ -621,7 +616,8 @@ function move(dt) {
     v = Math.hypot(f, a)
   const sx = Math.sin(me.yaw),
     cz = Math.cos(me.yaw)
-  let h = height(me.x, me.z)
+  let h = height(me.x, me.z),
+    stride = 0
   const down = key('c') || key('control')
   if (v > 0.01 && !dial.open) {
     let dx = (a * cz - f * sx) / v,
@@ -638,9 +634,9 @@ function move(dt) {
               : 4.2) *
         Math.min(1, v)) /
       Math.hypot(1, me.swimming || me.airborne ? 0 : slope)
-    me.x += step * dx
-    me.z += step * dz
-    walking += step * 2.56
+    const { distance } = travel(me, step * dx, step * dz)
+    stride = step > 0 ? (Math.min(1, v) * distance) / step : 0
+    walking += distance * 2.56
     h = height(me.x, me.z)
   }
   if (!dial.open) {
@@ -651,7 +647,7 @@ function move(dt) {
       crouch: down,
     })
     jumpPending = false
-    if (out || tick(me, dt, v)) {
+    if (out || tick(me, dt, stride)) {
       home(true)
       h = height(me.x, me.z)
       toast(
@@ -689,10 +685,18 @@ function move(dt) {
   let y = me.y
   player.position.set(me.x, y, me.z)
   player.rotation.y = me.yaw
-  player.stride(walking, Math.min(1, v), me, t)
+  player.stride(walking, stride, me, t)
   const eyes = first || me.under
-  player.visible = !eyes
-  let dist = eyes ? 0 : 4.35
+  // Pull in before the boom hits bark, ease back out after passing the tree.
+  const reach = 4.35 * Math.cos(pitch)
+  const limit = eyes ? 1 : cameraLimit(me.x, me.z, reach * sx, reach * cz)
+  cameraReach = Math.min(
+    limit,
+    cameraReach + (1 - cameraReach) * (1 - Math.exp(-dt * 7)),
+  )
+  const dist = eyes ? 0 : 4.35 * cameraReach
+  const close = 1 - ramp(0.65, 2.6, dist)
+  player.visible = !eyes && dist > 0.85
   y -= me.crouch * 0.54
   cam.position.set(
     me.x + dist * sx * Math.cos(pitch),
@@ -719,7 +723,7 @@ function move(dt) {
     cam.position.y = Math.max(
       0.44,
       height(cam.position.x, cam.position.z) + 0.44,
-      y + 2.08 - actual * Math.tan(pitch),
+      y + 2.08 - close * (2.08 - eye) - actual * Math.tan(pitch),
     )
   }
   cam.rotation.order = 'YXZ'
@@ -728,7 +732,10 @@ function move(dt) {
     ? pitch
     : Math.atan2(y + 1.25 - cam.position.y, actualRange) +
       Math.atan2(0.83, dist)
-  if (!eyes && actualRange < 3.4) tilt -= 0.15
+  if (!eyes) {
+    tilt -= 0.15 * (1 - ramp(2.8, 3.4, actualRange))
+    tilt += (pitch - tilt) * close
+  }
   cam.rotation.set(tilt, me.yaw, 0)
   cam.updateMatrixWorld()
   for (let p of peers.values()) {
@@ -763,6 +770,7 @@ function draw(now) {
     me.x,
     me.z,
     me.yaw,
+    Math.round(cameraReach * 1000),
     me.y,
     Math.round(me.crouch * 100),
     ready,

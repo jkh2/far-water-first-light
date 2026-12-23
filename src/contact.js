@@ -1,0 +1,154 @@
+import { height, ramp } from './land.js'
+import { stand, tileSize, grassDensity } from './forest.js'
+
+export const shoulders = 0.32
+// The host has no scene graph. Query the same seeded trees on both sides,
+// including across tile boundaries, independently of graphics settings.
+const cache = new Map()
+function nearby(x, z, reach) {
+  const trees = []
+  const i0 = Math.floor((x - reach) / tileSize),
+    j0 = Math.floor((z - reach) / tileSize)
+  const i1 = Math.floor((x + reach) / tileSize),
+    j1 = Math.floor((z + reach) / tileSize)
+  for (let i = i0; i <= i1; i++)
+    for (let j = j0; j <= j1; j++) {
+      const key = i + ',' + j
+      let roots = cache.get(key)
+      if (!roots) {
+        roots = stand(i, j)
+        if (cache.size >= 32) cache.delete(cache.keys().next().value)
+        cache.set(key, roots)
+      }
+      for (const tree of roots)
+        if (Math.abs(tree.x - x) <= reach && Math.abs(tree.z - z) <= reach)
+          trees.push(tree)
+    }
+  return trees
+}
+
+// Sweep a circle along the entire step. Return the first point of entry,
+// ignoring tangents and outward motion so the explorer can always back away.
+function sweep(trees, x, z, dx, dz, radius) {
+  const d2 = dx * dx + dz * dz
+  let fraction = 1,
+    tree = null
+  if (d2 > 1e-14)
+    for (const t of trees) {
+      const a = t.x - x,
+        b = t.z - z,
+        along = a * dx + b * dz
+      if (along <= 0) continue
+      const r = t.radius + radius,
+        cross = a * dz - b * dx
+      const det = r * r * d2 - cross * cross
+      if (det <= 0) continue
+      const f = (along - Math.sqrt(det)) / d2
+      if (f < fraction) {
+        fraction = Math.max(0, f)
+        tree = t
+      }
+    }
+  return { fraction, tree }
+}
+
+export function cameraLimit(x, z, dx, dz) {
+  return sweep(nearby(x, z, Math.hypot(dx, dz) + 0.6), x, z, dx, dz, 0.19)
+    .fraction
+}
+
+function drag(trees, p) {
+  let resistance = 0
+  if (!p.airborne && !p.swimming) {
+    const density = grassDensity(p.x, p.z)
+    if (density > 0.74) {
+      const y = height(p.x, p.z)
+      if (y > 0.75 && y < 85) resistance = 0.16 * ramp(0.74, 0.96, density)
+    }
+  }
+  for (const t of trees) {
+    const d = Math.hypot(t.x - p.x, t.z - p.z)
+    const edge = t.size * 0.18 + 0.32
+    if (d >= edge) continue
+    // A crouching hiker can duck under higher boughs. Overlapping crowns
+    // use the strongest resistance only, so a thicket never traps anyone.
+    const head =
+      (p.airborne ? p.y : height(p.x, p.z)) + 1.78 - 0.54 * (p.crouch || 0)
+    const bottom = t.y + 0.125 * t.size
+    const contact = ramp(bottom - 0.35, bottom + 0.35, head)
+    resistance = Math.max(
+      resistance,
+      0.41 * contact * (1 - ramp(t.radius + shoulders, edge, d)),
+    )
+  }
+  return resistance
+}
+
+export function travel(p, dx, dz) {
+  const length = Math.hypot(dx, dz)
+  const trees = nearby(p.x, p.z, length + 3.6)
+  const steps = Math.ceil(length / 0.2),
+    startX = p.x,
+    startZ = p.z
+  let distance = 0,
+    blocked = false,
+    slowed = false
+  for (let i = 0; i < steps; i++) {
+    const resistance = drag(trees, p)
+    slowed ||= resistance > 0
+    let vx = (dx * (1 - resistance)) / steps,
+      vz = (dz * (1 - resistance)) / steps
+    for (let k = 0; k < 3; k++) {
+      const { fraction, tree } = sweep(trees, p.x, p.z, vx, vz, shoulders)
+      const f = tree ? Math.max(0, fraction - 1e-6) : 1
+      p.x += vx * f
+      p.z += vz * f
+      distance += Math.hypot(vx, vz) * f
+      if (!tree) break
+      blocked = true
+      // Project the unused displacement onto the tangent, then check the
+      // slide itself against other trunks before committing it.
+      const nx = p.x - tree.x,
+        nz = p.z - tree.z
+      const side = ((vz * nx - vx * nz) * (1 - f)) / (nx * nx + nz * nz)
+      vx = -nz * side
+      vz = nx * side
+      if (vx * vx + vz * vz < 1e-14) break
+    }
+  }
+  if (!blocked && !slowed) {
+    // Preserve exact coordinates on an unobstructed path.
+    p.x = startX + dx
+    p.z = startZ + dz
+    distance = length
+  }
+  return { distance, blocked, slowed }
+}
+
+// Only relocate an old spawn if it lies inside a trunk. Leave saved tents intact.
+export function clearSpawn(p) {
+  const trees = nearby(p.x, p.z, 4)
+  const clear = (x, z) =>
+    trees.every((t) => Math.hypot(t.x - x, t.z - z) >= t.radius + shoulders)
+  if (clear(p.x, p.z)) return p
+  for (let r = 0.1; r <= 3; r += 0.1)
+    for (let k = 0; k < 24; k++) {
+      const a = (k * Math.PI) / 12 + p.yaw,
+        x = p.x + r * Math.sin(a),
+        z = p.z + r * Math.cos(a)
+      if (clear(x, z) && height(x, z) > 0.4) return { ...p, x, z }
+    }
+  return p
+}
+
+export function tentFits(x, z, yaw) {
+  const c = Math.cos(yaw),
+    s = Math.sin(yaw)
+  return nearby(x, z, 2.4).every((t) => {
+    const dx = t.x - x,
+      dz = t.z - z
+    const u = Math.max(0, Math.abs(c * dx - s * dz) - 1.31)
+    const v = Math.max(0, Math.abs(s * dx + c * dz) - 1.43)
+    return Math.hypot(u, v) > t.radius
+  })
+}

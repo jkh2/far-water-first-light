@@ -51,9 +51,11 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 
 On touchscreens, drag the scenery to look and use the left stick to move. Push it to the edge to run. Use **Jump / Rise** and **Duck / Dive** on the right. Tap **View**, **Pitch tent** or **Interact** for the other actions.
 
+**Walk through the firs.** Aim for the tree beside the first orange flag. A head-on approach stops at the bark, even at a sprint or during a jump. Approach off-center and you can slide around it. Low branches and thick grass slow you down. The third-person camera pulls in near trunks. Pitch on flat, dry ground clear of trees.
+
 **Go below the surface.** Swim north from First Light into deep water. Hold C to dive. The view switches to first person and shows depth and air. A full breath gives you 30 seconds. Hold Space to surface, then wait for your air to refill. Running out returns you to camp. Use C for movement in browsers where Ctrl+W closes the tab.
 
-**Make the view comfortable.** Press O or open **? → Settings**. Try a wider field of view, a slower turn or inverted vertical look. For a lighter workload, select Light and lower render scale. Reset defaults restores the original controls and graphics without moving camp.
+**Make the view comfortable.** Press O or open **? → Settings**. High supports up to 2560 × 1440 on a hardware-accelerated desktop. The working performance target is a desktop RTX 3060 at 1080p. We still need measurements on that card. Try a wider field of view, a slower turn or inverted vertical look. For a lighter workload, select Light and lower render scale. Reset defaults restores the original controls and graphics without moving camp.
 
 **Your tent is your save point.** The last successful pitch determines where you rejoin and where you respawn if either the blue water meter or the gold food meter empties. Before you pitch, that place is First Light. Travel never moves a tent. Supply drops return after about two minutes. Needs pause while a panel is open.
 

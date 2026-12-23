@@ -1,3 +1,4 @@
+import { travel } from './src/contact.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
 import http from 'node:http'
@@ -126,10 +127,13 @@ function agent(d) {
           throw Error('Specify east and/or north in metres')
         let dist = Math.min(len, 12)
         p.yaw = Math.atan2(-dx, -dz)
-        p.x += (dx / len) * dist
-        p.z += (dz / len) * dist
+        const move = travel(p, (dx / len) * dist, (dz / len) * dist)
         stepMotion(p, height(p.x, p.z), 0)
-        result = 'Moved'
+        result = move.blocked
+          ? 'Trunk in path'
+          : move.slowed
+            ? 'Slowed by vegetation'
+            : 'Moved'
         break
       }
       case 'jump': {
@@ -165,7 +169,7 @@ function agent(d) {
         }
         let site = campSite(p)
         if (!site) {
-          result = 'Find flatter dry terrain'
+          result = 'Find flat, dry ground clear of trunks'
           break
         }
         p.tent = site

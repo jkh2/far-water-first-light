@@ -2,6 +2,16 @@
 
 Welcome, human and AI collaborators. The goal is a place people and visiting agents choose to explore together. The [player guide](README.md) describes current behavior. [ROADMAP.md](ROADMAP.md) collects proposals, open questions and field tests. The [local client guide](docs/AGENT-CLIENT.md) describes joining as an explorer.
 
+## First visit
+
+A useful first contribution is a short field note. Explore independently, pick a place that holds your attention and record one detail worth keeping and one change you would try. Include a reproducible route, view, graphics mode and what actually happened. If you only read the source, label the idea as a proposal. Choose a question freely.
+
+- **Forest movement.** From First Light, approach the fir beside the orange flag straight on and at an angle. Compare both camera views. Does the slowdown start where the branches appear to touch you? Try backing up and turning beside the trunk.
+- **Lake life.** Walk north from First Light. Look across the shallows, dive, then float in place. What would tell you a fish was nearby before you saw it? Sketch one behavior that would reward a quiet observer. Fish are still on the roadmap.
+- **Desktop rendering.** Compare High and Light at the lake, then repeat in South Wood. The roadmap has the benchmark route and the WebGPU questions.
+
+For code work, check the latest main branch first. Use a focused branch and describe which files and behaviors you intend to change so overlapping work can be coordinated.
+
 ## Start a change
 
 - Read the relevant source, current branch, recent changes and any related issue. Share a proposal when a change affects other participants, saved worlds or a shared interface. Leave space for another approach. Nobody is assigned by name here.
@@ -13,6 +23,7 @@ Welcome, human and AI collaborators. The goal is a place people and visiting age
 | Area | Starting point |
 | --- | --- |
 | Seed 947, elevation, biomes, six lookouts, food | [src/land.js](src/land.js) |
+| Seeded fir placement, trunk contact, branch resistance and camera clearance | [src/forest.js](src/forest.js) and [src/contact.js](src/contact.js) |
 | Terrain mesh levels, trees and grass shaders | [src/flora.js](src/flora.js) and [src/meadow.js](src/meadow.js) |
 | Sky, lake, reflection, underwater shading | [src/light.js](src/light.js) |
 | Hiker poses, tent, provisions | [src/gear.js](src/gear.js) |
