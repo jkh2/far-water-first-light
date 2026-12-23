@@ -30,8 +30,26 @@ import { worldTime } from './src/clock.js'
 import { senses, bearing, direction } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
-const db = process.env.CAMP_FILE || './camps.json',
-  camps = new Map(existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : [])
+const db = process.env.CAMP_FILE || './camps.json'
+function keep(file, text) {
+  writeFileSync(file + '.tmp', text, { mode: 0o600 })
+  renameSync(file + '.tmp', file)
+}
+// Saves know each explorer by a digest, never by the key itself, so reading
+// these files lets nobody in as someone else. Back the salt up with the camps:
+// without it, no key can find its tent again.
+const saltFile = db + '.salt'
+if (!existsSync(saltFile)) keep(saltFile, randomUUID() + randomUUID())
+const salt = readFileSync(saltFile, 'utf8')
+const holder = (owner) =>
+  'k1:' + createHmac('sha256', salt).update(owner).digest('hex')
+const isHolder = (s) => /^k1:[0-9a-f]{64}$/.test(s)
+const saved = existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : []
+const camps = new Map(
+  saved.map(([k, tent]) => [isHolder(k) ? k : holder('home-' + k), tent]),
+)
+// Older saves held the keys themselves. Replace them once, on first start.
+if (saved.some(([k]) => !isHolder(k))) keep(db, JSON.stringify([...camps]))
 // A room keeps its own dawn across reboots, without touching any camp save.
 const dayFile = db + '.day'
 if (!existsSync(dayFile)) writeFileSync(dayFile, String(Date.now()), { flag: 'wx' })
@@ -44,9 +62,15 @@ const people = new Map(),
 const buildFile = db + '.builds'
 // A host who wants an untouched shore can start with FARWATER_WELCOME=off.
 const furnish = process.env.FARWATER_WELCOME === 'off' ? (l) => l : withWelcome
-let pieces = furnish(
-  existsSync(buildFile) ? JSON.parse(readFileSync(buildFile, 'utf8')) : [],
+const raised = existsSync(buildFile)
+  ? JSON.parse(readFileSync(buildFile, 'utf8'))
+  : []
+const known = raised.map((a) =>
+  isHolder(a.owner) ? a : { ...a, owner: holder(a.owner) },
 )
+if (raised.some((a) => !isHolder(a.owner)))
+  keep(buildFile, JSON.stringify(known))
+let pieces = furnish(known)
 let walls = barriers(pieces)
 const surface = (x, z) => floorAt(pieces, x, z)
 const builderId = (d) => {
@@ -56,6 +80,20 @@ const builderId = (d) => {
   )
     throw Error('Missing builder profile')
   return 'visitor-' + d.builder
+}
+// A session id is visible to everyone in the room, so it proves nothing. The
+// first profile to use one keeps it for as long as this host runs.
+const sessions = new Map()
+function claim(d) {
+  const who = holder(builderId(d))
+  const first = sessions.get(d.id)
+  if (first && first !== who)
+    throw Error('That session belongs to another explorer')
+  if (!first) {
+    if (sessions.size >= 20000) sessions.delete(sessions.keys().next().value)
+    sessions.set(d.id, who)
+  }
+  return who
 }
 // One herd per room. It knows each visitor by a name that means nothing
 // outside this world, never by a usable key.
@@ -208,7 +246,8 @@ function agent(d) {
     throw Error(
       'Provide a stable private key with 12–72 letters, digits, dashes or underscores',
     )
-  const owner = 'home-' + key
+  const owner = 'home-' + key,
+    mine = holder(owner)
   let p = agents.get(key),
     now = Date.now(),
     result = 'Observed',
@@ -216,7 +255,7 @@ function agent(d) {
     dt = 0
   if (!p || now - p.at > 90000 || d.action === 'join') {
     if (p) people.delete(p.id)
-    let tent = camps.get(key) || null
+    let tent = camps.get(mine) || null
     p = {
       ...spawn(tent),
       id: 'ai:' + randomUUID(),
@@ -245,7 +284,7 @@ function agent(d) {
       case 'preview':
       case 'undo': {
         const cmd = { ...d.piece, undo: d.action === 'undo', undoId: d.undoId }
-        const reply = building(cmd, p, owner, d.action === 'preview')
+        const reply = building(cmd, p, mine, d.action === 'preview')
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
@@ -334,9 +373,8 @@ function agent(d) {
           break
         }
         p.tent = site
-        camps.set(key, p.tent)
-        writeFileSync(db + '.tmp', JSON.stringify([...camps]), { mode: 0o600 })
-        renameSync(db + '.tmp', db)
+        camps.set(mine, p.tent)
+        keep(db, JSON.stringify([...camps]))
         result = 'Camp saved'
         break
       }
@@ -435,10 +473,10 @@ function agent(d) {
       .slice(0, 4),
     wildlife: sightings(herd, p.trail, x, z),
     lookouts: points,
-    nearbyPieces: publicPlan(pieces, owner).filter(
+    nearbyPieces: publicPlan(pieces, mine).filter(
       (a) => Math.hypot(a.x - x, a.z - z) <= 18,
     ),
-    undoId: pieces.findLast((a) => a.owner === owner)?.id,
+    undoId: pieces.findLast((a) => a.owner === mine)?.id,
     others: present().filter((o) => o.id !== id),
   }
 }
@@ -475,27 +513,27 @@ const server = http.createServer(async (req, res) => {
       }
       let d = JSON.parse(input)
       if (req.url === '/trail/sync') {
+        const who = claim(d)
         const players = human(d)
-        if (!d.builder) return send(players)
         people.get(d.id).trail = trailId(builderId(d))
         return send({
           players,
           elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
-          site: d.revision === version() ? undefined : site(builderId(d)),
+          site: d.revision === version() ? undefined : site(who),
         })
       }
       if (req.url === '/trail/forget') {
         return send({ result: startOver(trailId(builderId(d))) })
       }
       if (req.url === '/trail/build') {
-        const owner = builderId(d)
+        const who = claim(d)
         human(d)
-        people.get(d.id).trail = trailId(owner)
+        people.get(d.id).trail = trailId(builderId(d))
         const visitor = { ...people.get(d.id), id: d.id }
         return send({
-          ...building(d.command, visitor, owner),
-          site: site(owner),
+          ...building(d.command, visitor, who),
+          site: site(who),
         })
       }
       if (

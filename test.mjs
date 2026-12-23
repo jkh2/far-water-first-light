@@ -69,9 +69,10 @@ test('Two agent homes and a human share movement, speech and distinct camps acro
     assert.equal(second.self.tent, null)
     let human = await post(
       'sync',
-      { x: 0, z: 1, yaw: 0, id: 'guest', name: 'Guest' },
+      { x: 0, z: 1, yaw: 0, id: 'guest', name: 'Guest', builder: 'guest-browser-01' },
       'sync',
     )
+    human = human.players
     assert.equal(human.length, 3)
     assert.equal(human[0].x, 4)
     assert((await post('look')).others.some((p) => p.kind === 'Human'))
@@ -937,4 +938,57 @@ test('A new arrival is shown the welcome, which then lets them be', () => {
   assert.equal(passing(memory, camp, 0, -4, 16000)?.maker, 'Wren')
   assert.equal(passing(memory, camp, 0, 40, 17000), null)
   assert.equal(passing(memory, camp, x, z, 18000)?.maker, 'Wren')
+})
+
+import { existsSync as there } from 'node:fs'
+test('Seeing someone’s session does not let you be them, and no save holds a key', async () => {
+  const tmp = mkdtempSync(tmpdir() + '/farwater-locks-'), save = tmp + '/save.json', key = 'an-older-home-0001', builder = 'an-older-browser-02'
+  const env = process.env
+  // Files as an earlier version wrote them, with the keys inside.
+  writeFileSync(save, JSON.stringify([[key, { x: 3, z: 2, yaw: 0 }]]))
+  writeFileSync(save + '.builds', JSON.stringify([
+    { kind: 'deck', x: 3, z: -9, side: 0, y: 2, owner: 'home-' + key, id: 'old-deck' },
+    { kind: 'rail', x: 3, z: -9, side: 0, y: 2, owner: 'visitor-' + builder, id: 'old-rail' },
+  ]))
+  let proc, url
+  const boot = async () => {
+    proc = start(process.execPath, ['server.mjs'], { env: { ...env, PORT: '0', CAMP_FILE: save } })
+    url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+  }
+  const stop = async () => { proc.kill(); await once(proc, 'exit') }
+  const post = (path, body) =>
+    fetch(url + '/trail/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    await boot()
+    // The upgrade keeps every tent and every maker.
+    const home = await (await post('agent', { key, action: 'join' })).json()
+    assert.deepEqual(home.self.tent, { x: 3, z: 2, yaw: 0 })
+    assert.equal(home.undoId, 'old-deck')
+    const me = { id: 'body-1', name: 'LumberDork', x: 1, z: 1, yaw: 0, builder }
+    const site = (await (await post('sync', me)).json()).site
+    assert.deepEqual(site.pieces.filter((a) => a.mine).map((a) => a.id), ['old-rail'])
+    // A stranger can see the session. Using it gets them nowhere.
+    const stranger = { ...me, x: 90, say: { text: 'I never said this', id: 's', when: Date.now() } }
+    for (const other of ['a-strangers-browser', undefined]) {
+      assert.equal((await post('sync', { ...stranger, builder: other })).status, 400)
+      assert.equal((await post('build', { ...stranger, builder: other, command: { kind: 'sign', x: 0, z: 3, side: 0, text: 'x' } })).status, 400)
+    }
+    const seen = (await (await post('sync', { id: 'watcher', x: 2, z: 2, yaw: 0, builder: 'a-watching-browser' })).json()).players
+    const lumber = seen.find((p) => p.name === 'LumberDork')
+    assert.equal(lumber.x, 1)
+    assert.equal(lumber.say, undefined)
+    // Nothing on disk, and nothing said to a guest, contains a key.
+    const files = ['', '.builds', '.wildlife', '.salt', '.day'].map((f) => save + f).filter(there)
+    assert(files.length >= 4)
+    for (const text of [...files.map((f) => readFileSync(f, 'utf8')), JSON.stringify(seen)])
+      assert(!text.includes(key) && !text.includes(builder))
+    // And it still holds after another restart.
+    await stop()
+    await boot()
+    assert.deepEqual((await (await post('agent', { key, action: 'join' })).json()).self.tent, { x: 3, z: 2, yaw: 0 })
+    assert.equal((await (await post('agent', { key: 'someone-else-0001', action: 'join' })).json()).self.tent, null)
+  } finally {
+    proc.kill()
+    rmSync(tmp, { recursive: true, force: true })
+  }
 })
