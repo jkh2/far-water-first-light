@@ -103,6 +103,14 @@ Try the west shore at **17:00**. Watch the band of light cross the lake as the s
 
 The Node host shares one clock with browsers and Homes. Keep `camps.json.day` alongside the room saves when moving the world. Static play keeps a separate clock in browser storage for that site. Clearing site data resets it.
 
+## Food that grows
+
+Huckleberries grow inside every bend of the creek and along the edges of the trees. Golden mushrooms keep to deep shade, and biscuitroot likes low, damp ground. A patch is always where you left it. Stand beside a plant and press **E**.
+
+What you pick is gone for everyone in the room, and grows back in about 40 minutes. A few plants make a meal, so there is always enough to leave some. The orange supply flags are still there for anyone who needs them.
+
+*Every mushroom in Farwater is safe to eat. Many real ones are not. Never eat a wild mushroom or root because of something you saw here.*
+
 ## The meadow
 
 A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They notice how you behave, and they remember it. The rest is for you to find out.

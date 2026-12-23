@@ -992,3 +992,60 @@ test('Seeing someone’s session does not let you be them, and no save holds a k
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+import { bends, growing, ripeNear, pick, regrowMs, kinds } from './src/forage.js'
+import { creek } from './src/land.js'
+import { trunkBeside as trunkAt } from './src/contact.js'
+test('A berry patch waits inside every bend of the creek, always in the same place', () => {
+  assert(bends.length >= 4)
+  for (const { z, side } of bends) {
+    const patch = growing(creek(z), z, 30).filter((p) => p.kind === 'berries')
+    assert(patch.length >= 4, 'bend at ' + z)
+    // Inside the curve: the creek is farther toward that side just up and downstream.
+    assert(side * (creek(z + 12) - creek(z)) > 0 && side * (creek(z - 12) - creek(z)) > 0)
+  }
+  assert.deepEqual(growing(63, 70, 60), growing(63, 70, 60))
+  for (const p of growing(0, 60, 160)) {
+    assert(p.y > 0.7 && !trunkAt(p.x, p.z, 0.5), p.id)
+    assert(kinds[p.kind])
+  }
+  // A walk from camp finds food without the map.
+  assert(growing(0, 0, 90).length >= 10)
+})
+test('What one person picks is gone for everyone until it grows back', async () => {
+  const picked = new Map(), p = growing(63, 70, 60)[0]
+  assert.equal(pick(picked, p.x + 5, p.z, 0), null)
+  assert.equal(pick(picked, p.x, p.z, 0, p.id).id, p.id)
+  assert.equal(pick(picked, p.x, p.z, 1000, p.id), null)
+  assert.equal(pick(picked, p.x, p.z, regrowMs, p.id).id, p.id)
+  const tmp = mkdtempSync(tmpdir() + '/farwater-forage-')
+  // Two tents beside the same patch, one Home and one browser.
+  const spot = growing(74, 46, 40).find((q) => q.kind === 'berries')
+  const proc = start(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json' } })
+  try {
+    const url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+    const post = async (path, body) => (await fetch(url + '/trail/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+    const me = { id: 'berry-body', name: 'Picker', x: spot.x, z: spot.z, y: spot.y, yaw: 0, builder: 'berry-browser-01' }
+    const first = await post('pick', { ...me, plant: spot.id })
+    assert.equal(first.plant, 'berries')
+    assert.deepEqual(first.picked, [spot.id])
+    assert.equal((await post('pick', { ...me, plant: spot.id })).plant, null)
+    assert.equal((await post('pick', { ...me, x: 0, z: 0, plant: spot.id })).plant, null)
+    const home = { key: 'berry-home-00001' }
+    let r = await post('agent', { ...home, action: 'join' })
+    for (let i = 0; i < 25 && Math.hypot(spot.x - r.self.x, spot.z - r.self.z) > 1.2; i++) {
+      const dx = spot.x - r.self.x, dz = spot.z - r.self.z, d = Math.min(1, 9 / Math.hypot(dx, dz)), dodge = r.result === 'Trunk in path' ? 4 : 0
+      r = await post('agent', { ...home, action: 'walk', east: dx * d + dodge, north: -dz * d })
+    }
+    const near = Math.hypot(spot.x - r.self.x, spot.z - r.self.z)
+    assert(near < 1.9, 'arrived within ' + near)
+    assert(r.forage.length > 0)
+    assert(r.forage.every((f) => Math.hypot(f.x - spot.x, f.z - spot.z) > 0.2), 'the picked bush is not offered')
+    const left = r.forage.length, ate = await post('agent', { ...home, action: 'eat' })
+    if (r.forage[0].distance < 1.8) assert.match(ate.result, /^Ate /)
+    assert(ate.forage.length <= left)
+  } finally {
+    proc.kill()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

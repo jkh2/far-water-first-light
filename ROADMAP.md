@@ -142,7 +142,9 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [ ] **Read the woods.** Wind that carries scent, hoofprints at the creek, flattened grass where they slept, a call that may or may not be answered. Finding animals should be worth the walk in itself.
 - [ ] More herds and other animals by region. Decide how remembering should work between herds.
 - **Hunting is not planned.** James: “For now, I am totally happy with just surviving foraging. Seeing animals. No need to build hunting yet. We work on making the world beautiful. We may never add hunting. WE decide together as a team.”
-- [ ] **Forage instead of finding boxes.** Berries in the meadows, roots by the creek, mushrooms under the firs, in place of the supply flags.
+- [x] **Food that grows.** Berries inside the bends of the creek, mushrooms in deep shade, roots on damp ground, shared by everyone in a room and slow to grow back.
+- [ ] Take away the supply flags once a new visitor can reliably find food without them. Watch someone's first visit before deciding (Astra).
+- [ ] Let the deer browse the berries, and let plants follow the seasons.
 - [ ] **Wolves, a proposal for discussion.** Let packs follow prey and pick up scent, sound and sight. A buck looking into the trees might give the first warning. Test retreat and clear warning signals before considering rare injuries around a den or a kill. Discuss a clearly advertised host choice about danger and keep homes and builds safe.
 
 **Field test.** Run into the meadow and note how far off they leave. Return later and stand in the trees' edge without moving for ten minutes. Come back the next day, walk in slowly and compare. Then ask a friend who has never visited to stand beside you.

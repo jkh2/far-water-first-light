@@ -10,6 +10,7 @@ import {
   signsNear,
 } from './src/build.js'
 import { travel } from './src/contact.js'
+import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
@@ -57,7 +58,8 @@ const dawn = Number(readFileSync(dayFile, 'utf8'))
 if (!Number.isSafeInteger(dawn) || dawn <= 0) throw Error('Invalid room clock')
 const elapsedMs = () => Math.max(0, Date.now() - dawn)
 const people = new Map(),
-  agents = new Map()
+  agents = new Map(),
+  picked = new Map()
 // This trusted room owns its build history. Never send builder keys to peers.
 const buildFile = db + '.builds'
 // A host who wants an untouched shore can start with FARWATER_WELCOME=off.
@@ -392,7 +394,11 @@ function agent(d) {
         let a = food(p.x, p.z).find(
           (i) => i.d < 3 && (!p.eaten[i.id] || now - p.eaten[i.id] > 120000),
         )
-        if (a) {
+        const wild = !a && pick(picked, p.x, p.z, now)
+        if (wild) {
+          p.hunger = Math.min(100, p.hunger + kinds[wild.kind].feeds)
+          result = 'Ate ' + kinds[wild.kind].name
+        } else if (a) {
           p.eaten[a.id] = now
           p.hunger = 100
           result = 'Ate'
@@ -472,6 +478,16 @@ function agent(d) {
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
     wildlife: sightings(herd, p.trail, x, z),
+    // Wild food in sight, nearest first. `eat` takes whatever is in reach.
+    forage: ripeNear(picked, x, z, 25, now)
+      .slice(0, 8)
+      .map((f) => ({
+        kind: f.kind,
+        distance: Math.round(f.d * 10) / 10,
+        toward: direction(bearing(f.x - x, f.z - z)),
+        x: Math.round(f.x * 10) / 10,
+        z: Math.round(f.z * 10) / 10,
+      })),
     lookouts: points,
     nearbyPieces: publicPlan(pieces, mine).filter(
       (a) => Math.hypot(a.x - x, a.z - z) <= 18,
@@ -520,11 +536,18 @@ const server = http.createServer(async (req, res) => {
           players,
           elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
+          picked: [...resting(picked, Date.now()).keys()],
           site: d.revision === version() ? undefined : site(who),
         })
       }
       if (req.url === '/trail/forget') {
         return send({ result: startOver(trailId(builderId(d))) })
+      }
+      if (req.url === '/trail/pick') {
+        claim(d)
+        human(d)
+        const plant = pick(picked, d.x, d.z, Date.now(), clean(d.plant, 60))
+        return send({ plant: plant?.kind ?? null, picked: [...picked.keys()] })
       }
       if (req.url === '/trail/build') {
         const who = claim(d)

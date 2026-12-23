@@ -3,6 +3,8 @@ import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
+import { thicket, basket } from './thicket.js'
+import { kinds, ripeNear, pick, reach as arm } from './forage.js'
 import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
@@ -226,6 +228,9 @@ const bench = workshop(
   toast,
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls)
+const greens = thicket(scene, high ? 85 : 45),
+  wild = basket(profile)
+let plant = null
 campModel(tent, me.tent)
 home()
 function camp() {
@@ -263,6 +268,7 @@ function resources() {
   }
   box = null
   for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
+  plant = me.under || me.airborne ? null : ripeNear(wild.picked, me.x, me.z, arm, Date.now())[0]
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
   if (performance.now() > timer)
     show(
@@ -271,7 +277,9 @@ function resources() {
         ? ''
         : box
           ? 'E  ·  Eat provisions'
-          : canDrink
+          : plant
+            ? 'E  ·  Eat ' + kinds[plant.kind].name
+            : canDrink
             ? 'E  ·  Drink water'
             : signText(),
     )
@@ -283,6 +291,28 @@ function signText() {
   const { text, maker, made } = sign
   return `“${text}”  — ${maker}, ${new Date(made).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`
 }
+async function gather({ id, kind }) {
+  let got = kind
+  if (wild.solo) got = pick(wild.picked, me.x, me.z, Date.now(), id)?.kind
+  else
+    try {
+      const reply = await fetch('/trail/pick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...me, builder: bench.builder, plant: id }),
+      })
+      if (!reply.ok) throw Error()
+      const { plant: taken, picked } = await reply.json()
+      wild.update(picked)
+      got = taken
+    } catch {
+      return toast('Check the room connection and try again', 2)
+    }
+  if (!got) return toast('Someone picked it first', 2)
+  me.hunger = Math.min(100, me.hunger + kinds[got].feeds)
+  wild.save()
+  toast('You ate ' + kinds[got].name, 2)
+}
 function interact() {
   if (me.under || me.airborne) return
   resources()
@@ -292,10 +322,12 @@ function interact() {
     save()
     origin = ''
     toast('Provisions collected · Food replenished', 2)
+  } else if (plant) {
+    gather(plant)
   } else if (canDrink) {
     me.thirst = 100
     toast('Fresh water · Thirst quenched', 2)
-  } else toast('Look for orange flags or walk to the water’s edge', 3)
+  } else toast('Look for berries, an orange flag or the water’s edge', 3)
 }
 function rest() {
   if (Number.isFinite(me.sit)) {
@@ -677,11 +709,12 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, wildlife, elapsedMs } = await res.json()
+    const { players, site, picked, wildlife, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife)
+    wild.update(picked)
     online = true
   } catch {
     online = false
@@ -692,6 +725,7 @@ async function connect() {
   const room = await detectRoom(location.protocol, clock)
   bench.start(room)
   herd.start(room)
+  wild.start(room)
   if (room) host()
 }
 connect()
@@ -773,6 +807,7 @@ function move(dt) {
   }
   bench.draw()
   herd.draw(dt, t)
+  greens.draw(me.x, me.z, wild.picked, Date.now())
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')
@@ -909,6 +944,7 @@ function draw(now) {
     crates.size,
     bench.stamp,
     herd.stamp,
+    greens.stamp,
   ].join('|')
 
   if (
