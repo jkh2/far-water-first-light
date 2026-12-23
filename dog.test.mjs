@@ -11,6 +11,13 @@ const ground = { walls: [], fires: [], floor: height },
   dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z),
   // Quiet dogs for following tests: nothing to notice, no squirrels.
   dog = (o) => Object.assign(createDog({ name: 'Biscuit', ...o }), { squirrel: 1e9 }),
+  // He covers a couple of metres between looks, so follow his whole path.
+  passed = (a, b, t) => {
+    const dx = b.x - a.x,
+      dz = b.z - a.z,
+      k = Math.max(0, Math.min(1, ((t.x - a.x) * dx + (t.z - a.z) * dz) / (dx * dx + dz * dz || 1)))
+    return Math.hypot(a.x + k * dx - t.x, a.z + k * dz - t.z)
+  },
   run = (d, f, seconds, around = [], world = ground, each) => {
     for (let t = 0; t < seconds; t += 0.25) {
       each?.(t)
@@ -21,19 +28,40 @@ test('He keeps up at a walk and a run, through the firs, and never passes throug
   for (const speed of [4.2, 9]) {
     const f = { x: 0, z: 2, yaw: Math.PI, pace: speed },
       d = dog({ x: 2, z: 0 })
-    let worst = 0
+    let worst = 0,
+      was = { x: d.x, z: d.z }
     run(d, f, 15, [], ground, (t) => {
       f.z += speed * 0.25
       if (t > 3) worst = Math.max(worst, dist(d, f))
       for (let i = -1; i <= 1; i++)
         for (let j = -1; j <= 1; j++)
-          for (const tree of stand(Math.floor(d.x / tileSize) + i, Math.floor(d.z / tileSize) + j)) assert(dist(d, tree) > tree.radius, 'inside a trunk')
+          for (const tree of stand(Math.floor(d.x / tileSize) + i, Math.floor(d.z / tileSize) + j)) if (dist(was, d) < 6) assert(passed(was, d, tree) > tree.radius, 'through a trunk')
+      was = { x: d.x, z: d.z }
     })
     assert(worst < 14, `${speed} m/s: fell ${worst.toFixed(1)} m behind`)
     f.pace = 0
     run(d, f, 8)
     assert(dist(d, f) < 4.5, 'settles near you')
   }
+})
+test('With a trunk square in his way he goes round it, from every side', () => {
+  const trees = []
+  for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) for (const t of stand(i, j)) if (height(t.x, t.z) > 1) trees.push(t)
+  // Trees with room around them, so the only question is this one.
+  const alone = trees.filter((t) => trees.every((o) => o === t || dist(o, t) > 3.5)).slice(0, 12)
+  assert(alone.length >= 8)
+  for (const t of alone)
+    for (const a of [0, 1.6, 3.1, 4.7]) {
+      const d = dog({ x: t.x + 3 * Math.sin(a), z: t.z + 3 * Math.cos(a) }),
+        // He makes for a place at your side, so put that place straight behind the tree.
+        f = { x: t.x - 6 * Math.sin(a) - 1.9 * Math.cos(0.95), z: t.z - 6 * Math.cos(a) + 1.9 * Math.sin(0.95), yaw: 0, pace: 0 }
+      let was = { x: d.x, z: d.z }
+      run(d, f, 10, [], ground, () => {
+        assert(passed(was, d, t) > t.radius, 'through a trunk')
+        was = { x: d.x, z: d.z }
+      })
+      assert(dist(d, f) < 4.5, `stuck ${dist(d, f).toFixed(1)} m away`)
+    }
 })
 test('Sit, and he lies down within reach, but never in the fire', () => {
   const fire = { x: -3, z: -9 }
