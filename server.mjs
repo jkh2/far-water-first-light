@@ -531,6 +531,9 @@ const files = {
   '/style.css': 'style.css',
   '/farwater.js': 'farwater.js',
   '/three-license.txt': 'three-license.txt',
+  '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
+  '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
+  '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
 }
 const server = http.createServer(async (req, res) => {
   req.url = req.url.split('?')[0]
@@ -610,11 +613,13 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type':
         {
-          js: 'text/javascript',
-          css: 'text/css',
-          html: 'text/html',
-          txt: 'text/plain',
-        }[f.split('.')[1]] + '; charset=utf-8',
+          js: 'text/javascript; charset=utf-8',
+          css: 'text/css; charset=utf-8',
+          html: 'text/html; charset=utf-8',
+          txt: 'text/plain; charset=utf-8',
+          mp3: 'audio/mpeg',
+          ogg: 'audio/ogg',
+        }[f.split('.')[1]],
     })
     res.end(readFileSync(new URL('./dist/' + f, import.meta.url)))
   } catch (e) {

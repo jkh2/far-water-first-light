@@ -6,14 +6,24 @@ import { nearestWater } from './senses.js'
 import { elapsedAt } from './clock.js'
 import { callsBetween } from './wild.js'
 import { toward } from './sound.js'
-import { wolf, owl, thrush, creek, lapping, valley } from './voices.js'
+import { wolf, owl, thrush, creek, lapping, valley, level } from './voices.js'
 
 const rate = 22050,
   singers = { wolf, owl, thrush },
   // How loud each is at its best, how much of it is echo, and how far it can
   // travel before the high notes are gone.
+  // Real animals, once they have loaded. See src/sounds/README.md for whose
+  // voices they are. Until then, or without a network, ours stand in.
+  recorded = [
+    // [kind, file, from, seconds]
+    ['wolf', 'wolf-denali.mp3', 0, 4.4],
+    ['wolf', 'wolf-denali.mp3', 0, 8.38],
+    ['pack', 'wolves-fws.ogg', 0, 28.3],
+    ['thrush', 'thrush-yosemite.ogg', 0, 99],
+  ],
   manner = {
-    wolf: { gain: 0.3, echo: 0.55, dulls: 900 },
+    wolf: { gain: 0.17, echo: 0.4, dulls: 900 },
+    pack: { gain: 0.2, echo: 0.3, dulls: 900 },
     owl: { gain: 0.36, echo: 0.22, dulls: 260 },
     thrush: { gain: 0.26, echo: 0.3, dulls: 240 },
   }
@@ -91,7 +101,7 @@ export function openAir(audio) {
   })
 
   // A few takes of each voice, made one at a time so nothing stutters.
-  const takes = { wolf: [], owl: [], thrush: [] }
+  const takes = { wolf: [], owl: [], thrush: [], pack: [] }
   const toMake = [1, 2, 3].flatMap(() => Object.keys(singers))
   function rehearse() {
     const kind = toMake.shift()
@@ -101,9 +111,35 @@ export function openAir(audio) {
   }
   rehearse()
 
+  // Cut one call out of a recording: one channel, an even loudness, soft edges.
+  function cut(whole, from, seconds) {
+    const at = whole.sampleRate,
+      a = Math.floor(from * at),
+      n = Math.min(whole.length - a, Math.floor(seconds * at)),
+      d = new Float32Array(n),
+      soft = at * 0.12
+    for (let c = 0; c < whole.numberOfChannels; c++) {
+      const s = whole.getChannelData(c)
+      for (let i = 0; i < n; i++) d[i] += s[a + i]
+    }
+    level(d)
+    for (let i = 0; i < n; i++) d[i] *= Math.min(1, i / soft, (n - 1 - i) / (soft * 3))
+    return asBuffer([d], at)
+  }
+  const real = { wolf: [], thrush: [], pack: [] }
+  for (const file of new Set(recorded.map((r) => r[1])))
+    fetch('sounds/' + file)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((bytes) => audio.decodeAudioData(bytes))
+      .then((whole) => {
+        for (const [kind, name, from, seconds] of recorded) if (name === file) real[kind].push(cut(whole, from, seconds))
+      })
+      .catch(() => {})
+
   const calling = new Set()
   function call(c, me) {
-    const list = takes[c.kind]
+    // A pack that hasn't loaded is one of our own wolves, alone.
+    const list = real[c.kind]?.length ? real[c.kind] : takes[c.kind].length ? takes[c.kind] : c.kind === 'pack' ? takes.wolf : []
     if (!list.length) return
     const { gain, echo: wet, dulls } = manner[c.kind],
       src = audio.createBufferSource(),
@@ -111,8 +147,8 @@ export function openAir(audio) {
       dry = audio.createGain(),
       send = audio.createGain(),
       p = place()
-    src.buffer = list[Math.floor(c.seed * list.length) % list.length]
-    src.playbackRate.value = 0.93 + 0.14 * ((c.seed * 7) % 1)
+    src.buffer = list[Math.floor(((c.at % 1009) / 1009) * list.length)]
+    src.playbackRate.value = 0.94 + 0.12 * ((c.seed * 7 + (c.at % 977) / 977) % 1)
     far.type = 'lowpass'
     far.frequency.value = Math.max(900, 9000 / (1 + c.d / dulls))
     dry.gain.value = gain * c.loud
@@ -136,6 +172,7 @@ export function openAir(audio) {
     lookAt = 0
   return {
     calling,
+    real,
     draw(me, time) {
       for (const { p, at } of calling) face(p, me, at)
       const now = audio.currentTime

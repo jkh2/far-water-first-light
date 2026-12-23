@@ -359,6 +359,11 @@ test('Everyone in a room hears the same calls, at the hours they belong to', () 
   const wolves = (list) => list.filter((c) => c.kind === 'wolf').map((c) => [c.id, c.at, c.x, c.z])
   assert.deepEqual(wolves(callsBetween(dayMs, dayMs * 2, 60, 70)), wolves(night))
   assert(wolves(night).length < 45)
+  // A pack joins in on some nights, and never talks over a lone wolf.
+  const many = callsBetween(0, dayMs * 6, 0, 0).filter((c) => c.kind === 'pack' || c.kind === 'wolf')
+  const packs = many.filter((c) => c.kind === 'pack')
+  assert(packs.length >= 6 && packs.length < 40, packs.length + ' packs')
+  for (let i = 0; i < many.length - 1; i++) assert(many[i + 1].at - many[i].at >= callers[many[i].kind].long * 1000, many[i].id + ' is interrupted')
   for (const c of night) {
     const { hour } = worldTime(c.at)
     if (c.kind === 'owl') assert(hour >= 19 || hour < 5.5)

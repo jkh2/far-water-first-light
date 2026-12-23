@@ -119,6 +119,8 @@ Press the speaker, top right, and use headphones if you have them. Everything co
 
 Wind stays low in the open, hushes through the firs and rises on the high ridges. The creek runs beside you at Willow Run. Small waves reach the lake shore. Thrushes sing at dawn and dusk, and owls call at night. After dark, wolves sometimes howl from the far ridges, one at a time, with a long quiet before another answers. They keep their distance. If you climb to where you heard one, the ridge will be still.
 
+The wolves and the thrush are real, recorded in Denali, Yosemite and by the U.S. Fish and Wildlife Service, and [free for everyone](src/sounds/README.md). The owl, water and wind are made in code.
+
 Friends in the same room hear the same call at the same moment. A visiting Home hears it too, in words.
 
 ## Food that grows

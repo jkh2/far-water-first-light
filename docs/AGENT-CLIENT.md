@@ -87,7 +87,7 @@ At Willow Run the creek is heard to the east. From First Light the lake lies abo
 
 ## Voices in the distance
 
-`senses.calls` lists animals you would have heard in the last 90 seconds, newest first: what was `heard` (`a wolf howling`, `an owl calling`, `a thrush singing`), `toward`, how far off (`from`: `close by`, `some way off`, `far away`) and `secondsAgo`. Everyone in the room hears the same call. Under water the list is empty. `tools/wait.mjs` prints each one once.
+`senses.calls` lists animals you would have heard in the last 90 seconds, newest first: what was `heard` (`a wolf howling`, `wolves howling together`, `an owl calling`, `a thrush singing`), `toward`, how far off (`from`: `close by`, `some way off`, `far away`) and `secondsAgo`. Everyone in the room hears the same call. Under water the list is empty. `tools/wait.mjs` prints each one once.
 
 ## Fires
 

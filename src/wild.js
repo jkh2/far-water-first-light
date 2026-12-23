@@ -9,7 +9,9 @@ import { bearing, direction } from './senses.js'
 const second = 1000
 export const callers = {
   // Heard, and never near. If you climb to where one was, the ridge is quiet.
-  wolf: { name: 'a wolf howling', slot: 480 * second, chance: 0.6, reach: 2400, shy: 260, long: 7, hours: [18.5, 6.75] },
+  wolf: { name: 'a wolf howling', slot: 480 * second, chance: 0.6, reach: 2400, shy: 260, long: 9, hours: [18.5, 6.75] },
+  // Now and then the last answer is a whole pack at once.
+  pack: { name: 'wolves howling together', reach: 2400, shy: 260, long: 28, hours: [18.5, 6.75] },
   owl: { name: 'an owl calling', slot: 80 * second, chance: 0.12, reach: 480, shy: 14, long: 4, hours: [19, 5.5], cell: 170, share: 0.75 },
   thrush: { name: 'a thrush singing', slot: 42 * second, chance: 0.55, reach: 170, shy: 8, long: 10, hours: [4.75, 8.5, 16.5, 19.25], cell: 110, share: 0.6 },
 }
@@ -28,7 +30,8 @@ const awake = (hours, hour) => {
   }
   return false
 }
-const order = Object.keys(callers)
+// Every kind keeps its place in this list, so the same world keeps its calls.
+const order = ['wolf', 'owl', 'thrush']
 const chance = (kind, slot, who, n) => hash(slot * 31 + n, order.indexOf(kind) * 7919 + who)
 
 // One perch at most in each patch of woods, always the same one.
@@ -73,8 +76,12 @@ function* howls(slot) {
       dx = (chance('wolf', slot, n, 4) - 0.5) * 90,
       dz = (chance('wolf', slot, n, 5) - 0.5) * 90
     yield { at, x: x + dx, y: height(x + dx, z + dz) + 1, z: z + dz, id: `wolf:${slot}:${n}` }
-    at += (9 + 9 * chance('wolf', slot, n, 6)) * second
+    at += (10 + 9 * chance('wolf', slot, n, 6)) * second
     if (chance('wolf', slot, n, 7) < 0.45) ridge = (ridge + 1 + Math.floor(chance('wolf', slot, n, 8) * (ridges.length - 1))) % ridges.length
+  }
+  if (chance('wolf', slot, 0, 10) < 0.3) {
+    const [x, z] = ridges[ridge]
+    yield { at: at + 4 * second, x, y: height(x, z) + 1, z, id: `wolf:${slot}:pack`, kind: 'pack' }
   }
 }
 // How strongly a call arrives, from 0 to 1.
@@ -97,7 +104,7 @@ export function callsBetween(from, to, x, z) {
     const { slot: every, chance: often } = callers[kind]
     // A wolf's answer can fall just past the end of its own slot.
     for (let slot = Math.max(0, Math.floor(from / every) - 1); slot <= Math.floor(to / every); slot++) {
-      if (kind === 'wolf') for (const c of howls(slot)) offer(kind, c, chance('wolf', slot, 1, 9))
+      if (kind === 'wolf') for (const c of howls(slot)) offer(c.kind || kind, c, chance('wolf', slot, 1, 9))
       else
         for (const p of perchesNear(kind, x, z)) {
           if (chance(kind, slot, p.who, 0) > often) continue
