@@ -17,7 +17,7 @@ const camp = [
     side: 0,
     maker: 'Wren',
     made,
-    text: 'You are welcomed and loved. Pitch your tent wherever the ground is kind; that is where you will wake. Crown Peak is north, across the water. Some peaks you save for company. — Wren',
+    text: 'You are welcomed and loved. Pitch your tent wherever the ground is kind; that is where you will wake. Crown Peak is north, across the water. Some peaks you save for company.',
   },
 ]
 // Raised by the same rules as everyone else's work.
