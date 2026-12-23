@@ -28,20 +28,15 @@ export const offsets = [
   [-1, 0],
 ]
 export const maxPieces = 192
-export const maxWords = 160
+export const maxWords = 240
 // A sign orients. It is short, plain text, and nothing in it can hide or
 // rearrange itself: control and direction-changing characters are dropped.
 export const wording = (s) =>
-  Array.from(
-    String(s ?? '')
-      .normalize('NFC')
-      .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
-      .replace(/\p{Cf}/gu, (c) => (c === '\u200d' ? c : ''))
-      .replace(/\s+/g, ' ')
-      .trim(),
-  )
-    .slice(0, maxWords)
-    .join('')
+  String(s ?? '')
+    .normalize('NFC')
+    .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+    .replace(/\p{Cf}/gu, (c) => (c === '\u200d' ? c : ''))
+    .replace(/\s+/g, ' ')
     .trim()
 // Signs close enough to read, nearest first.
 export const signsNear = (list, x, z, reach = 12) =>
@@ -216,6 +211,10 @@ export function change(list, cmd, p, visitors, owner) {
   if (piece.kind === 'sign') {
     const text = wording(cmd.text)
     if (!text) return { error: 'A sign needs a few words' }
+    // Never cut someone's sentence short without telling them.
+    const long = Array.from(text).length
+    if (long > maxWords)
+      return { error: `That is ${long} characters. A sign holds ${maxWords}` }
     // The maker and the day stay with the words.
     Object.assign(piece, {
       text,

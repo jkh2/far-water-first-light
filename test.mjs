@@ -846,7 +846,6 @@ test('T opens and closes the chat line, Enter sends, and a t inside a word is on
 import { wording, signsNear, change as alter, publicPlan as shown } from './src/build.js'
 test('A sign is short plain words, keeps its maker and day, and only its maker takes it down', () => {
   assert.equal(wording('  You are\n\nwelcomed \u202e and\u0007 loved.  '), 'You are welcomed and loved.')
-  assert.equal(Array.from(wording('\u{1F33F}'.repeat(400))).length, 160)
   const wren = { name: 'Wren', x: 0, z: -3, yaw: 0 }, at = { x: 0, z: -6, side: 0, kind: 'sign' }
   assert.equal(alter([], { ...at, text: ' \n ' }, wren, [], 'w').error, 'A sign needs a few words')
   const { list, error } = alter([], { ...at, text: 'You are welcomed and loved.', maker: 'Someone else' }, wren, [], 'w')
@@ -859,6 +858,12 @@ test('A sign is short plain words, keeps its maker and day, and only its maker t
   assert.equal(alter(list, { ...at, kind: 'deck' }, wren, [], 'x').error, 'A signpost stands here')
   assert.equal(alter(list, { undo: true, undoId: list[0].id }, wren, [], 'x').error, 'Nothing of yours to undo')
   assert.equal(alter(list, { undo: true, undoId: list[0].id }, wren, [], 'w').list.length, 0)
+  // Wren's first sign lost its last two words when signs were cut to fit.
+  const first = 'You are welcomed and loved. Pitch your tent wherever the ground is kind; that is where you will wake. Crown Peak is north, across the water. Some peaks you save for company.'
+  assert.equal(alter([], { ...at, text: first }, wren, [], 'w').list[0].text, first)
+  const long = alter([], { ...at, text: 'a'.repeat(241) }, wren, [], 'w')
+  assert.equal(long.error, 'That is 241 characters. A sign holds 240')
+  assert.equal(long.list, undefined)
   assert.equal(alter([], { ...at, z: -21, text: 'Hi' }, { ...wren, z: -18 }, [], 'w').error, 'Find dry ground or a deck')
   assert.equal(signsNear(list, 0, 2).length, 1)
   assert.equal(signsNear(list, 0, 20).length, 0)

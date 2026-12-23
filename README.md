@@ -81,7 +81,7 @@ Take the north path from First Light. Walk about six metres past the starting po
 | --- | --- |
 | B | Open or put away the tools. |
 | 1–7 | Cedar deck, timber wall, window frame, open doorway, lantern rail, gable roof, signpost. |
-| 7, then F | Write a sign of up to 160 characters. Enter raises it on dry ground or a deck. Your name and the day stay with your words, and only you can take it down. |
+| 7, then F | Write a sign of up to 240 characters. Enter raises it on dry ground or a deck. Your name and the day stay with your words, and only you can take it down. |
 | Q | Switch between the square ahead and the one at your feet. |
 | R | Rotate a quarter turn. North, East, South and West select the edge for a wall or rail. |
 | F | Place the preview. |
