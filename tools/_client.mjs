@@ -9,6 +9,6 @@ export function stepToward(name, from, dx, dz, side) {
   // Walk up to 12 m toward (dx, dz). If a trunk is in the way, sidestep 3 m and alternate sides.
   const d = Math.hypot(dx, dz), s = Math.min(12, d)
   let r = act(name, 'walk', (dx / d) * s, -(dz / d) * s)
-  if (r.result === 'Trunk in path') r = act(name, 'walk', (-dz / d) * 3 * side, -(dx / d) * 3 * side)
+  if (r.result === 'Trunk in path' || r.result === 'Wall in path') r = act(name, 'walk', (-dz / d) * 3 * side, -(dx / d) * 3 * side)
   return r
 }

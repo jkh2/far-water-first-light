@@ -1,3 +1,13 @@
+import {
+  plan,
+  change,
+  publicPlan,
+  barriers,
+  floorAt,
+  shelterAt,
+  findDeck,
+  overlapsTent,
+} from './src/build.js'
 import { travel } from './src/contact.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
@@ -13,6 +23,49 @@ const db = process.env.CAMP_FILE || './camps.json',
   camps = new Map(existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : [])
 const people = new Map(),
   agents = new Map()
+// This trusted room owns its build history. Never send builder keys to peers.
+const buildFile = db + '.builds'
+let pieces = existsSync(buildFile)
+  ? JSON.parse(readFileSync(buildFile, 'utf8'))
+  : []
+let walls = barriers(pieces)
+const surface = (x, z) => floorAt(pieces, x, z)
+const builderId = (d) => {
+  if (
+    typeof d.builder !== 'string' ||
+    !/^[-a-zA-Z0-9_]{12,100}$/.test(d.builder)
+  )
+    throw Error('Missing builder profile')
+  return 'visitor-' + d.builder
+}
+let revision = randomUUID()
+function version() {
+  return revision
+}
+function site(owner) {
+  return { revision: version(), pieces: publicPlan(pieces, owner) }
+}
+function building(cmd, p, owner, preview = false) {
+  const guests = present().filter((o) => o.id !== p.id)
+  for (const t of camps.values()) if (t) guests.push({ tent: t })
+  if (preview) return plan(pieces, cmd, p, guests)
+  const update = change(pieces, cmd, p, guests, owner)
+  if (update.error) return { error: update.error }
+  writeFileSync(buildFile + '.tmp', JSON.stringify(update.list), {
+    mode: 0o600,
+  })
+  renameSync(buildFile + '.tmp', buildFile)
+  pieces = update.list
+  revision = randomUUID()
+  walls = barriers(pieces)
+  return { result: update.result }
+}
+function validCamp(p) {
+  const t = campSite(p)
+  return t && !pieces.some((a) => a.kind === 'deck' && overlapsTent(a, t))
+    ? t
+    : null
+}
 function present() {
   const a = []
   for (let [id, p] of people) {
@@ -90,6 +143,7 @@ function agent(d) {
     throw Error(
       'Provide a stable private key with 12–72 letters, digits, dashes or underscores',
     )
+  const owner = 'home-' + key
   let p = agents.get(key),
     now = Date.now(),
     result = 'Observed',
@@ -109,18 +163,26 @@ function agent(d) {
       at: now,
       eaten: {},
     }
-    resetMotion(p, height(p.x, p.z))
+    resetMotion(p, surface(p.x, p.z))
     agents.set(key, p)
   }
   dt = (now - p.at) / 1000
   p.at = now
-  const airOut = stepMotion(p, height(p.x, p.z), dt)
+  const airOut = stepMotion(p, surface(p.x, p.z), dt)
   if (airOut) p.thirst = 0
   if (tick(p, dt, d.action === 'walk')) {
-    resetMotion(p, height(p.x, p.z))
+    resetMotion(p, surface(p.x, p.z))
     result = 'Respawned'
   } else
     switch (d.action) {
+      case 'build':
+      case 'preview':
+      case 'undo': {
+        const cmd = { ...d.piece, undo: d.action === 'undo', undoId: d.undoId }
+        const reply = building(cmd, p, owner, d.action === 'preview')
+        result = reply.error ?? reply.result ?? 'Ready to build'
+        break
+      }
       case 'walk': {
         let dx = Number(d.east || 0),
           dz = -Number(d.north || 0),
@@ -129,8 +191,14 @@ function agent(d) {
           throw Error('Specify east and/or north in metres')
         let dist = Math.min(len, 12)
         p.yaw = Math.atan2(-dx, -dz)
-        const move = travel(p, (dx / len) * dist, (dz / len) * dist)
-        stepMotion(p, height(p.x, p.z), 0)
+        const move = travel(
+          p,
+          (dx / len) * dist,
+          (dz / len) * dist,
+          walls,
+          (x, z) => findDeck(pieces, x, z),
+        )
+        stepMotion(p, surface(p.x, p.z), 0)
         // Report how far the walk actually went, so a Home can tell a brush
         // of grass from a hard slog without guessing from the label alone.
         moved = {
@@ -138,19 +206,21 @@ function agent(d) {
           covered: Math.round(move.distance * 100) / 100,
         }
         result = move.blocked
-          ? 'Trunk in path'
+          ? move.wall
+            ? 'Wall in path'
+            : 'Trunk in path'
           : move.slowed
             ? 'Slowed by vegetation'
             : 'Moved'
         break
       }
       case 'jump': {
-        stepMotion(p, height(p.x, p.z), 0, { jump: true })
+        stepMotion(p, surface(p.x, p.z), 0, { jump: true })
         result = p.airborne ? 'Airborne' : 'Cannot jump here'
         break
       }
       case 'dive': {
-        let floor = height(p.x, p.z)
+        let floor = surface(p.x, p.z)
         if (!p.swimming || floor >= -eye) {
           result = 'Too shallow'
           break
@@ -166,7 +236,7 @@ function agent(d) {
           break
         }
         p.y = 0
-        stepMotion(p, height(p.x, p.z), 0)
+        stepMotion(p, surface(p.x, p.z), 0)
         result = 'Surfaced'
         break
       }
@@ -175,7 +245,7 @@ function agent(d) {
           result = 'Find dry ground'
           break
         }
-        let site = campSite(p)
+        let site = validCamp(p)
         if (!site) {
           result = 'Find flat, dry ground clear of trunks'
           break
@@ -225,7 +295,7 @@ function agent(d) {
     }
   people.set(p.id, p)
   const { id, name, x, z, yaw, tent, hunger, thirst } = p
-  const floor = height(x, z)
+  const floor = surface(x, z)
   return {
     result,
     ...(moved && { moved }),
@@ -248,15 +318,26 @@ function agent(d) {
       floorDepth: Math.max(0, -floor - eye),
       atBottom: !!p.under && p.y <= floor + 1e-6,
     },
-    senses: senses(x, z),
+    senses: {
+      ...senses(x, z),
+      shelter: shelterAt(pieces, x, z)
+        ? 'under a gable roof'
+        : findDeck(pieces, x, z)
+          ? 'on an open cedar deck'
+          : null,
+    },
     terrain: biome(x, z),
     elevation: 1840 + Math.max(0, height(x, z)),
     canDrink: !p.airborne && !p.under && drinkable(x, z),
-    canPitch: !p.airborne && !p.swimming && !!campSite(p),
+    canPitch: !p.airborne && !p.swimming && !!validCamp(p),
     food: food(x, z)
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
     lookouts: points,
+    nearbyPieces: publicPlan(pieces, owner).filter(
+      (a) => Math.hypot(a.x - x, a.z - z) <= 18,
+    ),
+    undoId: pieces.findLast((a) => a.owner === owner)?.id,
     others: present().filter((o) => o.id !== id),
   }
 }
@@ -292,7 +373,23 @@ const server = http.createServer(async (req, res) => {
         if (input.length > 4096) return send({}, 413)
       }
       let d = JSON.parse(input)
-      if (req.url === '/trail/sync') return send(human(d))
+      if (req.url === '/trail/sync') {
+        const players = human(d)
+        if (!d.builder) return send(players)
+        return send({
+          players,
+          site: d.revision === version() ? undefined : site(builderId(d)),
+        })
+      }
+      if (req.url === '/trail/build') {
+        const owner = builderId(d)
+        human(d)
+        const visitor = { ...people.get(d.id), id: d.id }
+        return send({
+          ...building(d.command, visitor, owner),
+          site: site(owner),
+        })
+      }
       if (
         req.url === '/trail/agent' &&
         ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(

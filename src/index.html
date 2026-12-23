@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <link rel="stylesheet" href="style.css?v=11" />
+    <link rel="stylesheet" href="style.css?v=12" />
   </head>
   <body>
     <div id="load">
@@ -79,8 +79,24 @@
         <button id="guide"><b>W A S D</b> Walk</button
         ><button id="camera"><b>V</b> View</button
         ><button id="camp"><b>T</b> Pitch tent</button
+        ><button id="buildButton"><b>B</b> Build</button
         ><button id="act"><b>E</b> Interact</button>
       </footer>
+      <section id="workshop" hidden aria-label="Build">
+        <div id="benchHeader">
+          <small>FIRST LIGHT &nbsp; / &nbsp; BUILD</small
+          ><span id="buildInfo"></span>
+        </div>
+        <div id="cuts"></div>
+        <div id="carpentry">
+          <button data-key="q"><b>Q</b> Target</button
+          ><button data-key="r"><b>R</b> Rotate</button>
+          <button data-key="f"><b>F</b> Place</button
+          ><button data-key="z"><b>Z</b> Undo</button
+          ><button data-key="b"><b>B</b> Done</button>
+        </div>
+        <div id="buildHint" role="status"></div>
+      </section>
       <div id="status"></div>
       <div id="swim">
         <button id="dive">Duck</button><button id="lift">Jump</button>
@@ -105,8 +121,8 @@
           Walk with <b>W A S D</b> and move the mouse to look around. Press
           <b>Esc</b> to free the cursor. Click the landscape to resume. On
           touchscreens, drag to look. Hold <b>Shift</b> to run, or use the touch
-          stick. Steep slopes, thick grass and low branches slow you down.
-          Steer around solid trunks.
+          stick. Steep slopes, thick grass and low branches slow you down. Steer
+          around solid trunks.
         </p>
         <p>
           Tap <b>Space</b> to jump. Hold <b>C</b> to crouch or dive. Walk into
@@ -119,8 +135,15 @@
           <b>M</b> opens the map. <b>Enter</b> opens chat.
         </p>
         <p>
-          Press <b>T</b> on flat, dry ground clear of trunks to move your tent. This becomes
-          your starting point after death or on your next visit.
+          Press <b>B</b> to build. Choose a piece with <b>1–6</b>. Start a deck
+          on dry land, then extend it over water. <b>Q</b> targets your feet or
+          the square ahead. <b>R</b> rotates, <b>F</b> places and
+          <b>Z</b> undoes your last piece. Press <b>B</b> to put your tools
+          away.
+        </p>
+        <p>
+          Press <b>T</b> on flat, dry ground clear of trunks to move your tent.
+          This becomes your starting point after death or on your next visit.
         </p>
         <p>
           Approach water or an orange supply flag and press <b>E</b>. If either
@@ -160,7 +183,7 @@
       </section>
       <section id="mapPage">
         <canvas id="atlas" width="520" height="420"></canvas>
-        <div id="legend">● You　 ▲ Camp　 ◆ Supplies</div>
+        <div id="legend">● You　 ▲ Camp　 ◆ Supplies　 ■ Decks</div>
         <p>Travel to a lookout</p>
         <div class="actions" id="places"></div>
       </section>
@@ -193,6 +216,6 @@
         </details>
       </section>
     </dialog>
-    <script src="farwater.js?v=11"></script>
+    <script src="farwater.js?v=12"></script>
   </body>
 </html>

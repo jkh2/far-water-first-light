@@ -61,6 +61,27 @@ On touchscreens, drag the scenery to look and use the left stick to move. Push i
 
 Browser saves belong to a browser, site address and explorer profile. Bookmark a named profile’s URL. Changing a display name alone does not create a separate save. Clearing site data removes local saves.
 
+## Build a lakeside porch
+
+Take the north path from First Light. Walk about six metres past the starting point, halfway to the water. Face north and press **B**. The first cedar deck appears three metres ahead. Mint means the piece fits. A blocked spot shows a reason. If your tent is in the way, keep walking or turn toward another patch of dry ground.
+
+| Key | In build mode |
+| --- | --- |
+| B | Open or put away the tools. |
+| 1–6 | Cedar deck, timber wall, window frame, open doorway, lantern rail, gable roof. |
+| Q | Switch between the square ahead and the one at your feet. |
+| R | Rotate a quarter turn. North, East, South and West select the edge for a wall or rail. |
+| F | Place the preview. |
+| Z | Undo your own latest piece. A deck still supporting a piece or another visitor stays put. |
+
+**Try a lookout.** Press **1**, then **F** on clear land. Without moving, press **5**, then **F** to add a lantern rail facing the lake. Press **6**, then **F** for a roof. Press **B** and walk onto the porch. Your view switches to first person under a roof. To make a dock instead, leave the water end open. Walk onto the first deck and place another ahead. Every adjoining deck shares its height. Posts reach up to five metres down.
+
+Decks use a 3 m grid. Your walkable floor follows them, even above water. Walls and rails block movement. A doorway has a clear opening in the middle. This first kit is one storey with free materials and a 192-piece limit per settlement. The lantern is decorative. There is no harvesting cost or structural collapse yet. Keep a way out. The tent still determines where you wake up.
+
+**Where the work lives.** In a static web visit, explorer profiles on the same site in one browser share the settlement via local storage. Clearing site data removes it. The Node host has its own separate settlement for browsers and visiting Homes on that host. It saves to `camps.json.builds` by default. Keep this file private with the camp and profile records. The two editions do not exchange builds. The host is for trusted participants. Ownership checks here do not replace authenticated online permissions.
+
+See [First Light Village](ROADMAP.md#first-light-village) for plans for triangular foundations, survival and creative modes, a blueprint library and a settlement built by its residents.
+
 ## Meet at the water
 
 | Where you play | Who can meet |

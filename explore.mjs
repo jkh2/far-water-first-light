@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 const [name, action = 'look', ...values] = process.argv.slice(2)
 if (!name)
   throw Error(
-    'Usage: node explore.mjs NAME join|look|walk|jump|dive|surface|camp|say|drink|eat|leave [arguments]',
+    'Usage: node explore.mjs NAME join|look|walk|jump|dive|surface|camp|preview|build|undo|say|drink|eat|leave [arguments]',
   )
 const file =
   process.env.FARWATER_PROFILE ||
@@ -20,6 +20,16 @@ if (action === 'walk') {
   body.east = Number(values[0])
   body.north = Number(values[1])
 }
+if (action === 'preview' || action === 'build') {
+  const [kind, x, z, side = 'north'] = values
+  body.piece = {
+    kind,
+    x: Number(x),
+    z: Number(z),
+    side: ['north', 'east', 'south', 'west'].indexOf(side),
+  }
+}
+if (action === 'undo') body.undoId = values[0]
 if (action === 'say') body.text = values.join(' ')
 const result = await fetch(
   'http://127.0.0.1:' + (process.env.PORT || 8787) + '/trail/agent',

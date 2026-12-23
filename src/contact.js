@@ -52,9 +52,56 @@ function sweep(trees, x, z, dx, dz, radius) {
   return { fraction, tree }
 }
 
-export function cameraLimit(x, z, dx, dz) {
-  return sweep(nearby(x, z, Math.hypot(dx, dz) + 0.6), x, z, dx, dz, 0.19)
-    .fraction
+// Movement substeps are shorter than the camera/player diameter. Test the
+// leading face of each expanded wall box and preserve motion along that face.
+function sweepWalls(walls, x, z, dx, dz, radius, best) {
+  for (const wall of walls) {
+    const w = wall.w + radius,
+      d = wall.d + radius,
+      rx = wall.x - x,
+      rz = wall.z - z
+    const fx = (rx - Math.sign(dx) * w) / dx,
+      fz = (rz - Math.sign(dz) * d) / dz
+    if (dx && fx >= 0 && fx < best && Math.abs(rz - dz * fx) <= d) best = fx
+    if (dz && fz >= 0 && fz < best && Math.abs(rx - dx * fz) <= w) best = fz
+  }
+  return best
+}
+
+export function cameraLimit(x, z, dx, dz, walls = []) {
+  const limit = sweep(
+    nearby(x, z, Math.hypot(dx, dz) + 0.6),
+    x,
+    z,
+    dx,
+    dz,
+    0.19,
+  ).fraction
+  return sweepWalls(walls, x, z, dx, dz, 0.19, limit)
+}
+function stopAtWalls(p, dx, dz, walls) {
+  const startX = p.x,
+    startZ = p.z
+  let x = dx,
+    z = dz
+  for (const b of walls) {
+    // Permit stepping out if a wall arrived while reconnecting.
+    const w = b.w + shoulders,
+      d = b.d + shoulders
+    if (
+      Math.abs(b.x - startX) >= w &&
+      Math.abs(b.x - startX - x) < w &&
+      Math.abs(b.z - startZ) < d
+    )
+      x = 0
+    if (
+      Math.abs(b.z - startZ) >= d &&
+      Math.abs(b.z - startZ - z) < d &&
+      Math.abs(b.x - startX - x) < w
+    )
+      z = 0
+  }
+  return [x, z]
 }
 
 function drag(trees, p) {
@@ -84,23 +131,36 @@ function drag(trees, p) {
   return resistance
 }
 
-export function travel(p, dx, dz) {
+export function travel(p, dx, dz, walls = [], onDeck = () => false) {
   const length = Math.hypot(dx, dz)
   const trees = nearby(p.x, p.z, length + 3.6)
   const steps = Math.ceil(length / 0.2),
     startX = p.x,
     startZ = p.z
-  let distance = 0,
+  let wall = false,
+    distance = 0,
     blocked = false,
     slowed = false
   for (let i = 0; i < steps; i++) {
-    const resistance = drag(trees, p)
+    const resistance = onDeck(p.x, p.z) ? 0 : drag(trees, p)
     slowed ||= resistance > 0
     let vx = (dx * (1 - resistance)) / steps,
       vz = (dz * (1 - resistance)) / steps
     for (let k = 0; k < 3; k++) {
       const { fraction, tree } = sweep(trees, p.x, p.z, vx, vz, shoulders)
       const f = tree ? Math.max(0, fraction - 1e-6) : 1
+      const [sx, sz] = stopAtWalls(p, vx * f, vz * f, walls)
+      if (sx !== vx * f || sz !== vz * f) {
+        wall = true
+        blocked = true
+        const slide = sweep(trees, p.x, p.z, sx, sz, shoulders)
+        if (!slide.tree) {
+          p.x += sx
+          p.z += sz
+          distance += Math.hypot(sx, sz)
+        }
+        break
+      }
       p.x += vx * f
       p.z += vz * f
       distance += Math.hypot(vx, vz) * f
@@ -122,7 +182,7 @@ export function travel(p, dx, dz) {
     p.z = startZ + dz
     distance = length
   }
-  return { distance, blocked, slowed }
+  return { distance, blocked, slowed, wall }
 }
 
 // Only relocate an old spawn if it lies inside a trunk. Leave saved tents intact.
@@ -141,14 +201,14 @@ export function clearSpawn(p) {
   return p
 }
 
-export function tentFits(x, z, yaw) {
+export function tentFits(x, z, yaw, halfWidth = 1.31, halfDepth = 1.43) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw)
   return nearby(x, z, 2.4).every((t) => {
     const dx = t.x - x,
       dz = t.z - z
-    const u = Math.max(0, Math.abs(c * dx - s * dz) - 1.31)
-    const v = Math.max(0, Math.abs(s * dx + c * dz) - 1.43)
+    const u = Math.max(0, Math.abs(c * dx - s * dz) - halfWidth)
+    const v = Math.max(0, Math.abs(s * dx + c * dz) - halfDepth)
     return Math.hypot(u, v) > t.radius
   })
 }

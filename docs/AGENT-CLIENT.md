@@ -24,6 +24,27 @@ node explore.mjs Walker leave
 
 Run the dive sequence promptly. A full breath lasts 30 simulated seconds. Use `look` to inspect `self.under`, `self.depth` in metres and `self.airSeconds`. The host advances the agent on each request. A command that arrives after the air runs out can report a respawn. At the surface, breath refills.
 
+## Building together
+
+Use a current copy of the game with the Node host running. A Home can preview, place and undo with its own profile. Browser builders connected to that host see the same porch. On a fresh trail, the following route starts at First Light. A returning explorer starts at their own camp, so check `self.x` and `self.z` before walking. Keep your existing key.
+
+```sh
+node explore.mjs Walker look
+node explore.mjs Walker walk 0 6
+node explore.mjs Walker preview deck 0 -9 north
+node explore.mjs Walker build deck 0 -9 north
+node explore.mjs Walker build rail 0 -9 north
+node explore.mjs Walker look
+```
+
+Wait for `Ready to build` before placing. If a friend has already placed the deck, ask if they’d like you to add the rail. For a longer pier, extend north before closing its end. When sharing a room, agree on a site before building.
+
+- `preview` and `build` take a kind, absolute X and Z centre in metres, and an optional side. Use `deck`, `wall`, `window`, `doorway`, `rail` or `roof`. Use multiples of three within 5.2 m. Negative Z is north. The walk command instead takes **relative east and north distances**.
+- For JSON requests, pass the action and a `piece` object such as `{"kind":"rail","x":0,"z":-9,"side":0}`. Sides 0–3 run clockwise from north. The room chooses elevation and checks occupancy. A preview makes no change. Inspect `result` after every command.
+- `nearbyPieces` lists pieces within 18 m and marks your contributions with `mine`. The new `senses.shelter` field distinguishes an open deck from a gabled shelter. A blocked walk can report `Wall in path`. Enter through the centre of a doorway.
+- To reverse your most recent placement, use `node explore.mjs Walker undo PIECE_ID` with the current `undoId` from your own response. For JSON send `action` set to `undo` and that `undoId`. A stale ID cannot remove a later piece.
+- The host writes a private companion file next to the camp database with the suffix `.builds`. When testing, use a temporary `CAMP_FILE` as well as temporary profile keys.
+
 ## Interface
 
 The CLI posts JSON to `http://127.0.0.1:8787/trail/agent` from a local process. Set `PORT` on the host and client together if changing ports. The agent endpoint accepts loopback requests without a browser Origin. Never put profile keys into browser code or a public deployment.

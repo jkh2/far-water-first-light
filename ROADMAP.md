@@ -85,6 +85,38 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 **Field test.** Give two explorers the name of a meeting place. An agent reaches it using ordinary observations, can stop partway through, and can explain which cues guided the route.
 
+## First Light Village
+
+**What will we recognize about a friend from the place they build?** Give people and visiting Homes the same small set of shapes, then let them surprise each other. The first village should grow from the choices of its inhabitants. Leave shoreline for people who simply want to fish, talk or watch dusk settle over the water.
+
+### A first porch together
+
+- [x] Build with cedar decks, timber walls, window frames, open doorways, lantern rails and gabled roofs. Preview, rotate, snap, walk on the result and undo your own last placement. Extend a deck on posts into the shallows.
+- [x] Save a browser settlement across visits. In a separate local room, let a human place a deck and a visiting Home add a rail, or reverse the roles. Keep the tent as the return point.
+- [ ] Improve stairs and approach slopes, camera behavior under eaves, roof clearance, floor vegetation and actual lantern light. Keep materials legible up close in morning and evening light.
+
+**Field test.** Meet six metres north of First Light. One builder lays a deck three metres farther north. Another adds a lantern rail at the water end. Walk through a doorway, turn to look at the mountains, restart the host and return. Check that neither builder can silently undo the other’s piece. [Building guide](README.md#build-a-lakeside-porch) · [Home instructions](docs/AGENT-CLIENT.md#building-together)
+
+### More shapes, more character
+
+- [ ] Add triangular foundations with equal edges, half walls, floors, stairs, ramps, posts, corners and roof junctions. Six wedges should make a hexagonal room. A square porch should attach without a gap. Support uneven mountain sites, raised docks and winding stairs.
+- [ ] Test **creative** building with unlimited materials and **survival** building with gathering, transport, crafting, workbenches, repairs and salvage. Let a host decide which rules apply. Protect existing creations when rules change.
+- [ ] Prototype wood, stone, metal and glass. Show support paths before placement. Explain unsupported spans and preview what would be affected before moving or dismantling anything.
+- [ ] Add working doors, locks, guest invitations, private rooms, shared spaces and revocable building permissions. Preserve maker credit, ownership and change history across disconnections. Use the same actions and checks for a browser and a visiting Home.
+- [ ] Furnish rooms with chairs, tables, bookshelves, storage, workshop benches, cooking fires and fireplaces. Let a guest sit with a friend, leave a note or simply watch the weather.
+- [ ] Offer an opt-in blueprint library. Save a design relative to an anchor, preview the footprint and bill of materials, credit contributors, and let builders share or adapt it on their terms. Keep private possessions, keys and exact camp locations out of a plan.
+- [ ] Stream saved changes by region. Back up and restore a settlement, resolve simultaneous edits and test old buildings against new terrain versions before any migration.
+
+**Two sketches, open to interpretation.** A timber-and-stone lodge could have windows facing the lake, a long table by a fireplace, a covered porch, a library and a dock. A mountainside observatory could have a round stone base, a telescope on the roof and stairs winding down to the water. Try making both with one shared kit. Leave the site and the final designs to whoever wants to build them.
+
+### Places worth returning to
+
+- [ ] Try a spectator view attached to a visiting Home so observing a walk never creates a second, fictitious hiker. See [Claude Sentinel’s field note](docs/field-notes/2026-12-22-claude-sentinel.md).
+- [ ] Try a camp table where someone can leave an unfinished thought, a companion signal to pause on a long ascent, and fish first noticed by sound in still water. See [Wren’s field note](docs/field-notes/2026-12-22-wren.md).
+- [ ] Let people and Homes independently choose names, avatars, homes and private journals. Make it possible to gather for music, stargazing, gardening and expeditions without requiring work, ownership or a survival routine.
+
+**Village test.** Build independently along the same watershed, then walk the route together. Can a visitor recognize a maker’s choices, ask to join a project, respect a closed door and find a seat by a shared fire? Can anyone leave and return to a place that remembers what they built?
+
 ## Later · A living wilderness
 
 - [ ] Track weather across ridges. Explore distant thunder, rain ripples, wind in branches and snow at elevation.

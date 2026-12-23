@@ -504,3 +504,105 @@ dialog.adjust::backdrop {
 #done {
   flex: 1;
 }
+.building footer {
+  display: none;
+}
+#workshop {
+  position: absolute;
+  bottom: 3.5vh;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(640px, 96vw);
+  padding: 14px;
+  background: linear-gradient(160deg, #112b2ff5, #132223ee);
+  border: 1px solid #f5dcb477;
+  border-radius: 12px;
+  box-shadow: 0 7px 34px #10191670;
+}
+#benchHeader,
+#cuts,
+#carpentry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+#benchHeader {
+  font: 13px Georgia;
+  color: #e2ebe6;
+  margin: 0 4px 12px;
+  white-space: pre;
+}
+#workshop button {
+  font-size: 13px;
+  gap: 6px;
+  background: #ffffff08;
+  padding: 8px 3px;
+  flex: 1;
+  border-color: #cfe6db44;
+}
+#cuts button {
+  flex-direction: column;
+  position: relative;
+}
+#cuts svg {
+  width: 32px;
+  height: 32px;
+  stroke-width: 1.45;
+}
+#cuts b {
+  position: absolute;
+  top: 4px;
+  left: 7px;
+  font: 11px system-ui;
+}
+#cuts button[aria-pressed='true'],
+#workshop button:hover {
+  background: #f3daae;
+  color: #192c2e;
+}
+#carpentry {
+  margin-top: 8px;
+}
+#carpentry b {
+  color: #ffdda3;
+}
+#carpentry button:hover b {
+  color: inherit;
+}
+#buildHint {
+  color: #a7edcb;
+  font-size: 14px;
+  text-align: center;
+  margin-top: 10px;
+}
+#buildHint.blocked {
+  color: #ffb59c;
+}
+.building #notice {
+  bottom: calc(3.5vh + 222px);
+}
+@media (max-width: 1000px) {
+  .building #vitals,
+  .building #status,
+  .building #pad,
+  .building #swim {
+    display: none;
+  }
+}
+@media (max-width: 640px) {
+  #workshop button,
+  #benchHeader,
+  #benchHeader small {
+    font-size: 10px;
+  }
+  #workshop {
+    padding: 7px;
+  }
+  #cuts svg {
+    width: 22px;
+  }
+  #buildButton {
+    display: none;
+  }
+}

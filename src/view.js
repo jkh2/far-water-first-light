@@ -1,3 +1,5 @@
+import { shelterAt } from './build.js'
+import { workshop } from './workshop.js'
 import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
@@ -190,6 +192,13 @@ function home(renew = false) {
   const p = spawn(b)
   go(p.x, p.z, p.yaw)
 }
+const bench = workshop(
+  scene,
+  me,
+  profile,
+  () => Array.from(peers.values(), (item) => item.data),
+  toast,
+)
 campModel(tent, me.tent)
 home()
 function camp() {
@@ -197,6 +206,7 @@ function camp() {
     return toast('Stand on dry ground to pitch your tent')
   let site = campSite(me)
   if (!site) return toast('Find flat, dry ground clear of trunks')
+  if (!bench.fits(site)) return toast('Leave room for the deck')
   me.tent = site
   campModel(tent, me.tent)
   save()
@@ -277,6 +287,7 @@ $('another').onclick = () => {
   window.open(url, '_blank', 'noopener')
 }
 function panel(id, title) {
+  bench.close()
   look.release()
   jumpPending = false
   pressed = {}
@@ -358,6 +369,10 @@ window.addEventListener('keydown', (e) => {
   if (k === 'escape') $('ui').hidden = false
   if (!e.repeat) {
     look.key(k)
+    if (bench.keyDown(k)) {
+      e.preventDefault()
+      return
+    }
     if (k === 'v') camera()
     if (k === 't') camp()
     if (k === 'e') interact()
@@ -460,6 +475,8 @@ function drawMap() {
   for (let { data } of peers.values())
     mark(data.x, data.z, data.name, '#abfbff')
   c.font = '22px sans-serif'
+  for (const a of bench.pieces)
+    if (a.kind === 'deck') mark(a.x, a.z, '▪', '#acedda')
   if (me.tent) mark(me.tent.x, me.tent.z, '▲', '#ffda72')
   mark(me.x, me.z, '●')
   c.fillStyle = 'white'
@@ -570,24 +587,34 @@ async function host() {
     let res = await fetch('/trail/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(me),
+      body: JSON.stringify({
+        ...me,
+        builder: bench.builder,
+        revision: bench.revision,
+      }),
     })
     if (!res.ok) throw Error()
-    let players = await res.json()
+    const { players, site } = await res.json()
     players.forEach(receive)
+    bench.update(site)
     online = true
   } catch {
     online = false
   }
   setTimeout(host, online ? 260 : 4500)
 }
-if (location.protocol.startsWith('http'))
-  fetch('/trail/info')
-    .then((r) => r.json())
-    .then((r) => {
-      if (r.farwater) host()
-    })
-    .catch(() => {})
+async function connect() {
+  let room = false
+  if (location.protocol.startsWith('http')) {
+    try {
+      const response = await fetch('/trail/info')
+      if (response.ok) room = !!(await response.json()).farwater
+    } catch {}
+  }
+  bench.start(room)
+  if (room) host()
+}
+connect()
 setInterval(() => {
   bus.postMessage(me)
   for (let [k, p] of peers)
@@ -616,7 +643,7 @@ function move(dt) {
     v = Math.hypot(f, a)
   const sx = Math.sin(me.yaw),
     cz = Math.cos(me.yaw)
-  let h = height(me.x, me.z),
+  let h = bench.floor(me.x, me.z),
     stride = 0
   const down = key('c') || key('control')
   if (v > 0.01 && !dial.open) {
@@ -634,10 +661,16 @@ function move(dt) {
               : 4.2) *
         Math.min(1, v)) /
       Math.hypot(1, me.swimming || me.airborne ? 0 : slope)
-    const { distance } = travel(me, step * dx, step * dz)
+    const { distance } = travel(
+      me,
+      step * dx,
+      step * dz,
+      bench.walls,
+      bench.onDeck,
+    )
     stride = step > 0 ? (Math.min(1, v) * distance) / step : 0
     walking += distance * 2.56
-    h = height(me.x, me.z)
+    h = bench.floor(me.x, me.z)
   }
   if (!dial.open) {
     const out = stepMotion(me, h, dt, {
@@ -649,7 +682,7 @@ function move(dt) {
     jumpPending = false
     if (out || tick(me, dt, stride)) {
       home(true)
-      h = height(me.x, me.z)
+      h = bench.floor(me.x, me.z)
       toast(
         (out ? 'Out of air' : 'You died') +
           ' · Returned to ' +
@@ -657,6 +690,7 @@ function move(dt) {
       )
     }
   }
+  bench.draw()
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')
@@ -686,10 +720,12 @@ function move(dt) {
   player.position.set(me.x, y, me.z)
   player.rotation.y = me.yaw
   player.stride(walking, stride, me, t)
-  const eyes = first || me.under
+  const eyes = first || me.under || shelterAt(bench.pieces, me.x, me.z)
   // Pull in before the boom hits bark, ease back out after passing the tree.
   const reach = 4.35 * Math.cos(pitch)
-  const limit = eyes ? 1 : cameraLimit(me.x, me.z, reach * sx, reach * cz)
+  const limit = eyes
+    ? 1
+    : cameraLimit(me.x, me.z, reach * sx, reach * cz, bench.walls)
   cameraReach = Math.min(
     limit,
     cameraReach + (1 - cameraReach) * (1 - Math.exp(-dt * 7)),
@@ -722,7 +758,7 @@ function move(dt) {
     const actual = Math.hypot(cam.position.x - me.x, cam.position.z - me.z)
     cam.position.y = Math.max(
       0.44,
-      height(cam.position.x, cam.position.z) + 0.44,
+      bench.floor(cam.position.x, cam.position.z) + 0.44,
       y + 2.08 - close * (2.08 - eye) - actual * Math.tan(pitch),
     )
   }
@@ -786,6 +822,7 @@ function draw(now) {
     prefs.fov,
     peers.size,
     crates.size,
+    bench.stamp,
   ].join('|')
 
   if (

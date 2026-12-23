@@ -371,3 +371,237 @@ test('The walking tools take one Home to Willow Run and bring a friend beside it
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+import {
+  plan,
+  change,
+  target,
+  barriers,
+  floorAt,
+  publicPlan,
+} from './src/build.js'
+test('The pier starts on shore, snaps level, protects tents and outlasts a visit', () => {
+  const p = { x: 0, z: -6, yaw: 0 }
+  const command = { ...target(p), kind: 'deck', side: 0 }
+  assert.equal(command.z, -9)
+  assert.match(
+    plan([], command, { ...p, tent: { x: 0, z: -8, yaw: 0 } }).error,
+    /tent/,
+  )
+  assert.match(plan([], { ...command, z: -12 }, { ...p, z: -9 }).error, /land/)
+  assert(plan([], { ...command, x: 1 }, p).error)
+  assert(plan([], { ...command, z: 0 }, { ...p, z: 0 }).error)
+  const first = change([], command, p, [], 'a').list
+  const pier = change(
+    first,
+    { ...command, z: -12 },
+    { ...p, z: -9 },
+    [],
+    'b',
+  ).list
+  const end = change(
+    pier,
+    { ...command, z: -15 },
+    { ...p, z: -12 },
+    [],
+    'b',
+  ).list
+  assert.equal(floorAt(JSON.parse(JSON.stringify(end)), 0, -15), first[0].y)
+  assert(plan(end, command, p).error)
+  const joined = change(end, { ...command, kind: 'rail' }, p, [], 'b').list
+  assert(
+    plan(
+      joined,
+      { ...command, kind: 'window', z: -12, side: 2 },
+      { ...p, z: -9 },
+    ).error,
+  )
+  assert(change(joined, { undo: true, undoId: first[0].id }, p, [], 'a').error)
+  assert(change(joined, { undo: true, undoId: first[0].id }, p, [], 'b').error)
+  assert(!('owner' in publicPlan(joined, 'b')[0]))
+})
+test('Open doorways permit walking. Side walls, windows and the railing stop movement.', () => {
+  const a = { x: 0, z: -9, kind: 'doorway', side: 2, y: 1.4 }
+  const walls = barriers([
+    a,
+    { ...a, kind: 'rail', side: 0 },
+    { ...a, kind: 'window', side: 1 },
+    { ...a, kind: 'wall', side: 3 },
+  ])
+  const p = { x: 0, z: -6 }
+  assert(!travel(p, 0, -3, walls).blocked)
+  assert(travel(p, 0, -4, walls).wall)
+  assert(p.z > -10.5)
+  for (const sign of [-1, 1]) {
+    const q = { x: 0, z: -9 }
+    assert(travel(q, sign * 9, 0, walls).blocked)
+    assert(Math.abs(q.x) < 1.5)
+  }
+  assert(cameraLimit(0, -9, 0, -4, walls) < 0.4)
+})
+test('A Home and a browser build together, retain ownership and reload after restart', async () => {
+  const dir = mkdtempSync(tmpdir() + '/village-')
+  let proc, base
+  const env = {
+    ...process.env,
+    CAMP_FILE: dir + '/camp',
+    FARWATER_PROFILE: dir + '/walker',
+    PORT: '0',
+  }
+  async function open() {
+    proc = start(process.execPath, ['server.mjs'], { env })
+    base = (await once(proc.stdout, 'data'))[0]
+      .toString()
+      .trim()
+      .split(' ')
+      .at(-1)
+  }
+  const cli = async (...args) =>
+    JSON.parse(
+      (
+        await promisify(execFile)(
+          process.execPath,
+          ['explore.mjs', 'Walker', ...args],
+          { env: { ...env, PORT: new URL(base).port } },
+        )
+      ).stdout,
+    )
+  const visitor = async (command) => {
+    const res = await fetch(base + '/trail/' + (command ? 'build' : 'sync'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        id: 'visitor',
+        builder: 'test-builder-99',
+        x: 0,
+        z: -6,
+        yaw: 0,
+        command,
+      }),
+    })
+    assert(res.ok)
+    return res.json()
+  }
+  try {
+    await open()
+    await cli('join')
+    await cli('camp')
+    await cli('walk', '0', '6')
+    const pre = await cli('preview', 'deck', '0', '-9')
+    assert.equal(pre.result, 'Ready to build')
+    assert.equal(pre.nearbyPieces.length, 0)
+    const deck = await cli('build', 'deck', '0', '-9')
+    assert.equal(deck.result, 'Cedar deck placed')
+    const human = await visitor({ x: 0, z: -9, kind: 'rail', side: 0 })
+    assert.equal(human.result, 'Lantern rail placed')
+    assert.deepEqual(
+      human.site.pieces.map((p) => p.mine),
+      [false, true],
+    )
+    assert(!JSON.stringify(human).includes('test-builder-99'))
+    assert.match((await cli('undo', deck.undoId)).result, /depends/)
+    const stop = await cli('walk', '0', '8')
+    assert.equal(stop.result, 'Wall in path')
+    assert.equal(stop.senses.shelter, 'on an open cedar deck')
+    proc.kill()
+    await once(proc, 'exit')
+    await open()
+    const after = await cli('join')
+    assert(after.senses.hear.length)
+    assert.deepEqual(
+      after.nearbyPieces.map((p) => p.mine),
+      [true, false],
+    )
+    assert.equal((await visitor()).site.pieces.length, 2)
+    const undone = await visitor({
+      undo: true,
+      undoId: human.site.pieces[1].id,
+    })
+    assert.equal(undone.site.pieces.length, 1)
+    assert.equal((await cli('walk', '0', '6')).result, 'Moved')
+    assert.equal(
+      (await cli('build', 'rail', '0', '-9', 'north')).result,
+      'Lantern rail placed',
+    )
+  } finally {
+    proc?.kill()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test('Browser workshop places all six models, persists them locally and restores them for undo', async () => {
+  const { Scene } = await import('three')
+  const { workshop } = await import('./src/workshop.js')
+  const elements = new Map(),
+    data = new Map()
+  const node = () => ({
+    children: [],
+    classList: { toggle() {} },
+    setAttribute() {},
+    append(child) {
+      this.children.push(child)
+    },
+    querySelectorAll() {
+      return []
+    },
+  })
+  const doc = {
+    createElement: node,
+    getElementById(id) {
+      if (!elements.has(id)) elements.set(id, node())
+      return elements.get(id)
+    },
+  }
+  const old = ['document', 'localStorage', 'window'].map((k) => [
+    k,
+    Object.getOwnPropertyDescriptor(globalThis, k),
+  ])
+  try {
+    Object.defineProperties(globalThis, {
+      window: { value: { addEventListener() {} }, configurable: true },
+      document: { value: doc, configurable: true },
+      localStorage: {
+        value: {
+          setItem: (k, v) => data.set(k, v),
+          getItem: (k) => data.get(k),
+        },
+        configurable: true,
+      },
+    })
+    const p = { x: 0, z: -6, yaw: 0 }
+    const open = (scene) => {
+      const kit = workshop(
+        scene,
+        p,
+        'Test',
+        () => [],
+        () => {},
+      )
+      kit.start(false)
+      kit.keyDown('b')
+      return kit
+    }
+    const scene = new Scene(),
+      kit = open(scene)
+    for (const k of '1f5fr2fr4fr3f6f') {
+      kit.keyDown(k)
+      await new Promise((resolve) => setImmediate(resolve))
+    }
+    kit.keyDown('b')
+    assert.equal(kit.pieces.length, 6)
+    assert.equal(scene.children.length, 6)
+    for (const m of scene.children) {
+      m.computeBoundingBox()
+      assert(Number.isFinite(m.boundingBox.max.y) && m.count >= 3)
+    }
+    const other = open(new Scene())
+    assert.deepEqual(other.pieces, kit.pieces)
+    other.keyDown('z')
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(other.pieces.length, 5)
+  } finally {
+    for (const [k, d] of old)
+      if (d) Object.defineProperty(globalThis, k, d)
+      else delete globalThis[k]
+  }
+})
