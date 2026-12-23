@@ -25,6 +25,7 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Seed 947, elevation, biomes, six lookouts, food | [src/land.js](src/land.js) |
 | Seeded fir placement, trunk contact, branch resistance and camera clearance | [src/forest.js](src/forest.js) and [src/contact.js](src/contact.js) |
 | Terrain mesh levels, trees and grass shaders | [src/flora.js](src/flora.js) and [src/meadow.js](src/meadow.js) |
+| Room time, sky phases and private previews | [src/clock.js](src/clock.js) |
 | Sky, lake, reflection, underwater shading | [src/light.js](src/light.js) |
 | Hiker poses, tent, provisions | [src/gear.js](src/gear.js) |
 | Camp, needs, breath, jumping, swimming | [src/shared.js](src/shared.js) and [src/motion.js](src/motion.js) |

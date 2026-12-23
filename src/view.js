@@ -1,3 +1,4 @@
+import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt } from './build.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
@@ -18,6 +19,13 @@ const profile = (new URLSearchParams(location.search).get('profile') || '')
   .slice(0, 24)
 const saveKey = 'farwater.1' + (profile ? '.' + profile : ''),
   storage = window.localStorage
+const dayKey = 'farwater.dawn.1'
+let started = Number(storage.getItem(dayKey))
+if (!Number.isSafeInteger(started) || started <= 0) {
+  started = Date.now()
+  storage.setItem(dayKey, String(started))
+}
+const clock = skyClock(started)
 let saved = JSON.parse(storage.getItem(saveKey) || '{}')
 let me = {
   name: saved.name || profile || 'Explorer',
@@ -160,7 +168,9 @@ scene.add(lake)
 U.mirror.value = target.texture
 const light = new T.DirectionalLight(0xffdfaa, 2.1)
 light.position.copy(U.sun.value)
-scene.add(new T.HemisphereLight(0xfff8f2, 0xb7bfde, 1.62), light)
+const ambient = new T.HemisphereLight(0xfff8f2, 0xb7bfde, 1.62)
+const moon = new T.DirectionalLight(0xb3ceff, 0)
+scene.add(ambient, light, moon)
 cam.layers.enable(1)
 const stream = world(scene, soft || innerWidth < 750),
   player = hiker(),
@@ -327,12 +337,35 @@ $('back').onclick = () => {
 $('quality').onclick = () => applyPreferences({ ...prefs, high: !high })
 $('options').onclick = () => panel('options', 'Settings')
 $('done').onclick = () => dial.close()
-$('light').onclick = () => {
-  let v = (U.dusk.value = 1 - U.dusk.value)
-  U.sun.value.set(0.54, v ? 0.146 : 0.287, -0.79).normalize()
+// Local lighting previews never change anyone's clock, including our own.
+let preview = 0, lastLabel = ''
+const warm = new T.Color(0xffdfaa), gold = new T.Color(0xffa568),
+  daySky = new T.Color(0xfff8f2), nightSky = new T.Color(0x98baff)
+function updateSky() {
+  const time = clock.read()
+  const { x, y, z, night, dusk, drift } = skyView(time, preview)
+  U.cloudDrift.value = drift
+  U.sun.value.set(x, y, z).normalize()
+  U.night.value = night
+  U.dusk.value = dusk
   light.position.copy(U.sun.value)
-  light.intensity = v ? 1.1 : 2.1
-  show('light', v ? 'Morning light' : 'Evening light')
+  light.color.copy(warm).lerp(gold, dusk)
+  light.intensity = (2.1 - 1.15 * dusk) * (1 - night)
+  moon.position.copy(U.sun.value).negate()
+  moon.intensity = .48 * night
+  ambient.color.copy(daySky).lerp(nightSky, night)
+  ambient.intensity = 1.62 - 1.18 * night - .23 * dusk
+  const label = clockLabel(time) + ['', ' · Evening preview', ' · Morning preview'][preview]
+  if (label !== lastLabel) {
+    show('worldTime', label)
+    lastLabel = label
+  }
+  return preview + '/' + Math.floor(time.hour * 600)
+}
+$('light').onclick = () => {
+  preview = (preview + 1) % 3
+  show('light', ['Evening light', 'Morning light', 'Live sky'][preview])
+  toast(['Live sky', 'Evening preview · Only you', 'Morning preview · Only you'][preview], 3)
   dial.close()
 }
 let audio
@@ -596,6 +629,7 @@ $('chat').onsubmit = (e) => {
 }
 async function host() {
   try {
+    const sent = performance.now()
     let res = await fetch('/trail/sync', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -606,7 +640,8 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, wildlife } = await res.json()
+    const { players, site, wildlife, elapsedMs } = await res.json()
+    clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife)
@@ -620,8 +655,13 @@ async function connect() {
   let room = false
   if (location.protocol.startsWith('http')) {
     try {
+      const sent = performance.now()
       const response = await fetch('/trail/info')
-      if (response.ok) room = !!(await response.json()).farwater
+      if (response.ok) {
+        const info = await response.json()
+        room = !!info.farwater
+        if (room) clock.sample(info.elapsedMs, sent)
+      }
     } catch {}
   }
   bench.start(room)
@@ -829,7 +869,7 @@ function draw(now) {
     first,
     me.tent?.x,
     me.tent?.z,
-    U.dusk.value,
+    updateSky(),
     innerWidth,
     innerHeight,
     high,

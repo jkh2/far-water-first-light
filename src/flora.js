@@ -91,7 +91,7 @@ const bark = new T.ShaderMaterial({
     vec2 p=vec2(v.x,wp.y*.048);
     float fissure=cloud(p*1.5+cloud(p*.64)*.08);
     float grainLight=.62+.42*fissure+.24*grit(p*vec2(2.,8.));
-    float light=.74+.47*max(dot(normalize(n),sun),0.);
+    float light=.74+.47*max(dot(normalize(n),sun)*(1.-2.*night),0.);
     vec3 wood=mix(vec3(.115,.074,.051),vec3(.35,.255,.173),smoothstep(.28,.75,fissure));
     gl_FragColor=vec4(mist(wood*grainLight*light,wp),1.);
   }`,

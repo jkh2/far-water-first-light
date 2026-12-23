@@ -37,20 +37,25 @@ export const uniforms = {
   sun: { value: new T.Vector3(0.55, 0.287, -0.79).normalize() },
   mirror: { value: null },
   size: { value: new T.Vector2() },
+  cloudDrift: { value: 0 },
+  night: { value: 0 },
   dusk: { value: 0 },
   under: { value: 0 },
 }
 export const common = `
 uniform sampler2D grain;
-uniform float time,dusk,under;
+uniform float time,dusk,night,under;
 uniform vec3 sun;
 float cloud(vec2 p){return texture2D(grain,p).r;}
 float grit(vec2 p){return texture2D(grain,p).g;}
 vec3 amber=vec3(1.,.77,.48);
 vec3 horizon(vec3 d){
  float t=pow(max(0.,dot(d,sun)),4.);
- return mix(mix(vec3(.78,.865,.9),vec3(1.02,.86,.66),t),vec3(.93,.53,.45),dusk);
+ vec3 day=mix(vec3(.78,.865,.9),vec3(1.02,.86,.66),t);
+ vec3 edge=mix(vec3(.55,.48,.63),vec3(1.,.55,.32),sqrt(t));
+ return mix(mix(day,edge,dusk),vec3(.14,.21,.33),night);
 }
+vec3 moonlit(vec3 c){return mix(c,c*vec3(.3,.41,.62)+vec3(.018,.035,.065),night);}
 vec3 mist(vec3 c,vec3 p){
  vec3 d=p-cameraPosition; float t=length(d);
  if(under>.5){
@@ -58,10 +63,10 @@ vec3 mist(vec3 c,vec3 p){
     float rays=pow(max(0.,1.-abs(pattern-1.)*4.),5.);
     float falloff=exp(.062*min(0.,p.y));
     vec3 hue=vec3(.025,.235,.27)*(.66+.34*falloff);
-    return mix(hue,(c*vec3(.52,.9,1.)+rays*.17)*falloff,exp(-.072*t));
+    return moonlit(mix(hue,(c*vec3(.52,.9,1.)+rays*.17)*falloff,exp(-.072*t)));
  }
  float k=1.-exp(-max(t-16.,0.)*.00155*exp(-max(p.y,0.)*.0025));
- return mix(c*(1.-dusk*.34)+dusk*vec3(.005,.008,.061),horizon(normalize(d))*vec3(.89,.955,1.),k);
+ return mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.005,.008,.061)),horizon(normalize(d))*vec3(.89,.955,1.),k);
 }
 `
 const vertexShader = `
@@ -80,17 +85,31 @@ function shader(fragment, vert = vertexShader) {
 }
 export const sky = shader(
   `
+uniform float cloudDrift;
 void main(){
  vec3 d=normalize(wp-cameraPosition);
- if(under>.5){gl_FragColor=vec4(.018,.19,.236,1.);return;}
+ if(under>.5){gl_FragColor=vec4(moonlit(vec3(.018,.19,.236)),1.);return;}
  float mu=max(dot(d,sun),0.);
  float h=max(d.y,0.);
- vec3 c=mix(horizon(d),mix(vec3(.085,.392,.637),vec3(.135,.16,.35),dusk),1.-exp(-h*3.55));
- vec2 uv=d.xz/(h+.055)*vec2(.072,.115)+time*.00095;
+ vec3 zenith=mix(mix(vec3(.085,.392,.637),vec3(.135,.16,.35),dusk),vec3(.009,.017,.071),night);
+ vec3 c=mix(horizon(d),zenith,1.-exp(-h*3.55));
+ // Pin stars to directions in the sky, behind the drifting cloud layer.
+ if(night>.001){
+   vec2 grid=d.xz/(1.+h)*155.;
+   vec2 id=floor(grid);
+   vec3 seed=texelFetch(grain,ivec2(mod(id,512.)),0).rgb;
+   vec2 offset=fract(grid)-(.22+.56*vec2(seed.b,fract(seed.r*13.)));
+   float star=1.-smoothstep(.015,.17,length(offset));
+   c+=vec3(.78,.86,1.)*night*smoothstep(.06,.32,h)*star*smoothstep(.90,1.,seed.g);
+   float m=max(dot(d,-sun),0.);
+   c+=night*vec3(.68,.8,1.)*(.15*pow(m,80.)+.25*pow(m,1000.)+.85*smoothstep(.99974,.99985,m));
+ }
+ vec2 uv=d.xz/(h+.055)*vec2(.072,.115)+cloudDrift;
  float n=cloud(uv)+.23*cloud(uv*3.7)+.09*cloud(uv*13.);
  float q=smoothstep(.67,.9,n)*smoothstep(.025,.22,h);
- c=mix(c,mix(vec3(.85,.85,.86),vec3(1.,.97,.89),smoothstep(.72,1.,n))-dusk*vec3(.13,.29,.29),q*.9);
- c+=vec3(1.,.7,.34)*(.19*pow(mu,6.)+.35*pow(mu,64.)+.48*pow(mu,620.)+1.1*smoothstep(.99981,.9999,mu));
+ vec3 cloudTint=mix(vec3(.85,.85,.86),vec3(1.,.97,.89),smoothstep(.72,1.,n))-dusk*vec3(.13,.29,.29);
+ c=mix(c,mix(cloudTint,vec3(.115,.16,.25),night),q*.9);
+ c+=(1.-night)*vec3(1.,.7,.34)*(.19*pow(mu,6.)+.35*pow(mu,64.)+.48*pow(mu,620.)+1.1*smoothstep(.99981,.9999,mu));
  gl_FragColor=vec4(c,1.);
 }`,
   `varying vec3 wp;void main(){wp=cameraPosition+position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);gl_Position.z=gl_Position.w;}`,
@@ -121,7 +140,7 @@ void main(){
  float snow=smoothstep(98.,157.,p.y+67.*(k-.48)+32.*(r-.7)-slope*126.);
  albedo=mix(albedo,vec3(.94,.956,1.),snow);
  albedo=mix(vec3(.72,.606,.423),albedo,smoothstep(.35,1.85,p.y+.8*(k-.5)));
- float l=dot(sun,n)+.23*(fine-.45);
+ float l=mix(dot(sun,n),dot(-sun,n),night)+.23*(fine-.45);
  vec3 shade=vec3(.41,.545,.735)+max(0.,l)*vec3(1.12,.851,.551)+.18*smoothstep(-.09,.14,l)*vec3(1.,.84,.6);
  vec3 c=albedo*shade*(.65+.68*fine);
  c*=mix(.67,1.,smoothstep(-.02,.29,p.y));
@@ -142,15 +161,16 @@ void main(){
    float windowLight=smoothstep(.59,.71,d.y+rip*.14);
    vec3 surface=mix(vec3(.035,.25,.28),vec3(.62,.89,.88),windowLight);
    surface+=vec3(.82,.9,.76)*pow(max(0.,dot(d,normalize(vec3(sun.x,.93,sun.z)))),64.)+rip*.18;
-   gl_FragColor=vec4(mix(vec3(.018,.19,.236),surface,exp(-distance(p,cameraPosition)*.049)),1.);return;
+   gl_FragColor=vec4(moonlit(mix(vec3(.018,.19,.236),surface,exp(-distance(p,cameraPosition)*.049))),1.);return;
  }
  vec2 q=clamp(vec2(1.-uv.x,uv.y)+vec2(.015,.042)*rip,0.002,.998);
  vec3 ref=texture2D(mirror,q).rgb;
  float f=pow(1.-abs(d.y),4.);
  vec3 seabed=mix(vec3(.074,.462,.428),vec3(.03,.28,.36),smoothstep(3.,53.,distance(cameraPosition,p)));
- vec3 c=mix(seabed*(1.+rip*.35),ref*vec3(.79,.997,1.),.17+.79*f);
+ vec3 c=mix(moonlit(seabed)*(1.+rip*.35),ref*vec3(.79,.997,1.),.17+.79*f);
  vec3 ray=reflect(d,normalize(vec3(.085*rip,1.,.21*rip)));
- c+=vec3(1.,.845,.544)*pow(max(0.,dot(ray,sun)),480.)*2.;
+ c+=(1.-night)*vec3(1.,.845,.544)*pow(max(0.,dot(ray,sun)),480.)*2.;
+ c+=night*vec3(.35,.46,.65)*pow(max(0.,dot(ray,-sun)),350.);
  gl_FragColor=vec4(mix(c,horizon(d),smoothstep(300.,1700.,distance(p,cameraPosition))),1.);
 }`,
   vertexShader.replace(

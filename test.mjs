@@ -605,3 +605,88 @@ test('Browser workshop places all six models, persists them locally and restores
       else delete globalThis[k]
   }
 })
+
+import { dayMs, worldTime, clockLabel, skyClock, sunlight, skyView } from './src/clock.js'
+import { writeFileSync, readFileSync } from 'node:fs'
+
+test('A new basin opens in morning light and crosses midnight exactly once', () => {
+  assert.equal(clockLabel(worldTime(0)), 'Day 1 · 07:15 · morning')
+  assert.deepEqual(worldTime(-100), worldTime(0))
+  assert.equal(clockLabel(worldTime(dayMs)), 'Day 2 · 07:15 · morning')
+  const at = hour => worldTime((hour - 7.25) * dayMs / 24)
+  assert.equal(clockLabel(at(24)), 'Day 2 · 00:00 · night')
+  assert.equal(clockLabel(at(24 - 1/3600)), 'Day 1 · 23:59 · night')
+  assert.deepEqual([11,14,17,19,29,31].map(h=>at(h).phase),
+    ['midday','afternoon','dusk','night','dawn','morning'])
+  assert(sunlight(7).x > 0 && sunlight(17).x < 0)
+  assert.equal(sunlight(12).night,0)
+  assert.equal(sunlight(0).night,1)
+  for (let m=0;m<1440;m++) {
+    const a = sunlight(m/60), b = sunlight((m+1)%1440/60)
+    for (const k in a) assert(Math.abs(a[k]-b[k])<.03)
+  }
+})
+
+test('Two clocks with different local dates agree, coast offline and resync on wake', () => {
+  let wall = 600, mono = 100
+  const a = skyClock(0, () => wall, () => mono)
+  const b = skyClock(0, () => wall + 9000000, () => mono + 5000)
+  assert.notDeepEqual(a.read(), b.read())
+  a.sample(dayMs-50,0)
+  b.sample(dayMs-10,5080)
+  assert.deepEqual(a.read(),worldTime(dayMs))
+  wall += 90000000
+  mono += 25000
+  b.sample(NaN,0)
+  b.sample(1,1)
+  assert.deepEqual(a.read(), b.read())
+  assert.deepEqual(a.read(),worldTime(dayMs+25000))
+  a.sample(dayMs*2,mono)
+  assert.deepEqual(a.read(),worldTime(dayMs*2))
+})
+
+test('A room shares a dusk across browser sync, Home visits and a host restart', async () => {
+  const dir = mkdtempSync(tmpdir() + '/farwater-sky-')
+  const db = dir + '/camp'
+  const epoch = Date.now() - (17.5 - 7.25) * dayMs / 24
+  writeFileSync(db + '.day', String(epoch))
+  try {
+    for(let i=0;i<2;i++){
+      const host = start(process.execPath,['server.mjs'],{env:{...process.env,PORT:'0',CAMP_FILE:db}})
+      try {
+        const url = (await once(host.stdout,'data'))[0].toString().trim().split(' ').at(-1)
+        const info = await (await fetch(url+'/trail/info')).json()
+        const post = async (path, body) => {
+          const res = await fetch(url+'/trail/'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)})
+          assert.ok(res.ok)
+          return res.json()
+        }
+        const browser = await post('sync',{x:0,z:0,yaw:0,name:'Test',id:'guest',builder:'test-clock-001',elapsedMs:0})
+        const home = await post('agent',{name:'Home',action:'join',key:'test-visitor-001'})
+        assert.ok(browser.elapsedMs>=info.elapsedMs)
+        const time = worldTime(browser.elapsedMs)
+        assert.equal(time.phase,'dusk')
+        assert.equal(home.senses.time.phase,time.phase)
+        assert.ok(Math.abs(home.senses.time.hour-time.hour) < .01)
+        assert.equal(readFileSync(db+'.day','utf8'),String(epoch))
+      } finally {
+        host.kill()
+        await once(host,'exit')
+      }
+    }
+  } finally { rmSync(dir,{recursive:true,force:true}) }
+})
+
+test('A lighting preview leaves the room time and clouds alone', () => {
+  const time = Object.freeze(worldTime((23-7.25)*dayMs/24))
+  const live = skyView(time)
+  assert.equal(live.night, 1)
+  for(const preview of [1,2]) {
+    const light = skyView(time, preview)
+    assert.equal(light.night, 0)
+    assert.equal(light.drift, live.drift)
+    assert.equal(time.phase,'night')
+  }
+  assert.deepEqual(live, skyView(time))
+  assert(Math.abs(skyView(worldTime(dayMs)).drift - 7.1) < 1e-6)
+})

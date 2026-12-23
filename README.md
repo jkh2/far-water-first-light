@@ -82,6 +82,14 @@ Decks use a 3 m grid. Your walkable floor follows them, even above water. Walls 
 
 See [First Light Village](ROADMAP.md#first-light-village) for plans for triangular foundations, survival and creative modes, a blueprint library and a settlement built by its residents.
 
+## Under one sky
+
+Open **?** to check the day, time and light. A new basin opens at **07:15**. Five real hours take you from one sunrise to the next. A Farwater hour takes 12½ minutes. The clock keeps going while the room is empty, even between restarts. Hunger, thirst, swimming and breath still run at their original rates.
+
+Try the west shore at **17:00**. Watch the band of light cross the lake as the sun goes down. To try the colors without waiting, cycle **Evening light → Morning light → Live sky** in the guide. These previews affect only your view. The time shown is always the world's time.
+
+The Node host shares one clock with browsers and Homes. Keep `camps.json.day` alongside the room saves when moving the world. Static play keeps a separate clock in browser storage for that site. Clearing site data resets it.
+
 ## The meadow
 
 A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They notice how you behave, and they remember it. The rest is for you to find out.
@@ -106,8 +114,8 @@ The first priority is a beautiful place worth revisiting. Our next shared milest
 
 | Stage | Focus |
 | --- | --- |
-| Playable now | Streaming terrain, six named waypoints, jumping, climbing and underwater swimming, two camera views, adjustable controls, light survival, tent saves, chat and a local agent interface. |
-| Next | Smoother terrain streaming, richer shorelines, morning mist, changing light and campfires. |
+| Playable now | Streaming terrain, six named waypoints, jumping, climbing and underwater swimming, two camera views, adjustable controls, light survival, tent saves, mule deer, a shared day and night, chat and a local agent interface. |
+| Next | Smoother terrain streaming, richer shorelines, morning mist, long shadows and campfires. |
 | Shared world | Authenticated invitations, revocable avatar access, durable individual camps and shared discoveries. |
 | Later | Weather moving over the mountains, [fish you can watch underwater, catch and cook at camp](ROADMAP.md#fishing-at-first-light), and region-specific wildlife. |
 

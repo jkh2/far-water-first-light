@@ -24,11 +24,18 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { randomUUID, createHmac } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, drinkable, tick } from './src/shared.js'
+import { worldTime } from './src/clock.js'
 import { senses } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json',
   camps = new Map(existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : [])
+// A room keeps its own dawn across reboots, without touching any camp save.
+const dayFile = db + '.day'
+if (!existsSync(dayFile)) writeFileSync(dayFile, String(Date.now()), { flag: 'wx' })
+const dawn = Number(readFileSync(dayFile, 'utf8'))
+if (!Number.isSafeInteger(dawn) || dawn <= 0) throw Error('Invalid room clock')
+const elapsedMs = () => Math.max(0, Date.now() - dawn)
 const people = new Map(),
   agents = new Map()
 // This trusted room owns its build history. Never send builder keys to peers.
@@ -376,6 +383,7 @@ function agent(d) {
     },
     senses: {
       ...senses(x, z),
+      time: worldTime(elapsedMs()),
       shelter: shelterAt(pieces, x, z)
         ? 'under a gable roof'
         : findDeck(pieces, x, z)
@@ -415,7 +423,7 @@ const server = http.createServer(async (req, res) => {
     res.end(JSON.stringify(data))
   }
   try {
-    if (req.url === '/trail/info') return send({ farwater: true })
+    if (req.url === '/trail/info') return send({ farwater: true, elapsedMs: elapsedMs() })
     if (req.method === 'POST') {
       if (
         req.headers.origin &&
@@ -436,6 +444,7 @@ const server = http.createServer(async (req, res) => {
         people.get(d.id).trail = trailId(builderId(d))
         return send({
           players,
+          elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
           site: d.revision === version() ? undefined : site(builderId(d)),
         })
