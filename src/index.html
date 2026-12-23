@@ -74,12 +74,25 @@
           ><meter id="food" min="0" max="100"></meter>
         </div>
       </div>
+      <div id="talk">
+        <div id="log" role="log" aria-live="polite"></div>
+        <form id="chat">
+          <input
+            id="line"
+            aria-label="Say something"
+            placeholder="Say something · Enter to send · Esc to close"
+            maxlength="200"
+            autocomplete="off"
+          />
+        </form>
+      </div>
       <div id="notice"></div>
       <footer>
         <button id="guide"><b>W A S D</b> Walk</button
         ><button id="camera"><b>V</b> View</button
         ><button id="rest"><b>X</b> Sit</button
-        ><button id="camp"><b>T</b> Pitch tent</button
+        ><button id="speak"><b>T</b> Talk</button
+        ><button id="camp"><b>P</b> Pitch tent</button
         ><button id="buildButton"><b>B</b> Build</button
         ><button id="act"><b>E</b> Interact</button>
       </footer>
@@ -134,7 +147,7 @@
         </p>
         <p>
           <b>V</b> switches camera. <b>H</b> hides controls for photos.
-          <b>M</b> opens the map. <b>Enter</b> opens chat.
+          <b>M</b> opens the map. The people button sets your name.
         </p>
         <p>
           Press <b>B</b> to build. Choose a piece with <b>1–6</b>. Start a deck
@@ -144,7 +157,7 @@
           away.
         </p>
         <p>
-          Press <b>T</b> on flat, dry ground clear of trunks to move your tent.
+          Press <b>T</b> to talk and <b>P</b> on flat, dry ground clear of trunks to move your tent.
           This becomes your starting point after death or on your next visit.
         </p>
         <p>
@@ -199,15 +212,7 @@
         /></label>
         <p id="mode"></p>
         <div id="roster"></div>
-        <div id="log"></div>
-        <form id="chat">
-          <input
-            id="line"
-            placeholder="Say something…"
-            maxlength="200"
-            required
-          /><button>Send</button>
-        </form>
+        <p>Press <b>T</b> in the world to talk.</p>
         <details>
           <summary>Open a separate explorer</summary>
           <p>

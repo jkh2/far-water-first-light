@@ -278,16 +278,82 @@ input {
   min-width: 0;
   cursor: text;
 }
+#talk {
+  position: absolute;
+  left: 2.6vw;
+  bottom: calc(4vh + 70px);
+  width: min(430px, 40vw);
+  pointer-events: none;
+}
 #log {
-  max-height: 25vh;
-  overflow: auto;
-  margin: 18px 0;
+  max-height: 30vh;
+  overflow: hidden;
   overflow-wrap: anywhere;
+}
+#log p {
+  margin: 0;
+  padding: 4px 11px;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.35;
+  background: #0c242a8c;
+  text-shadow: 0 1px 3px #000c;
+  transition: opacity 1.6s;
+}
+#log p:first-child {
+  border-radius: 7px 7px 0 0;
+}
+#log p.read {
+  opacity: 0;
+}
+#log b {
+  color: #8fc2ff;
+  font-weight: 650;
+  margin-right: 4px;
+}
+#log b.agent {
+  color: #86e5cf;
+}
+#log b.self {
+  color: #ffdfa0;
+}
+#talk.open #log {
+  overflow: auto;
+  pointer-events: auto;
+}
+#talk.open #log p {
+  opacity: 1;
+  transition: none;
+}
+#chat {
+  visibility: hidden;
+  margin-top: 6px;
+}
+#talk.open #chat {
+  visibility: visible;
 }
 #line {
   flex: 1;
+  cursor: text;
+  background: #0c242ad9;
 }
 #pad {
+  display: none;
+}
+#labels b {
+  font-weight: 500;
+}
+#labels q {
+  display: block;
+  quotes: none;
+  width: max-content;
+  max-width: 250px;
+  margin-top: 3px;
+  color: #ffeac1;
+  white-space: normal;
+}
+#labels q:empty {
   display: none;
 }
 #labels span {
@@ -314,6 +380,10 @@ input {
   }
   #vitals {
     bottom: 14vh;
+  }
+  #talk {
+    bottom: calc(14vh + 66px);
+    width: 60vw;
   }
   footer {
     bottom: 2vh;
@@ -355,6 +425,11 @@ input {
   #guide,
   footer b {
     display: none;
+  }
+  #talk {
+    left: 16px;
+    bottom: 215px;
+    width: 72vw;
   }
   #vitals {
     bottom: 92px;

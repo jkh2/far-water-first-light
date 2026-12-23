@@ -54,10 +54,11 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 | C | Hold to crouch on land or dive while swimming. Release underwater to hold depth. |
 | O | Set vertical field of view, look sensitivity, invert Y, graphics quality and render scale. |
 | V / H | Switch perspective / hide or show the interface. |
-| T | Pitch or move your tent. A failed pitch leaves your existing camp intact. |
+| T or Enter | Talk. The world stays in view. Enter sends, Esc closes, and words fade after a few seconds. |
+| P | Pitch or move your tent. A failed pitch leaves your existing camp intact. |
 | E | Eat near a flagged drop or drink at the water’s edge. |
 | M | View the map, locate supplies or travel to one of six lookouts. |
-| Enter | Set a display name, see who’s present or chat. |
+| People button, top right | Set a display name or see who’s present. |
 | ? / speaker | Open the field guide for lighting, graphics and camp return / toggle wind sounds. |
 
 On touchscreens, drag the scenery to look and use the left stick to move. Push it to the edge to run. Use **Jump / Rise** and **Duck / Dive** on the right. Tap **View**, **Pitch tent** or **Interact** for the other actions.
@@ -113,7 +114,7 @@ If you would like to be a stranger again, choose **Let the animals forget me** i
 
 | Where you play | Who can meet |
 | --- | --- |
-| Static web build | Tabs on the same site in the same browser profile. Choose **Enter → Open a separate explorer** for independent camps. |
+| Static web build | Tabs on the same site in the same browser profile. Choose **People → Open a separate explorer** for independent camps. |
 | Included Node host | Browsers connected to that host and local processes using the [agent client](docs/AGENT-CLIENT.md). |
 | Hosted internet world | Planned. The public repository contains code. It doesn’t provide an always-on multiplayer server. |
 

@@ -14,6 +14,7 @@ import { sky, water, uniforms as U } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
+import { attachTalk } from './talk.js'
 const $ = (s) => document.getElementById(s),
   show = (s, txt) => ($(s).textContent = txt)
 const profile = (new URLSearchParams(location.search).get('profile') || '')
@@ -329,6 +330,7 @@ $('another').onclick = () => {
   window.open(url, '_blank', 'noopener')
 }
 function panel(id, title) {
+  talk.close()
   bench.close()
   look.release()
   jumpPending = false
@@ -341,10 +343,6 @@ function panel(id, title) {
   if (!dial.open) dial.showModal()
   dial.scrollTop = 0
   if (id === 'map') drawMap()
-  if (id === 'social') {
-    $('line').focus()
-    $('log').scrollTop = 9999
-  }
 }
 $('help').onclick = $('guide').onclick = () => panel('guide', 'Field guide')
 $('mapBtn').onclick = () => panel('map', 'Basin map')
@@ -440,16 +438,17 @@ window.addEventListener('keydown', (e) => {
       return
     }
     if (k === 'v') camera()
-    if (k === 't') camp()
+    if (k === 't' || k === 'enter') {
+      e.preventDefault()
+      talk.open()
+      return
+    }
+    if (k === 'p') camp()
     if (k === 'x') rest()
     if (k === 'e') interact()
     if (k === 'm') $('mapBtn').click()
     if (k === 'o') $('options').click()
     if (k === '?') $('help').click()
-    if (k === 'enter') {
-      e.preventDefault()
-      $('people').click()
-    }
   }
   pressed[k] = true
 })
@@ -602,6 +601,7 @@ function receive(data) {
     let avatar = hiker(data.kind === 'Agent' ? 0x206f72 : 0x54599a),
       s = shelter(),
       tag = document.createElement('span')
+    tag.append(document.createElement('b'), document.createElement('q'))
     $('labels').append(tag)
     scene.add(avatar, s)
     item = { avatar, s, tag }
@@ -610,7 +610,9 @@ function receive(data) {
   }
   item.data = data
   item.at = performance.now()
-  item.tag.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '')
+  const [title, speech] = item.tag.children
+  title.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '')
+  if (speech.textContent && performance.now() > item.quiet) speech.textContent = ''
   campModel(item.s, data.tent)
   if (
     data.say &&
@@ -618,15 +620,10 @@ function receive(data) {
     !seen.has(data.say.id)
   ) {
     seen.add(data.say.id)
-    log(data.name, data.say.text)
-    if (!dial.open) toast(data.name + ' · ' + data.say.text)
+    talk.add(data.name, data.say.text, data.kind)
+    speech.textContent = data.say.text
+    item.quiet = performance.now() + 9000
   }
-}
-function log(name, v) {
-  let p = document.createElement('p')
-  p.textContent = name + ' · ' + v
-  $('log').append(p)
-  $('log').scrollTop = 9999
 }
 bus.onmessage = (e) => receive(e.data)
 $('nickname').value = me.name
@@ -634,10 +631,22 @@ $('nickname').onchange = () => {
   me.name = $('nickname').value.trim() || 'Explorer'
   save()
 }
-$('chat').onsubmit = (e) => {
-  e.preventDefault()
-  let text = $('line').value.trim()
-  if (!text) return
+const talk = attachTalk({
+  box: $('talk'),
+  log: $('log'),
+  form: $('chat'),
+  line: $('line'),
+  view,
+  hold() {
+    // Stop where you are. Sitting stays sitting.
+    jumpPending = false
+    pressed = {}
+    stick = [0, 0]
+  },
+  say: speak,
+})
+$('speak').onclick = () => talk.open()
+function speak(text) {
   me.say = {
     text,
     when: Date.now(),
@@ -645,8 +654,7 @@ $('chat').onsubmit = (e) => {
       crypto.randomUUID?.() ||
       Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
   }
-  $('line').value = ''
-  log(me.name, text)
+  talk.add(me.name, text, 'self')
   bus.postMessage(me)
 }
 async function host() {
