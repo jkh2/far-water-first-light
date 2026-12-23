@@ -126,6 +126,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 **The world should have things happening in it that are worth watching even when they have nothing to do with us.** James wanted animals that remember how you treat them, Wren wanted stillness to be the skill, and Astra asked that they never become a reward dispenser.
 
+> “I want the game to feel natural. I don’t want it to be just a hunting game and the game isn’t about the hunt. It’s just an adventure we can have and a way to sustain ourselves without boxes dropping - also a way to teach respect of hunting.” — James
+
 - [x] One herd per room: two does, a cautious doe, a buck and a fawn. They graze, go down to the creek when thirsty, come home and follow their own temperaments.
 - [x] They act only on what they could have seen or heard. They remember each visitor separately, treat people and visiting Homes alike, always want some room, and forget you if you ask.
 - [ ] Rest and bed down, react to weather and dusk, and leave tracks. Let a familiar doe be absent one day and turn up along the creek later.
