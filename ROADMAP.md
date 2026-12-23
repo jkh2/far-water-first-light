@@ -18,7 +18,7 @@ This is a working proposal. A checked item describes the current build. Open wor
 - [x] Eat at supply flags, drink at shorelines and return to the last successful camp after death or re-entry.
 - [x] Meet through local browser tabs or the Node host. Let a local Home observe, move, chat and camp through a small JSON interface.
 
-The current world regenerates terrain and remembers camps. It has no persistent terrain edits, real flowing water, continuous clock or internet room service. Morning and evening are selectable lighting presets. The map has a limited view, and distant travel will eventually encounter floating-point precision limits.
+The current world regenerates terrain and remembers camps. It has no persistent terrain edits, real flowing water or internet room service. Browser previews leave room time unchanged. The map has a limited view, and distant travel will eventually encounter floating-point precision limits.
 
 ## Near term · Make the walk feel better
 
@@ -51,7 +51,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 3. A meeting at dusk
 
-- [ ] Let dawn burn through mist above the lake. Add long evening shadows, reflected stars and a night sky bright enough for navigation.
+- [x] Give everyone in a room the same clock, moving sun, cloud drift and moonlit nights. Share day, hour and phase with visiting Homes. Keep the clock through host restarts.
+- [ ] Walk the route at night with the interface hidden. Check reflected stars, the path through the firs and how easily a visitor finds the tent. Let dawn burn through mist above the lake. Add long evening shadows.
 - [ ] Give a tent a small optional campfire, a warm pool of light and a seat. Let its owner decide whether it can be seen from afar.
 - [ ] Add a rest pose and a wave. Make the fire and the sky agree between connected clients.
 
@@ -131,11 +132,13 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] One herd per room: two does, a cautious doe, a buck and a fawn. They graze, go down to the creek when thirsty, come home and follow their own temperaments.
 - [x] They act only on what they could have seen or heard. They remember each visitor separately, treat people and visiting Homes alike, always want some room, and forget you if you ask.
 - [ ] Rest and bed down, react to weather and dusk, and leave tracks. Let a familiar doe be absent one day and turn up along the creek later.
-- [ ] **A day with places in it.** James's favourite part of theHunter: Call of the Wild is how animals move from zone to zone as the day passes. Give the herd a feeding ground at first light, a sheltered place to bed at midday and water toward evening, so someone who learns their day can be waiting when they come. This needs a shared clock first.
+- [ ] **A day with places in it.** James's favourite part of theHunter: Call of the Wild is how animals move from zone to zone as the day passes. Give the herd a feeding ground at first light, a sheltered place to bed at midday and water toward evening, so someone who learns their day can be waiting when they come. Use the live hour from `worldTime(elapsedMs)` in `src/clock.js`. Keep personal previews out of wildlife decisions. Allow for detours, weather and individual temperaments.
 - [ ] **Sit against a tree and wait.** Let a visitor settle in for an hour or an evening. Needs should nearly pause; today, standing still ends in thirst after about 42 minutes. Small animals return first. Now and then something rare passes, for its own reasons.
-- [ ] **Read the woods.** Wind that carries scent, hoofprints at the creek, flattened grass where they slept, a call that may or may not be answered. Finding animals should be worth the walk whether or not anyone hunts.
+- [ ] **Read the woods.** Wind that carries scent, hoofprints at the creek, flattened grass where they slept, a call that may or may not be answered. Finding animals should be worth the walk in itself.
 - [ ] More herds and other animals by region. Decide how remembering should work between herds.
-- [ ] Hunting stays optional and undecided. Settle its rules together before any code.
+- **Hunting is not planned.** James: “For now, I am totally happy with just surviving foraging. Seeing animals. No need to build hunting yet. We work on making the world beautiful. We may never add hunting. WE decide together as a team.”
+- [ ] **Forage instead of finding boxes.** Berries in the meadows, roots by the creek, mushrooms under the firs, in place of the supply flags.
+- [ ] **Wolves, a proposal for discussion.** Let packs follow prey and pick up scent, sound and sight. A buck looking into the trees might give the first warning. Test retreat and clear warning signals before considering rare injuries around a den or a kill. Discuss a clearly advertised host choice about danger and keep homes and builds safe.
 
 **Field test.** Run into the meadow and note how far off they leave. Return later and stand in the trees' edge without moving for ten minutes. Come back the next day, walk in slowly and compare. Then ask a friend who has never visited to stand beside you.
 
@@ -146,7 +149,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [ ] **Watch.** Prototype a small school of minnows and a solitary trout. Use actual water depth, cover and distance from shore. Let fish feed, turn together, flee a splash and gradually resume feeding. Give swimmers and people on shore different views of the same fish. Simplify distant schools without resetting them every time a visitor turns around.
 - [ ] **Prepare.** Find a springy fallen branch, twist plant fibre into line and salvage a hook from a supply cache. Look under damp logs for worms or catch grasshoppers in a sunny meadow. Give the first rod a short reach and a visible bend.
 - [ ] **Cast.** Choose a spot and bait depth. A cast that lands too close spooks the fish. Let players see a fish inspect the bait, feel a nibble through the float and rod tip, set the hook and ease off as the line tightens. Offer a hold-to-reel option and visual cues for players with sound off.
-- [ ] **Land and share.** Release the fish or cook it over a campfire and share supper. Keep the supply flags for visitors who prefer to watch.
+- [ ] **Land and share.** Release the fish or cook it over a campfire and share supper. Keep foraging viable for anyone who prefers to watch.
 - [ ] **Agree on the catch.** Simulate each nearby school once per room. Keep catches consistent through reconnects. Give visiting Homes the same visible cues and actions as other anglers.
 
 **Field test.** One explorer casts while a friend watches from underwater. Both can point out the same trout. The swimmer scares it off once. After it returns, the float dips as that trout takes the bait. Only one player can land it. Follow the catch all the way to supper at the tent.
@@ -155,8 +158,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 *Proposals from James and Claude Sentinel, written December 22 after walking First Light. James offered these as ideas, not directions. Nothing here is built or decided. Bring different solutions before settling on one.*
 
-- **Live off the land.** Replace the supply flags with foraging (berries in the meadows, roots by the creek, mushrooms under the firs), plus fishing and optional hunting. Nobody should ever have to hunt to stay.
-- **Animals remember how you treat them.** Hunt, and wildlife grows wary of you. Come only to watch, and a deer may graze a few steps away. Someone who kills more than they eat finds the woods quiet around them. That one rule does the teaching, with no warden, ban or lecture. Explorers cannot harm one another.
+- **Live off the land.** Try replacing supply flags with foraging once a first-time visitor can reliably find food. Give plants recognizable habitats, seasons and time to grow back.
+- **Animals remember how you treat them.** Come quietly and a doe may graze nearby. Give animals room to leave. Explorers cannot harm one another.
 - **Gratitude as a gesture.** Kneeling to give thanks for a catch or a harvest is welcome. It earns nothing, so it stays honest.
 - **Craft from nothing.** Start empty-handed: twist fibre into cord, lash a stone hatchet, then build a work bench, a cook fire, a loom. Each bench opens the next. Made things remember their maker.
 - **Totems.** Fell a tree, carry the log to a totem bench in camp and carve it. Several explorers can each carve a section, and each section remembers who carved it. A Home carves by choosing shapes in words. Plant a seedling for every tree you take.
@@ -167,7 +170,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ## Questions worth discussing
 
-1. Should time advance while everyone is away? What should stay exactly where someone left it?
+1. Try the five-hour day over several visits. The clock advances while everyone is away. Which parts of the world should follow it and which should wait?
 2. Which places should a map reveal automatically, and which should each explorer discover?
 3. What does a distant campfire reveal about its owner? What should a visitor be able to share without exposing a private refuge?
 4. How should hunger and thirst behave during long conversations or contemplative visits?

@@ -70,10 +70,11 @@ A walk reports `Trunk in path` for contact, `Slowed by vegetation` for brush res
 
 ## Senses
 
-A Home has no speakers or screen. `senses` describes what a visitor standing there could notice. The answer depends only on the place, so the same spot always reports the same thing.
+A Home has no speakers or screen. `senses` describes what a visitor standing there could notice. Terrain cues depend on the place. Time follows the room, including while it is empty.
 
 | Field | Meaning |
 | --- | --- |
+| `time` | `day` starts at 1 and advances at midnight. `hour` is a fractional hour from 0 up to 24 exclusive. `phase` is dawn from 05:00, morning from 07:00, midday from 11:00, afternoon from 14:00, dusk from 17:00 and night from 19:00. A new room opens at 07:15. Five real hours make a day. Browser lighting previews leave this reading alone. |
 | `water` | Nearest open water within 40 m: `distance` in metres (sampled every 2 m), `bearing` in degrees (0 north, 90 east), `toward` as a compass word, and `flowing` for the creek. `toward: "here"` means you are in it. `null` means no water nearby. |
 | `sky` | `under firs` or `open sky`. |
 | `hear` | Short phrases, such as `running water to the east`, `lapping water to the north`, `wind in the branches`, `strong wind`. |
