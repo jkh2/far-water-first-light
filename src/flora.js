@@ -1,6 +1,7 @@
 import { layers, streamMeadow, span } from './meadow.js'
 import * as T from 'three'
 import { clamp, height } from './land.js'
+import { relief } from './relief.js'
 import { ground, common, uniforms } from './light.js'
 import { rand, forest, stand, tileSize, grassDensity } from './forest.js'
 // Needle sprays are drawn once and shared by all firs.
@@ -180,11 +181,12 @@ function chunk(i, j, l) {
     pos = [],
     indices = [],
     cover = []
+  const { ys, normals } = relief(x0, z0, step, n)
   for (let b = 0; b <= n; b++)
     for (let a = 0; a <= n; a++) {
       let x = x0 + a * step,
         z = z0 + b * step,
-        y = height(x, z)
+        y = ys[b * (n + 1) + a]
       pos.push(x, y, z)
       cover.push(forest(x, z))
       if (a < n && b < n) {
@@ -208,13 +210,14 @@ function chunk(i, j, l) {
         pos[3 * p + 2],
       )
       cover.push(cover[p])
+      normals.push(normals[3 * p], normals[3 * p + 1], normals[3 * p + 2])
       if (k) indices.push(side(k - 1), q - 1, p, p, q - 1, q)
     }
   }
   g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
   g.setAttribute('cover', new T.Float32BufferAttribute(cover, 1))
   g.setIndex(indices)
-  g.computeVertexNormals()
+  g.setAttribute('normal', new T.Float32BufferAttribute(normals, 3))
   group.add(new T.Mesh(g, ground))
   if (l > 2) return group
   const trees = [],

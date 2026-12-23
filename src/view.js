@@ -12,6 +12,7 @@ import { height, noise, clamp, biome, points, food, ramp } from './land.js'
 import { sky, water, uniforms as U } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
+import { lightLanterns } from './glow.js'
 const $ = (s) => document.getElementById(s),
   show = (s, txt) => ($(s).textContent = txt)
 const profile = (new URLSearchParams(location.search).get('profile') || '')
@@ -355,6 +356,7 @@ function updateSky() {
   moon.intensity = .48 * night
   ambient.color.copy(daySky).lerp(nightSky, night)
   ambient.intensity = 1.62 - 1.18 * night - .23 * dusk
+  lightLanterns({ night, dusk })
   const label = clockLabel(time) + ['', ' · Evening preview', ' · Morning preview'][preview]
   if (label !== lastLabel) {
     show('worldTime', label)
