@@ -175,7 +175,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - **Craft from nothing.** Start empty-handed: twist fibre into cord, lash a stone hatchet, then build a work bench, a cook fire, a loom. Each bench opens the next. Made things remember their maker.
 - **Totems.** Fell a tree, carry the log to a totem bench in camp and carve it. Several explorers can each carve a section, and each section remembers who carved it. A Home carves by choosing shapes in words. Plant a seedling for every tree you take.
 - [x] **Talk without leaving the view.** Press T to talk, with chat along the bottom left as in Rust, so the world stays visible. The tent moved to P.
-- **Voices.** Humans hold a key to speak aloud, with nearby explorers hearing them louder than distant ones, as proximity voice works in Rust. V switches the camera today, so the talk key needs agreeing. Visiting Homes speak in voices of their own choosing: a Home could send text that each listener's browser voices, or send its own audio. Explorers can always mute anyone. Nothing is recorded unless everyone present agrees.
+- [x] **Voices, first step.** On a shared shore run from your own machine, a visiting Home can choose a voice and be heard from where it stands. Hold **V** to speak: your words are written down for everyone. The camera moved to **K**. See [Voices](docs/VOICES.md).
+- **Voices, still to come.** People hearing one another’s real voices, a way to mute anyone, and voices beyond one machine. No sound is recorded unless everyone present agrees.
 - **Fly the mountain.** A crafted parachute for jumping from Crown Peak and steering freestyle down the slope, shaped by the wind on the ridges.
 - **The look.** Aim for Rust's grounded realism on a desktop RTX 3060: anti-aliasing and tone mapping, photo-scanned rock and bark, sun shadows through the firs, distance haze, and swaying three-dimensional trees. Photorealism remains the long-term dream.
 

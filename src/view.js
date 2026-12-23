@@ -1,5 +1,6 @@
 import { detectRoom } from './room.js'
 import { openAir } from './air.js'
+import { attachVoice } from './voice.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
 import { workshop } from './workshop.js'
@@ -475,6 +476,7 @@ $('sound').onclick = () => {
     audio = new AudioContext()
     blaze.listen(audio)
     outside = openAir(audio)
+    voice.listen(audio)
   }
   sound = !sound
   if (sound) audio.resume()
@@ -501,7 +503,8 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault()
       return
     }
-    if (k === 'v') camera()
+    if (k === 'k') camera()
+    if (k === 'v') voice.press()
     if (k === 't' || k === 'enter') {
       e.preventDefault()
       talk.open()
@@ -523,8 +526,12 @@ window.addEventListener('beforeunload', (e) => {
   e.preventDefault()
   e.returnValue = ''
 })
-window.onkeyup = (e) => delete pressed[e.key.toLowerCase()]
+window.onkeyup = (e) => {
+  delete pressed[e.key.toLowerCase()]
+  if (e.key.toLowerCase() === 'v') voice.release()
+}
 window.onblur = () => {
+  voice.release()
   look.release()
   jumpPending = false
   pressed = {}
@@ -697,6 +704,7 @@ function receive(data) {
     seen.add(data.say.id)
     talk.add(data.name, data.say.text, data.kind)
     speech.textContent = data.say.text
+    if (data.say.voiced) voice.heard({ id: data.id, at: () => item.data }, data.say.id)
     item.quiet = performance.now() + 9000
   }
 }
@@ -723,6 +731,7 @@ const talk = attachTalk({
   say: speak,
 })
 $('speak').onclick = () => talk.open()
+const voice = attachVoice({ say: speak, toast, mark: (v) => show('mic', v) })
 function speak(text) {
   me.say = {
     text,
@@ -849,6 +858,7 @@ function move(dt) {
   greens.draw(me.x, me.z, wild.picked, Date.now())
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
   outside?.draw(me, clock.read())
+  voice.draw(me)
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')

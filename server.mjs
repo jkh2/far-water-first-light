@@ -32,6 +32,7 @@ import { worldTime, sunlight } from './src/clock.js'
 import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
 import { senses, bearing, direction } from './src/senses.js'
+import { openVoices } from './voice.mjs'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json'
@@ -47,6 +48,12 @@ if (!existsSync(saltFile)) keep(saltFile, randomUUID() + randomUUID())
 const salt = readFileSync(saltFile, 'utf8')
 const holder = (owner) =>
   'k1:' + createHmac('sha256', salt).update(owner).digest('hex')
+const voices = openVoices({
+  box: process.env.FARWATER_VOICEBOX,
+  offer: (process.env.FARWATER_VOICES || '').split(',').map((s) => s.trim()).filter(Boolean),
+  file: db + '.voices',
+  keep,
+})
 const isHolder = (s) => /^k1:[0-9a-f]{64}$/.test(s)
 const saved = existsSync(db) ? JSON.parse(readFileSync(db, 'utf8')) : []
 const camps = new Map(
@@ -436,6 +443,7 @@ function agent(d) {
       }
       case 'say':
         p.say = { id: randomUUID(), when: now, text: clean(d.text, 200) }
+        if (voices.speak(mine, p.say)) p.say.voiced = true
         result = 'Spoke'
         break
       case 'forget':
@@ -535,6 +543,7 @@ const files = {
   '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
   '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
 }
+const nearby = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
 const server = http.createServer(async (req, res) => {
   req.url = req.url.split('?')[0]
   function send(data, s = 200) {
@@ -552,6 +561,19 @@ const server = http.createServer(async (req, res) => {
         req.headers.origin !== 'http://' + req.headers.host
       )
         return send({}, 403)
+      // Speech in, words out. Only for people at this machine.
+      if (req.url === '/trail/hear') {
+        if (!voices.on || !nearby(req)) return send({}, 404)
+        if (req.headers['content-type'] !== 'audio/wav') return send({}, 415)
+        const parts = []
+        let size = 0
+        for await (const buf of req) {
+          size += buf.length
+          if (size > 1e6) return send({}, 413)
+          parts.push(buf)
+        }
+        return send({ text: await voices.hear(Buffer.concat(parts)) })
+      }
       if (!req.headers['content-type']?.startsWith('application/json'))
         return send({}, 415)
       let input = ''
@@ -601,12 +623,23 @@ const server = http.createServer(async (req, res) => {
       }
       if (
         req.url === '/trail/agent' &&
-        ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(
-          req.socket.remoteAddress,
-        ) &&
+        nearby(req) &&
         !req.headers.origin
-      )
+      ) {
+        // Choosing a voice takes a moment, and only your own key can do it.
+        if (d.action === 'voice') {
+          agent({ ...d, action: 'look' })
+          const result = await voices.choose(holder('home-' + clean(d.key, 72)), d.voice)
+          return send({ ...agent({ ...d, action: 'look' }), result })
+        }
         return send(agent(d))
+      }
+    }
+    if (req.url.startsWith('/trail/voice/')) {
+      const clip = await voices.clip(req.url.slice(13))?.catch(() => null)
+      if (!clip) return send({}, 404)
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' })
+      return res.end(clip)
     }
     if (!Object.hasOwn(files, req.url)) return send({}, 404)
     const f = files[req.url]
