@@ -114,6 +114,18 @@ export function hiker(coat = 0xc75d25) {
     const swimming = pose.swimming,
       duck = pose.crouch || 0
     footShadow.visible = !swimming && !pose.airborne
+    if (Number.isFinite(pose.sit)) {
+      // Seated: hips to the ground, back resting, hands near the knees.
+      body.scale.y = 1
+      body.rotation.set(0.1, 0, 0)
+      body.position.y = -0.71 + 0.006 * Math.sin(now * 1.6)
+      legs.forEach((leg, i) => {
+        leg.rotation.x = i ? 1.32 : 1.46
+        arms[i].rotation.x = 0.62
+        arms[i].rotation.z = 0
+      })
+      return
+    }
     body.scale.y = 1 - 0.31 * duck
     body.rotation.x = swimming
       ? -0.78 * k

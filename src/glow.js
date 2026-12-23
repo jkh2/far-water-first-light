@@ -62,14 +62,18 @@ export function seep(parent, x, y, z, size) {
   s.layers.set(1)
   s.onBeforeRender = (_, __, camera) => {
     here.setFromMatrixPosition(s.matrixWorld)
+    const d = camera.position.distanceTo(here)
+    const strength = level * seepAt(d)
+    if (strength <= 0 || camera.position.y <= 0) {
+      mat.opacity = 0
+      return
+    }
     const now = performance.now()
     if (now - checked > 250) {
       checked = now
-      clear = camera.position.y > 0 && overGround(camera.position, here)
+      clear = overGround(camera.position, here)
     }
-    const d = camera.position.distanceTo(here)
-    mat.opacity = clear ? 0.5 * level * seepAt(d) : 0
-    if (d <= near) return
+    mat.opacity = clear ? 0.5 * strength : 0
     // Draw it at the same place on screen but only a few metres off, so trees
     // beyond that let it through and a friend standing in front still hides it.
     here.sub(camera.position).multiplyScalar(near / d).add(camera.position)

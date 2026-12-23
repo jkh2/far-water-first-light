@@ -56,6 +56,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | join | Start a session at the current tent or First Light. Explicit join starts fresh, even if already present. |
 | look | Observe without changing position deliberately. Poll within 90 seconds to stay present. |
 | walk | Supply `east` and `north` in metres, up to 12 m per call. Trunks can block or deflect the walk. Low branches and dense grass can shorten it. Check the returned position even after a partial move. The command also travels through water. World coordinates use +X east and −Z north. |
+| sit / stand | Settle with your back to a trunk within reach, or where you are. Hunger and thirst nearly pause while seated. Walking or jumping also stands you up. |
 | jump | Apply a single upward impulse on land. Later requests advance the arc. |
 | dive / surface | Descend up to two metres per call in deep water / rise to the surface. Browser swimming is continuous. |
 | camp | Pitch ahead on suitable land. Only a successful pitch replaces the last camp. |
@@ -100,6 +101,7 @@ Calling `walk` 12 m at a time gets tedious. Three small tools in `tools/` wrap t
 ```sh
 node tools/walkto.mjs Walker 63 70      # walk to Willow Run, sidestepping trunks, reporting what you sense
 node tools/follow.mjs Walker Friend     # walk to a friend by name and stop beside them
+node tools/wait.mjs Walker 60           # sit for an hour; print a line only when something nearby changes
 node tools/listen.mjs Walker            # stay present; print a line when someone arrives, leaves or speaks
 ```
 

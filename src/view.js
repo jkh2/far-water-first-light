@@ -1,3 +1,4 @@
+import { detectRoom } from './room.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt } from './build.js'
 import { workshop } from './workshop.js'
@@ -6,7 +7,7 @@ import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
-import { spawn, campSite, drinkable, tick } from './shared.js'
+import { spawn, campSite, seat, drinkable, tick } from './shared.js'
 import * as T from 'three'
 import { height, noise, clamp, biome, points, food, ramp } from './land.js'
 import { sky, water, uniforms as U } from './light.js'
@@ -50,6 +51,8 @@ let eaten = saved.eaten || {},
   skip = 0
 me.thirst = 100
 me.hunger = 100
+me.sit = null
+let lowered = 0
 function save() {
   storage.setItem(
     saveKey,
@@ -197,7 +200,7 @@ function campModel(o, b) {
   o.rotation.y = b.yaw
 }
 function go(x, z, yaw = 0) {
-  Object.assign(me, { x, z, yaw })
+  Object.assign(me, { x, z, yaw, sit: null })
   resetMotion(me, height(x, z))
   jumpPending = false
   pitch = 0.07
@@ -286,6 +289,22 @@ function interact() {
     toast('Fresh water · Thirst quenched', 2)
   } else toast('Look for orange flags or walk to the water’s edge', 3)
 }
+function rest() {
+  if (Number.isFinite(me.sit)) {
+    me.sit = null
+    return
+  }
+  const place = seat(me, bench.pieces, bench.walls)
+  if (!place) return toast('Find dry ground to sit')
+  Object.assign(me, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
+  toast(
+    place.against
+      ? 'Settled against the fir · Move to stand'
+      : 'Seated · Move to stand',
+    3,
+  )
+}
+$('rest').onclick = rest
 function camera() {
   first = !first
 }
@@ -422,6 +441,7 @@ window.addEventListener('keydown', (e) => {
     }
     if (k === 'v') camera()
     if (k === 't') camp()
+    if (k === 'x') rest()
     if (k === 'e') interact()
     if (k === 'm') $('mapBtn').click()
     if (k === 'o') $('options').click()
@@ -654,18 +674,7 @@ async function host() {
   setTimeout(host, online ? 260 : 4500)
 }
 async function connect() {
-  let room = false
-  if (location.protocol.startsWith('http')) {
-    try {
-      const sent = performance.now()
-      const response = await fetch('/trail/info')
-      if (response.ok) {
-        const info = await response.json()
-        room = !!info.farwater
-        if (room) clock.sample(info.elapsedMs, sent)
-      }
-    } catch {}
-  }
+  const room = await detectRoom(location.protocol, clock)
   bench.start(room)
   herd.start(room)
   if (room) host()
@@ -702,6 +711,7 @@ function move(dt) {
   let h = bench.floor(me.x, me.z),
     stride = 0
   const down = key('c') || key('control')
+  if ((v > 0.01 || jumpPending) && !dial.open) me.sit = null
   if (v > 0.01 && !dial.open) {
     let dx = (a * cz - f * sx) / v,
       dz = (-a * sx - f * cz) / v
@@ -775,7 +785,9 @@ function move(dt) {
   U.under.value = me.under ? 1 : 0
   let y = me.y
   player.position.set(me.x, y, me.z)
-  player.rotation.y = me.yaw
+  const seated = Number.isFinite(me.sit)
+  player.rotation.y = seated ? me.sit : me.yaw
+  lowered += ((seated ? 0.72 : 0) - lowered) * (1 - Math.exp(-dt * 5))
   player.stride(walking, stride, me, t)
   const eyes = first || me.under || shelterAt(bench.pieces, me.x, me.z)
   // Pull in before the boom hits bark, ease back out after passing the tree.
@@ -790,7 +802,7 @@ function move(dt) {
   const dist = eyes ? 0 : 4.35 * cameraReach
   const close = 1 - ramp(0.65, 2.6, dist)
   player.visible = !eyes && dist > 0.85
-  y -= me.crouch * 0.54
+  y -= Math.max(me.crouch * 0.54, lowered)
   cam.position.set(
     me.x + dist * sx * Math.cos(pitch),
     me.under
@@ -842,7 +854,7 @@ function move(dt) {
       ? Math.max(floor, d.y)
       : Math.max(-1.31, floor)
     o.position.y += (targetY - o.position.y) * k
-    o.rotation.y = d.yaw
+    o.rotation.y = Number.isFinite(d.sit) ? d.sit : d.yaw
     o.stride(t * 9, Math.min(1, vel * 3), d, t)
     const pt = o.position.clone()
     pt.y += 2.13
@@ -866,6 +878,7 @@ function draw(now) {
     Math.round(cameraReach * 1000),
     me.y,
     Math.round(me.crouch * 100),
+    Math.round(lowered * 50),
     ready,
     pitch,
     first,

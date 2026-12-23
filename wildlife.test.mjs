@@ -192,7 +192,7 @@ test('Neither sightings nor the shared view reveal what the herd remembers', () 
 
 import { spawn as start } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 test('A host shows people and Homes one herd, keeps its memory private, and lets it go', async () => {
   const tmp = mkdtempSync(tmpdir() + '/farwater-deer-'), key = 'quiet-resident-01', builder = 'browser-visitor-02'
@@ -210,16 +210,22 @@ test('A host shows people and Homes one herd, keeps its memory private, and lets
   const wait = (ms) => new Promise((r) => setTimeout(r, ms))
   const human = { id: 'body-1', name: 'Watcher', x: meadow.x, z: meadow.z + 50, y: height(meadow.x, meadow.z + 50), yaw: 0, builder }
   try {
+    writeFileSync(tmp + '/save.json', JSON.stringify([[key, {x:0,z:59.5,yaw:0}]]))
     await boot()
-    await post('agent', { key, name: 'Quiet', action: 'join' })
-    let r
-    assert.deepEqual((await post('agent', { key, action: 'look' })).wildlife, [], 'the firs hide the meadow')
-    for (let i = 0; i < 9; i++) r = await post('agent', { key, action: 'walk', north: -8 })
+    // Start at rest. A burst of walk requests can trigger flight halfway
+    // through setup, depending on when the host's first simulation tick lands.
+    assert.deepEqual((await post('agent', { key: 'first-light-guest', action: 'join' })).wildlife, [], 'the firs hide the meadow')
+    const r = await post('agent', { key, name: 'Quiet', action: 'join' })
     assert(r.wildlife.length > 0)
     const s = await post('sync', human)
     assert.equal(s.wildlife.length, 5)
     assert(s.players.every((p) => !('trail' in p)))
-    for (let i = 0; i < 10; i++) { await wait(300); await post('sync', human); await post('agent', { key, action: 'look' }) }
+    for (let i = 0; i < 30; i++) {
+      await wait(250)
+      await post('sync', human)
+      await post('agent', { key, action: 'look' })
+      if (existsSync(tmp + '/save.json.wildlife') && JSON.parse(file()).known.length === 2) break
+    }
     const kept = JSON.parse(file())
     assert.equal(kept.known.length, 2)
     assert(!file().includes(key) && !file().includes(builder))
@@ -237,4 +243,53 @@ test('A host shows people and Homes one herd, keeps its memory private, and lets
     proc.kill()
     rmSync(tmp, { recursive: true, force: true })
   }
+})
+
+import { seat, tick as needs, spawn as begin } from './src/shared.js'
+import { trunkBeside } from './src/contact.js'
+import { hiker } from './src/gear.js'
+test('A visitor can sit against a fir for an evening, facing away from the trunk', () => {
+  // The planted fir at (7.2, -4.4) stands beside First Light.
+  const p = { x: 7.2, z: -3.2, yaw: 2, swimming: false, airborne: false }
+  const t = trunkBeside(p.x, p.z), s = seat(p)
+  assert(t && s.against)
+  const gap = Math.hypot(s.x - t.x, s.z - t.z) - t.radius
+  assert(gap > 0.4 && gap < 0.5, 'gap ' + gap)
+  // Forward is (-sin, -cos). A step forward leads away from the trunk.
+  assert(Math.hypot(s.x - Math.sin(s.sit) - t.x, s.z - Math.cos(s.sit) - t.z) > gap + 0.9)
+  assert.equal(seat({ ...p, swimming: true }), null)
+  assert.equal(seat({ x: 0, z: 0, yaw: 1 }).against, false)
+  const sitter = { ...begin(null), thirst: 100, hunger: 100, sit: s.sit }, stander = { ...begin(null), thirst: 100, hunger: 100, sit: null }
+  for (let i = 0; i < 4 * 3600; i++) assert(!needs(sitter, 1, false))
+  assert(sitter.thirst > 60 && sitter.hunger > 60)
+  let lasted = 0
+  while (!needs(stander, 1, false)) lasted++
+  assert(lasted < 2600)
+  const body = hiker()
+  body.stride(0, 0, { sit: 0 }, 1)
+  const hips = body.children[0].position.y + 0.88
+  assert(hips > 0.1 && hips < 0.25, 'hips ' + hips)
+})
+
+test('Staying seated lets them graze nearer, and only while you stay', () => {
+  const closest = (seated) => {
+    // How near can a still visitor be, after ten minutes, before the herd leaves?
+    for (let d = 60; d > 4; d--) {
+      const herd = createHerd({ known: [['v', 0.5]] })
+      herd.seen.set('v', { x: 0, z: 0, pace: 0, rest: seated ? 600 : 0 })
+      const deerAt = herd.deer[3]
+      Object.assign(herd.seen.get('v'), { x: deerAt.x, z: deerAt.z + d })
+      herd.deer = [deerAt]
+      stepHerd(herd, [{ key: 'v', x: deerAt.x, z: deerAt.z + d, seated }], 0.25)
+      if (herd.alarm > 0) return d
+    }
+  }
+  const sat = closest(true), stood = closest(false)
+  assert(sat < stood * 0.75, `seated ${sat}, standing ${stood}`)
+  const herd = createHerd(), v = { key: 'v', x: meadow.x, z: meadow.z + 50, seated: true }
+  run(herd, [v], 60)
+  assert(herd.seen.get('v').rest > 55)
+  v.seated = false
+  run(herd, [v], 1)
+  assert.equal(herd.seen.get('v').rest, 0)
 })

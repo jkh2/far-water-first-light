@@ -123,12 +123,15 @@ function notice(herd, visitors, dt) {
     const body = v.id ?? v.key
     present.add(body)
     let s = herd.seen.get(body)
-    if (!s) herd.seen.set(body, (s = { x: v.x, z: v.z, pace: 0 }))
+    if (!s) herd.seen.set(body, (s = { x: v.x, z: v.z, pace: 0, rest: 0 }))
     const moved = Math.hypot(v.x - s.x, v.z - s.z)
     // Fast travel to a lookout is not a charge across the meadow.
     s.pace = moved > 40 ? 0 : s.pace + (moved / dt - s.pace) * (1 - Math.exp(-dt / 2))
     s.x = v.x
     s.z = v.z
+    // Someone seated and still slowly becomes part of the place.
+    s.rest = v.seated && s.pace < 0.6 ? s.rest + dt : 0
+    const ease = mix(1, 0.65, clamp(s.rest / 600))
     if (v.under) continue
     const f = herd.known.get(v.key) || 0
     let d = Infinity,
@@ -141,7 +144,7 @@ function notice(herd, visitors, dt) {
       if (far < 60 && (!deer.sensed || far < deer.sensed.d))
         deer.sensed = { key: v.key, x: v.x, z: v.z, d: far, pace: s.pace, familiar: f }
       d = Math.min(d, far)
-      margin = Math.min(margin, far - flightDistance(f, s.pace, deer.room))
+      margin = Math.min(margin, far - flightDistance(f, s.pace, deer.room) * ease)
     }
     if (d === Infinity) continue
     if (margin < 0) {
@@ -272,7 +275,7 @@ function tick(herd, visitors, dt) {
 }
 
 // Advance by elapsed seconds in fixed ticks. Visitors are { id, key, x, z,
-// under }: one key per person or Home, one id per body. A long absence is
+// under, seated }: one key per person or Home, one id per body. A long absence is
 // capped, not replayed.
 export function stepHerd(herd, visitors, dt) {
   herd.left = Math.min(10, herd.left + Math.max(0, dt))

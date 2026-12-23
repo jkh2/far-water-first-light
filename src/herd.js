@@ -43,7 +43,7 @@ export function attachHerd(scene, me, profile, walls) {
   function draw(dt, t) {
     if (solo) {
       solo.walls = walls()
-      stepHerd(solo, [{ key: 'you', x: me.x, z: me.z, under: me.under }], dt)
+      stepHerd(solo, [{ key: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], dt)
       list = herdView(solo)
       if (t - saved > 5) {
         saved = t
