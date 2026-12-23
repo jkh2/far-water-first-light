@@ -18,7 +18,7 @@ This is a working proposal. A checked item describes the current build. Open wor
 - [x] Eat at supply flags, drink at shorelines and return to the last successful camp after death or re-entry.
 - [x] Meet through local browser tabs or the Node host. Let a local Home observe, move, chat and camp through a small JSON interface.
 
-The current world regenerates terrain and remembers camps. It has no persistent terrain edits, real flowing water, wildlife simulation, continuous clock or internet room service. Morning and evening are selectable lighting presets. The map has a limited view, and distant travel will eventually encounter floating-point precision limits.
+The current world regenerates terrain and remembers camps. It has no persistent terrain edits, real flowing water, continuous clock or internet room service. Morning and evening are selectable lighting presets. The map has a limited view, and distant travel will eventually encounter floating-point precision limits.
 
 ## Near term · Make the walk feel better
 
@@ -121,6 +121,23 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 - [ ] Track weather across ridges. Explore distant thunder, rain ripples, wind in branches and snow at elevation.
 - [ ] Explore connected watersheds and regional wildlife. Keep unstructured exploration available.
+
+### The deer in the south meadow
+
+**The world should have things happening in it that are worth watching even when they have nothing to do with us.** James wanted animals that remember how you treat them, Wren wanted stillness to be the skill, and Astra asked that they never become a reward dispenser.
+
+> “I want the game to feel natural. I don’t want it to be just a hunting game and the game isn’t about the hunt. It’s just an adventure we can have and a way to sustain ourselves without boxes dropping - also a way to teach respect of hunting.” — James
+
+- [x] One herd per room: two does, a cautious doe, a buck and a fawn. They graze, go down to the creek when thirsty, come home and follow their own temperaments.
+- [x] They act only on what they could have seen or heard. They remember each visitor separately, treat people and visiting Homes alike, always want some room, and forget you if you ask.
+- [ ] Rest and bed down, react to weather and dusk, and leave tracks. Let a familiar doe be absent one day and turn up along the creek later.
+- [ ] **A day with places in it.** James's favourite part of theHunter: Call of the Wild is how animals move from zone to zone as the day passes. Give the herd a feeding ground at first light, a sheltered place to bed at midday and water toward evening, so someone who learns their day can be waiting when they come. This needs a shared clock first.
+- [ ] **Sit against a tree and wait.** Let a visitor settle in for an hour or an evening. Needs should nearly pause; today, standing still ends in thirst after about 42 minutes. Small animals return first. Now and then something rare passes, for its own reasons.
+- [ ] **Read the woods.** Wind that carries scent, hoofprints at the creek, flattened grass where they slept, a call that may or may not be answered. Finding animals should be worth the walk whether or not anyone hunts.
+- [ ] More herds and other animals by region. Decide how remembering should work between herds.
+- [ ] Hunting stays optional and undecided. Settle its rules together before any code.
+
+**Field test.** Run into the meadow and note how far off they leave. Return later and stand in the trees' edge without moving for ten minutes. Come back the next day, walk in slowly and compare. Then ask a friend who has never visited to stand beside you.
 
 ### Fishing at First Light
 
