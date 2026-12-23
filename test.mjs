@@ -925,3 +925,16 @@ test('Every copy opens with Wren’s porch and sign, which step aside for earlie
   assert.equal(withWelcome(theirs).filter((a) => a.kind === 'sign').length, 1)
   assert.match(alter([], { undo: true }, p, [], 'x').error, /undoId/)
 })
+
+import { passing } from './src/build.js'
+test('A new arrival is shown the welcome, which then lets them be', () => {
+  const memory = new Map(), camp = withWelcome([])
+  const { x, z } = spawn(null)
+  assert.equal(passing(memory, camp, x, z, 0)?.maker, 'Wren')
+  assert.equal(passing(memory, camp, x, z, 13000)?.maker, 'Wren')
+  assert.equal(passing(memory, camp, x, z, 15000), null)
+  // Step up to it to read it again, or come back later.
+  assert.equal(passing(memory, camp, 0, -4, 16000)?.maker, 'Wren')
+  assert.equal(passing(memory, camp, 0, 40, 17000), null)
+  assert.equal(passing(memory, camp, x, z, 18000)?.maker, 'Wren')
+})

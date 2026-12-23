@@ -38,6 +38,19 @@ export const wording = (s) =>
     .replace(/\p{Cf}/gu, (c) => (c === '\u200d' ? c : ''))
     .replace(/\s+/g, ' ')
     .trim()
+// Which sign's words to show someone walking by: each one speaks up for a while
+// when they first come near, then only when they step up to it. On arrival the
+// welcome would otherwise be hidden behind the visitor's own back.
+export function passing(memory, list, x, z, now, { hail = 7, close = 2.5, ms = 14000 } = {}) {
+  const near = signsNear(list, x, z, hail + 4)
+  for (const id of memory.keys()) if (!near.some((s) => s.sign.id === id)) memory.delete(id)
+  for (const { sign, d } of near) {
+    if (d > hail) break
+    if (!memory.has(sign.id)) memory.set(sign.id, now)
+    if (d <= close || now - memory.get(sign.id) < ms) return sign
+  }
+  return null
+}
 // Signs close enough to read, nearest first.
 export const signsNear = (list, x, z, reach = 12) =>
   list

@@ -191,7 +191,7 @@ footer b {
   text-align: center;
   white-space: normal;
   width: max-content;
-  max-width: 90%;
+  max-width: min(90%, 640px);
 }
 #notice:empty {
   display: none;
