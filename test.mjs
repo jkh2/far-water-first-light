@@ -691,6 +691,57 @@ test('A lighting preview leaves the room time and clouds alone', () => {
   assert(Math.abs(skyView(worldTime(dayMs)).drift - 7.1) < 1e-6)
 })
 
+import { seat } from './src/shared.js'
+test('A dry porch over water is a seat, and leaning never crosses a wall', () => {
+  const p = { x: 0, z: -15, yaw: 1 }
+  assert(height(p.x, p.z) < 0)
+  assert.equal(seat(p), null)
+  const pieces = [{ ...p, kind: 'deck', y: 1.4 }]
+  assert.deepEqual(seat(p, pieces), { x: 0, z: -15, sit: 1, against: false })
+  assert.equal(seat({ ...p, airborne: true }, pieces), null)
+  const fir = { x: 7.2, z: -2.6, yaw: 0 }
+  assert(seat(fir).against)
+  const wall = { x: 7.2, z: -3.24, w: 1.5, d: 0.09 }
+  assert.equal(seat(fir, [], [wall]).z, fir.z)
+})
+
+test('A Home can wait under a roof over the lake and stand up again', async () => {
+  const dir = mkdtempSync(tmpdir() + '/farwater-pier-')
+  const host = start(process.execPath, ['server.mjs'], {
+    env: { ...process.env, PORT: '0', CAMP_FILE: dir + '/camp' },
+  })
+  try {
+    const url = (await once(host.stdout, 'data'))[0]
+      .toString().trim().split(' ').at(-1)
+    async function act(action, data = {}) {
+      const response = await fetch(url + '/trail/agent', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, key: 'test-porch-001', ...data }),
+      })
+      assert(response.ok)
+      return response.json()
+    }
+    await act('join')
+    await act('walk', { north: 6 })
+    for (const z of [-9, -12, -15]) {
+      const deck = await act('build', { piece: { kind: 'deck', x: 0, z, side: 0 } })
+      assert.equal(deck.result, 'Cedar deck placed')
+      await act('walk', { north: 3 })
+    }
+    await act('build', { piece: { kind: 'roof', x: 0, z: -15, side: 0 } })
+    const seated = await act('sit')
+    assert.equal(seated.senses.shelter, 'under a gable roof')
+    assert(seated.self.seated && seated.self.y > 0 && height(seated.self.x, seated.self.z) < 0)
+    assert((await act('look')).self.seated)
+    assert.equal((await act('stand')).self.seated, false)
+    await act('sit')
+    assert.equal((await act('walk', { north: -1 })).self.seated, false)
+  } finally {
+    host.kill()
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
 import { relief } from './src/relief.js'
 import { lampLevel, seepAt, overGround } from './src/glow.js'
 test('Neighbouring terrain tiles agree on height and slope where they meet', () => {
@@ -723,4 +774,24 @@ test('Lamplight seeps through trees but never through a hill', () => {
   assert.equal(seepAt(3), 0)
   assert(seepAt(29) > 0.9)
   assert.equal(seepAt(95), 0)
+})
+
+import { detectRoom } from './src/room.js'
+test('A static web visit can start without a host, including a missing trail endpoint', async () => {
+  const samples = []
+  const clock = { sample: ms => samples.push(ms) }
+  for (const response of [new Response('missing', { status: 404 }),
+    new Response('<html>fallback</html>'), Response.json({}), null]) {
+    assert.equal(await detectRoom('https:', clock, async () => {
+      if (!response) throw Error('offline')
+      return response
+    }), false)
+  }
+  assert.equal(await detectRoom('file:', clock), false)
+  assert.deepEqual(samples, [])
+  assert(await detectRoom('http:', clock, async path => {
+    assert.equal(path, '/trail/info')
+    return Response.json({ farwater: true, elapsedMs: 123 })
+  }))
+  assert.deepEqual(samples, [123])
 })

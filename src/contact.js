@@ -68,6 +68,13 @@ function sweepWalls(walls, x, z, dx, dz, radius, best) {
   return best
 }
 
+// Sitting must respect the same shoulder clearance as walking.
+export function clearLean(x, z, dx, dz, walls) {
+  const trees = nearby(x, z, Math.hypot(dx, dz) + 1)
+  return sweep(trees, x, z, dx, dz, shoulders).fraction === 1 &&
+    sweepWalls(walls, x, z, dx, dz, shoulders, 1) === 1
+}
+
 export function cameraLimit(x, z, dx, dz, walls = []) {
   const limit = sweep(
     nearby(x, z, Math.hypot(dx, dz) + 0.6),
@@ -183,6 +190,20 @@ export function travel(p, dx, dz, walls = [], onDeck = () => false) {
     distance = length
   }
   return { distance, blocked, slowed, wall }
+}
+
+// The closest trunk within reach, for leaning against.
+export function trunkBeside(x, z, reach = 1.8) {
+  let best = null,
+    gap = reach
+  for (const t of nearby(x, z, reach + 0.5)) {
+    const d = Math.hypot(t.x - x, t.z - z) - t.radius
+    if (d < gap) {
+      gap = d
+      best = t
+    }
+  }
+  return best
 }
 
 // Only relocate an old spawn if it lies inside a trunk. Leave saved tents intact.

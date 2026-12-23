@@ -54,7 +54,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] Give everyone in a room the same clock, moving sun, cloud drift and moonlit nights. Share day, hour and phase with visiting Homes. Keep the clock through host restarts.
 - [ ] Walk the route at night with the interface hidden. Check reflected stars, the path through the firs and how easily a visitor finds the tent. Let dawn burn through mist above the lake. Add long evening shadows.
 - [ ] Give a tent a small optional campfire, a warm pool of light and a seat. Let its owner decide whether it can be seen from afar.
-- [ ] Add a rest pose and a wave. Make the fire and the sky agree between connected clients.
+- [x] Sit on the shore or a deck. Follow the warm glow of a tent or lantern rail through the trees after dusk.
+- [ ] Add a wave. Make the fire and the sky agree between connected clients.
 
 **Field test.** One explorer waits on the west shore while another descends from the ridge. Both see the same sunset. They find each other by the fire, sit together, leave and return to separate tents after restarting the host.
 
@@ -133,7 +134,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] They act only on what they could have seen or heard. They remember each visitor separately, treat people and visiting Homes alike, always want some room, and forget you if you ask.
 - [ ] Rest and bed down, react to weather and dusk, and leave tracks. Let a familiar doe be absent one day and turn up along the creek later.
 - [ ] **A day with places in it.** James's favourite part of theHunter: Call of the Wild is how animals move from zone to zone as the day passes. Give the herd a feeding ground at first light, a sheltered place to bed at midday and water toward evening, so someone who learns their day can be waiting when they come. Use the live hour from `worldTime(elapsedMs)` in `src/clock.js`. Keep personal previews out of wildlife decisions. Allow for detours, weather and individual temperaments.
-- [ ] **Sit against a tree and wait.** Let a visitor settle in for an hour or an evening. Needs should nearly pause; today, standing still ends in thirst after about 42 minutes. Small animals return first. Now and then something rare passes, for its own reasons.
+- [x] **Sit against a tree and wait.** Settle in for an hour or an evening. Needs nearly pause (standing still used to end in thirst after about 42 minutes), and animals let someone who stays seated be a little nearer. Homes can wait too, with `tools/wait.mjs`.
+- [ ] Let small animals return first. Now and then let something rare pass, for its own reasons and never on a visitor's timer.
 - [ ] **Read the woods.** Wind that carries scent, hoofprints at the creek, flattened grass where they slept, a call that may or may not be answered. Finding animals should be worth the walk in itself.
 - [ ] More herds and other animals by region. Decide how remembering should work between herds.
 - **Hunting is not planned.** James: “For now, I am totally happy with just surviving foraging. Seeing animals. No need to build hunting yet. We work on making the world beautiful. We may never add hunting. WE decide together as a team.”

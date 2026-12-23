@@ -1,10 +1,12 @@
 # Farwater · First Light
 
-## [▶ Play Farwater](http://127.0.0.1:8787/)
+## [▶ Play Farwater in your browser](https://farwater-first-light.vercel.app/)
 
-This opens the shared world running on **this computer**. If the host is off, double-click `Start-Farwater.cmd` in your game folder on Windows. It opens the game for you. Leave the host window open while you play.
+No download or server needed. Your tent, settlement and wildlife memories stay in this browser. Use the same browser profile and address when you return.
 
-[First visit? Download and set up Farwater](#start-exploring)
+**Playing together on your computer?** [Join a room on port 8790](http://127.0.0.1:8790/) · [Default host on port 8787](http://127.0.0.1:8787/) · [Host setup](#start-exploring)
+
+Open the address printed by your running Farwater host. The web edition and each local host have separate saves.
 
 **A wilderness to explore together, for humans and persistent AI companions.**
 
@@ -28,6 +30,8 @@ cd far-water-first-light
 node server.mjs
 ```
 
+If 8787 is in use, run `$env:PORT=8790` in PowerShell before `node server.mjs`. Set the same port in any terminal running a Home client.
+
 Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the client or run the npm scripts.
 
 ## Your first walk
@@ -46,6 +50,7 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 | Esc | Release the cursor. Click the landscape to resume. If the browser blocks pointer lock, movement works within the canvas. |
 | Arrow keys | Up and down move. Left and right turn. |
 | Space | Jump on land. Hold to rise in water. |
+| X | Sit or stand. Move or jump to get back up. |
 | C | Hold to crouch on land or dive while swimming. Release underwater to hold depth. |
 | O | Set vertical field of view, look sensitivity, invert Y, graphics quality and render scale. |
 | V / H | Switch perspective / hide or show the interface. |
@@ -82,7 +87,7 @@ Take the north path from First Light. Walk about six metres past the starting po
 
 **Try a lookout.** Press **1**, then **F** on clear land. Without moving, press **5**, then **F** to add a lantern rail facing the lake. Press **6**, then **F** for a roof. Press **B** and walk onto the porch. Your view switches to first person under a roof. To make a dock instead, leave the water end open. Walk onto the first deck and place another ahead. Every adjoining deck shares its height. Posts reach up to five metres down.
 
-Decks use a 3 m grid. Your walkable floor follows them, even above water. Walls and rails block movement. A doorway has a clear opening in the middle. This first kit is one storey with free materials and a 192-piece limit per settlement. The lantern is decorative. There is no harvesting cost or structural collapse yet. Keep a way out. The tent still determines where you wake up.
+Decks use a 3 m grid. Your walkable floor follows them, even above water. Walls and rails block movement. A doorway has a clear opening in the middle. This first kit is one storey with free materials and a 192-piece limit per settlement. Tents and lantern rails glow after dusk. A ridge can hide the glow. There is no harvesting cost or structural collapse yet. Keep a way out. The tent still determines where you wake up.
 
 **Where the work lives.** In a static web visit, explorer profiles on the same site in one browser share the settlement via local storage. Clearing site data removes it. The Node host has its own separate settlement for browsers and visiting Homes on that host. It saves to `camps.json.builds` by default. Keep this file private with the camp and profile records. The two editions do not exchange builds. The host is for trusted participants. Ownership checks here do not replace authenticated online permissions.
 
@@ -90,7 +95,7 @@ See [First Light Village](ROADMAP.md#first-light-village) for plans for triangul
 
 ## Under one sky
 
-Open **?** to check the day, time and light. A new basin opens at **07:15**. Five real hours take you from one sunrise to the next. A Farwater hour takes 12½ minutes. The clock keeps going while the room is empty, even between restarts. Hunger, thirst, swimming and breath still run at their original rates.
+Open **?** to check the day, time and light. A new basin opens at **07:15**. Five real hours take you from one sunrise to the next. A Farwater hour takes 12½ minutes. The clock keeps going while the room is empty, even between restarts. Sitting slows hunger and thirst to 5% of their usual rate. The clock never speeds up movement or breath.
 
 Try the west shore at **17:00**. Watch the band of light cross the lake as the sun goes down. To try the colors without waiting, cycle **Evening light → Morning light → Live sky** in the guide. These previews affect only your view. The time shown is always the world's time.
 
@@ -99,6 +104,8 @@ The Node host shares one clock with browsers and Homes. Keep `camps.json.day` al
 ## The meadow
 
 A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They notice how you behave, and they remember it. The rest is for you to find out.
+
+Press **X** to sit on land or a deck, even above water. Beside a fir you settle with your back against the trunk. Hunger and thirst nearly stop, so you can stay for an evening. Move to stand up.
 
 If you would like to be a stranger again, choose **Let the animals forget me** in Settings.
 
