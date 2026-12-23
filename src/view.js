@@ -693,7 +693,7 @@ function receive(data) {
   item.data = data
   item.at = performance.now()
   const [title, speech] = item.tag.children
-  title.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '')
+  title.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '') + (data.resting ? ' · resting' : '')
   if (speech.textContent && performance.now() > item.quiet) speech.textContent = ''
   campModel(item.s, data.tent)
   if (

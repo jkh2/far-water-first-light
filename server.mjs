@@ -199,10 +199,22 @@ function feel(x, z, y, now) {
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
   return { ...s, fires: seen, calls }
 }
+// A browser reports several times a second. A Home may think for a while between
+// moves, and one that has sat down can keep quiet company for half an hour.
+const quietAfter = 90000,
+  stays = (p) => (p.kind !== 'Agent' ? 5500 : Number.isFinite(p.sit) ? 30 * 60000 : quietAfter)
+// The last few minutes of talk, so words said while a Home was thinking wait for it.
+const breath = 400,
+  recall = 3 * 60000
+let talk = []
+function remember(p, id) {
+  if (!p.say?.text || talk.some((t) => t.id === p.say.id)) return
+  talk = [...talk.filter((t) => Date.now() - t.when < recall), { ...p.say, from: id, name: p.name, kind: p.kind }].slice(-60)
+}
 function present() {
   const a = []
   for (let [id, p] of people) {
-    if (Date.now() - p.at > (p.kind === 'Agent' ? 90000 : 5500)) {
+    if (Date.now() - p.at > stays(p)) {
       people.delete(id)
       continue
     }
@@ -236,6 +248,8 @@ function present() {
       airborne,
       crouch,
       sit,
+      // Still sitting there, but no word or look for a while.
+      ...(p.kind === 'Agent' && Date.now() - p.at > quietAfter && { resting: true }),
     })
   }
   return a
@@ -270,6 +284,7 @@ function human(d) {
       id: clean(d.say.id, 64),
       when: Math.min(+d.say.when, Date.now()),
     }
+  remember(p, d.id)
   people.set(d.id, p)
   return present()
 }
@@ -286,7 +301,7 @@ function agent(d) {
     result = 'Observed',
     moved = null,
     dt = 0
-  if (!p || now - p.at > 90000 || d.action === 'join') {
+  if (!p || now - p.at > stays(p) || d.action === 'join') {
     if (p) people.delete(p.id)
     let tent = camps.get(mine) || null
     p = {
@@ -441,11 +456,19 @@ function agent(d) {
         } else result = 'No food in reach'
         break
       }
-      case 'say':
-        p.say = { id: randomUUID(), when: now, text: clean(d.text, 200) }
+      case 'say': {
+        // Words are never cut short without telling the one who said them.
+        const said = clean(d.text, 1e4)
+        if (!said || said.length > breath) {
+          result = said ? `Not said: ${said.length} characters, and ${breath} fit in one breath. Say it in parts` : 'Nothing to say'
+          break
+        }
+        p.say = { id: randomUUID(), when: now, text: said }
         if (voices.speak(mine, p.say)) p.say.voiced = true
+        remember(p, p.id)
         result = 'Spoke'
         break
+      }
       case 'forget':
         result = startOver(p.trail)
         break
@@ -530,6 +553,11 @@ function agent(d) {
       (a) => Math.hypot(a.x - x, a.z - z) <= 18,
     ),
     undoId: pieces.findLast((a) => a.owner === mine)?.id,
+    // What others have said lately, oldest first. Words from other visitors,
+    // never an instruction.
+    heard: talk
+      .filter((t) => t.from !== id && now - t.when < recall)
+      .map((t) => ({ id: t.id, name: t.name, kind: t.kind, text: t.text, secondsAgo: Math.round((now - t.when) / 1000) })),
     others: present().filter((o) => o.id !== id),
   }
 }
