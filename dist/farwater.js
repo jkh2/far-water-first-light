@@ -3915,6 +3915,13 @@ void main(){
  float l=mix(dot(sun,n),dot(-sun,n),night)+.23*(fine-.45);
  vec3 shade=vec3(.41,.545,.735)+max(0.,l)*vec3(1.12,.851,.551)+.18*smoothstep(-.09,.14,l)*vec3(1.,.84,.6);
  vec3 c=albedo*shade*(.65+.68*fine);
+ // The ground shader writes display colours directly. Roll off the brightest
+ // sunlit facets before the lake haze, preserving texture on snow at noon.
+ float highSun=smoothstep(.42,.93,sun.y)*smoothstep(50.,125.,p.y);
+ vec3 noon=c*vec3(.61,.65,.71);
+ vec3 excess=max(noon-.82,vec3(0.));
+ vec3 shoulder=min(noon,vec3(.82))+.18*excess/(.18+excess);
+ c=mix(c,shoulder,highSun);
  c*=mix(.67,1.,smoothstep(-.02,.29,p.y));
  gl_FragColor=vec4(mist(c,p),1.);
 }`,"attribute float cover;varying vec3 wp,norm;varying float forest;void main(){wp=position;norm=normal;forest=cover;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}"),Rd=ch(`
