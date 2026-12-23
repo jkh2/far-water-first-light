@@ -92,6 +92,7 @@ export function pup() {
   p.pose = (d, dt, t) => {
     const ease = 1 - Math.exp(-dt * 8),
       alert = d.mood === 'alert' || d.mood === 'uneasy',
+      sniffing = d.mood === 'working',
       down = d.mood === 'lying down',
       speed = d.swimming ? 2.4 : d.pace || 0
     gait += dt * (speed ? 5 + speed * 3.1 : 0)
@@ -103,7 +104,7 @@ export function pup() {
     legs.forEach((l, i) => {
       l.rotation.x = Math.min(0.75, speed * 0.17) * Math.sin(gait + (i === 0 || i === 3 ? 0 : Math.PI)) + low * (i < 2 ? 1.45 : -1.45)
     })
-    head.rotation.set(d.mood === 'uneasy' ? -0.25 : -0.42 * low + 0.1 * up + 0.05 * Math.sin(t * 0.9), 0, tilt)
+    head.rotation.set(d.mood === 'uneasy' ? -0.25 : d.mood === 'reporting' ? 0.45 : sniffing ? -0.6 + 0.12 * Math.sin(t * 6) : -0.42 * low + 0.1 * up + 0.05 * Math.sin(t * 0.9), 0, tilt)
     head.position.y = 0.35 - 0.05 * low
     // One ear stands. The other means to.
     ears[0].rotation.set(0.1 - 0.15 * up, 0, 0.35 - 0.3 * up)

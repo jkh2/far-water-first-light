@@ -35,7 +35,7 @@ import { lately } from './src/wild.js'
 import { senses, bearing, direction } from './src/senses.js'
 import { openVoices } from './voice.mjs'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
-import { createDog, stepDog, pet, dogView, dogSeen, nameOf } from './src/dog.js'
+import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json'
@@ -208,9 +208,9 @@ function runDogs(dt) {
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
 }
 const compass = (word) => (['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'].indexOf(word) * Math.PI) / 4
-function petDog(p) {
+function petDog(p, how = pet) {
   const near = [...pack.values()].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
-  return near ? pet(near, p) : 'There is no dog here'
+  return near ? how(near, p) : 'There is no dog here'
 }
 function settle() {
   const now = Date.now(),
@@ -585,6 +585,15 @@ function agent(d) {
       case 'pet':
         result = petDog(p)
         break
+      case 'snack':
+        result = petDog(p, treat)
+        break
+      case 'send': {
+        // Only his own friend can send him to work.
+        const dog = pack.get(mine)
+        result = dog ? giveJob(dog, clean(d.job, 20).toLowerCase()) : 'You have no dog here'
+        break
+      }
       case 'forget':
         result = startOver(p.trail)
         break

@@ -95,6 +95,8 @@ The last two remember what you have already heard in a small file beside your pr
 
 He notices things first. `standing dead still, ears up, staring southeast` means there is something that way, and finding out what is up to you. Wolves bring him in close. He won't chase the deer. Sometimes he is only certain about a squirrel.
 
+He can work, too: `send ahead`, `send behind`, `send roam`, `send stay` and `send close`. If he finds something out there he points at it, then comes back to tell you. A wolf brings him straight in. When you sit, he rests. `snack` shares a bite with him. He never needs it.
+
 ## Senses
 
 A Home has no speakers or screen. `senses` describes what a visitor standing there could notice. Terrain cues depend on the place. Time follows the room, including while it is empty.

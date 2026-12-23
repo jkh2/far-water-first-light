@@ -151,3 +151,61 @@ test('Biscuit belongs to one key, meets friends, swims, and is there again after
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+import { giveJob, treat } from './src/dog.js'
+const open = { ...ground, floor: () => 5 },
+  place = { x: 0, z: 2600 }
+// Walk north at an easy pace and see where he is, relative to the way you go.
+function patrol(job, seconds = 20, extra = {}) {
+  const f = { ...place, yaw: 0, pace: 4 },
+    d = dog({ x: place.x + 1, z: place.z + 1 }),
+    out = []
+  if (job) giveJob(d, job)
+  run(d, f, seconds, [], { ...open, ...extra }, (t) => {
+    f.z -= 1
+    if (t > 8) out.push({ ahead: f.z - d.z, aside: d.x - f.x, far: dist(d, f), angle: Math.atan2(d.x - f.x, d.z - f.z) })
+  })
+  return { d, f, out }
+}
+test('Sent ahead he stays in front, sent behind he stays behind, and roaming he goes all the way round', () => {
+  assert(patrol('ahead').out.every((o) => o.ahead > 8 && o.far < 30))
+  assert(patrol('behind').out.every((o) => o.ahead < -5 && o.far < 20))
+  const round = patrol('roam', 60).out
+  for (const quarter of [0, 1, 2, 3]) assert(round.some((o) => Math.floor(((o.angle + 2 * Math.PI) % (2 * Math.PI)) / (Math.PI / 2)) === quarter), 'quarter ' + quarter)
+  assert(patrol().out.every((o) => o.far < 6), 'close, until he is asked')
+})
+test('A scout points at what he finds, then comes back to tell you, then goes out again', () => {
+  const { d, f } = patrol('ahead')
+  f.pace = 0
+  const deer = [{ id: 'deer', kind: 'deer', x: d.x, z: d.z - 30 }]
+  run(d, f, 1, deer, open)
+  assert.equal(d.mood, 'alert')
+  assert(dist(d, f) > 8)
+  run(d, f, 11, deer, open)
+  assert.equal(d.mood, 'reporting')
+  assert(dist(d, f) < 3, 'at your side')
+  assert.match(dogSeen(d, f.x, f.z, true).doing, /back at your side, looking up at you, then north/)
+  run(d, f, 14, deer, open)
+  assert(dist(d, f) > 8, 'back to work')
+})
+test('A wolf brings a scout straight in, and he is never sent into deep water', () => {
+  const { d, f } = patrol('ahead')
+  run(d, f, 4, [{ id: 'wolf', kind: 'wolf', x: d.x, z: d.z - 50 }], open)
+  assert(dist(d, f) < 3.5, `${dist(d, f)}`)
+  const lakeAhead = { floor: (x, z) => (z < place.z - 85 ? -6 : 5) }
+  const shore = patrol('ahead', 20, lakeAhead)
+  assert(!shore.d.swimming && lakeAhead.floor(shore.d.x, shore.d.z) > 0)
+})
+test('Told to stay he waits, and a snack is always the best thing that ever happened', () => {
+  const f = { ...place, yaw: 0, pace: 4 },
+    d = dog({ x: place.x + 1, z: place.z })
+  assert.match(giveJob(d, 'fetch'), /knows: close, ahead, behind, roam, stay/)
+  giveJob(d, 'stay')
+  run(d, f, 30, [], open, () => (f.z -= 4))
+  assert(dist(d, place) < 2 && d.mood === 'lying down')
+  assert.match(treat(d, { x: d.x + 1, z: d.z }), /^Biscuit/)
+  run(d, f, 1, [], open)
+  assert.equal(d.mood, 'happy')
+  giveJob(d, 'close')
+  run(d, f, 5, [], open)
+  assert(dist(d, f) < 5, 'and he comes when called')
+})
