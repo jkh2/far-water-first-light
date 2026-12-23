@@ -9,11 +9,19 @@ import {
   overlapsTent,
 } from './src/build.js'
 import { travel } from './src/contact.js'
+import {
+  createHerd,
+  stepHerd,
+  sightings,
+  remembered,
+  herdView,
+  forget,
+} from './src/wildlife.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
 import http from 'node:http'
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHmac } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, drinkable, tick } from './src/shared.js'
 import { senses } from './src/senses.js'
@@ -38,6 +46,42 @@ const builderId = (d) => {
     throw Error('Missing builder profile')
   return 'visitor-' + d.builder
 }
+// One herd per room. It knows each visitor by a name that means nothing
+// outside this world, never by a usable key.
+const wildlifeFile = db + '.wildlife'
+const wild = existsSync(wildlifeFile)
+  ? JSON.parse(readFileSync(wildlifeFile, 'utf8'))
+  : { salt: randomUUID(), known: [] }
+const herd = createHerd({ known: wild.known })
+const trailId = (owner) =>
+  createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
+let herdAt = Date.now(),
+  memory = JSON.stringify(remembered(herd))
+function settle() {
+  const now = Date.now(),
+    dt = (now - herdAt) / 1000
+  herdAt = now
+  present()
+  if (!people.size) return
+  herd.walls = walls
+  const visitors = []
+  for (const [id, p] of people)
+    if (p.trail)
+      visitors.push({ id, key: p.trail, x: p.x, z: p.z, under: p.under })
+  stepHerd(herd, visitors, dt)
+}
+setInterval(settle, 250).unref()
+setInterval(() => {
+  const next = JSON.stringify(remembered(herd))
+  if (next === memory) return
+  writeFileSync(
+    wildlifeFile + '.tmp',
+    JSON.stringify({ salt: wild.salt, known: JSON.parse(next) }),
+    { mode: 0o600 },
+  )
+  renameSync(wildlifeFile + '.tmp', wildlifeFile)
+  memory = next
+}, 2000).unref()
 let revision = randomUUID()
 function version() {
   return revision
@@ -157,6 +201,7 @@ function agent(d) {
       id: 'ai:' + randomUUID(),
       name: clean(d.name, 24) || p?.name || 'Visitor',
       kind: 'Agent',
+      trail: trailId(owner),
       tent,
       hunger: 100,
       thirst: 100,
@@ -282,6 +327,10 @@ function agent(d) {
         p.say = { id: randomUUID(), when: now, text: clean(d.text, 200) }
         result = 'Spoke'
         break
+      case 'forget':
+        forget(herd, p.trail)
+        result = 'The animals no longer know you'
+        break
       case 'leave':
         people.delete(p.id)
         agents.delete(key)
@@ -294,6 +343,7 @@ function agent(d) {
         throw Error('Unknown action')
     }
   people.set(p.id, p)
+  settle()
   const { id, name, x, z, yaw, tent, hunger, thirst } = p
   const floor = surface(x, z)
   return {
@@ -333,6 +383,7 @@ function agent(d) {
     food: food(x, z)
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
+    wildlife: sightings(herd, p.trail, x, z),
     lookouts: points,
     nearbyPieces: publicPlan(pieces, owner).filter(
       (a) => Math.hypot(a.x - x, a.z - z) <= 18,
@@ -376,14 +427,21 @@ const server = http.createServer(async (req, res) => {
       if (req.url === '/trail/sync') {
         const players = human(d)
         if (!d.builder) return send(players)
+        people.get(d.id).trail = trailId(builderId(d))
         return send({
           players,
+          wildlife: herdView(herd),
           site: d.revision === version() ? undefined : site(builderId(d)),
         })
+      }
+      if (req.url === '/trail/forget') {
+        forget(herd, trailId(builderId(d)))
+        return send({ result: 'The animals no longer know you' })
       }
       if (req.url === '/trail/build') {
         const owner = builderId(d)
         human(d)
+        people.get(d.id).trail = trailId(owner)
         const visitor = { ...people.get(d.id), id: d.id }
         return send({
           ...building(d.command, visitor, owner),

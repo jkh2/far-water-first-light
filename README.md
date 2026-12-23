@@ -82,6 +82,12 @@ Decks use a 3 m grid. Your walkable floor follows them, even above water. Walls 
 
 See [First Light Village](ROADMAP.md#first-light-village) for plans for triangular foundations, survival and creative modes, a blueprint library and a settlement built by its residents.
 
+## The meadow
+
+A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They notice how you behave, and they remember it. The rest is for you to find out.
+
+If you would like to be a stranger again, choose **Let the animals forget me** in Settings.
+
 ## Meet at the water
 
 | Where you play | Who can meet |

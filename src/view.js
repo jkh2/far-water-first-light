@@ -1,5 +1,6 @@
 import { shelterAt } from './build.js'
 import { workshop } from './workshop.js'
+import { attachHerd } from './herd.js'
 import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
@@ -114,6 +115,11 @@ for (const key of ['fov', 'sensitivity', 'resolution']) {
 }
 $('invert').onchange = (e) =>
   applyPreferences({ ...prefs, invert: e.target.checked })
+$('forget').onclick = async () => {
+  await herd.forget(bench.builder)
+  toast('The animals no longer know you', 3)
+  dial.close()
+}
 $('defaults').onclick = () => applyPreferences(preferences({}, defaultHigh))
 reflectPreferences()
 function resize() {
@@ -199,6 +205,7 @@ const bench = workshop(
   () => Array.from(peers.values(), (item) => item.data),
   toast,
 )
+const herd = attachHerd(scene, me, profile, () => bench.walls)
 campModel(tent, me.tent)
 home()
 function camp() {
@@ -594,9 +601,10 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site } = await res.json()
+    const { players, site, wildlife } = await res.json()
     players.forEach(receive)
     bench.update(site)
+    herd.update(wildlife)
     online = true
   } catch {
     online = false
@@ -612,6 +620,7 @@ async function connect() {
     } catch {}
   }
   bench.start(room)
+  herd.start(room)
   if (room) host()
 }
 connect()
@@ -691,6 +700,7 @@ function move(dt) {
     }
   }
   bench.draw()
+  herd.draw(dt, t)
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')
@@ -823,6 +833,7 @@ function draw(now) {
     peers.size,
     crates.size,
     bench.stamp,
+    herd.stamp,
   ].join('|')
 
   if (
