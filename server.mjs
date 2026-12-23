@@ -6,6 +6,7 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, drinkable, tick } from './src/shared.js'
+import { senses } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json',
@@ -92,6 +93,7 @@ function agent(d) {
   let p = agents.get(key),
     now = Date.now(),
     result = 'Observed',
+    moved = null,
     dt = 0
   if (!p || now - p.at > 90000 || d.action === 'join') {
     if (p) people.delete(p.id)
@@ -129,6 +131,12 @@ function agent(d) {
         p.yaw = Math.atan2(-dx, -dz)
         const move = travel(p, (dx / len) * dist, (dz / len) * dist)
         stepMotion(p, height(p.x, p.z), 0)
+        // Report how far the walk actually went, so a Home can tell a brush
+        // of grass from a hard slog without guessing from the label alone.
+        moved = {
+          requested: Math.round(dist * 100) / 100,
+          covered: Math.round(move.distance * 100) / 100,
+        }
         result = move.blocked
           ? 'Trunk in path'
           : move.slowed
@@ -217,8 +225,10 @@ function agent(d) {
     }
   people.set(p.id, p)
   const { id, name, x, z, yaw, tent, hunger, thirst } = p
+  const floor = height(x, z)
   return {
     result,
+    ...(moved && { moved }),
     self: {
       id,
       name,
@@ -234,7 +244,11 @@ function agent(d) {
       under: p.under,
       airSeconds: p.air,
       depth: Math.max(0, -p.y - eye),
+      // Deepest the visitor can go here: the lake or creek bed. Zero on land.
+      floorDepth: Math.max(0, -floor - eye),
+      atBottom: !!p.under && p.y <= floor + 1e-6,
     },
+    senses: senses(x, z),
     terrain: biome(x, z),
     elevation: 1840 + Math.max(0, height(x, z)),
     canDrink: !p.airborne && !p.under && drinkable(x, z),

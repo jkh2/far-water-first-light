@@ -80,6 +80,10 @@ test('Two agent homes and a human share movement, speech and distinct camps acro
     await post('walk', { north: 12 })
     const dive = await post('dive')
     assert(dive.self.under && dive.self.swimming)
+    // The lakebed here is shallower than one 2 m dive, so the swimmer reports reaching it.
+    assert(dive.self.atBottom && dive.self.floorDepth > 0)
+    assert(Math.abs(dive.self.depth - dive.self.floorDepth) < 1e-6)
+    assert.equal(dive.senses.water.toward, 'here')
     assert(!(await post('surface')).self.under)
     proc.kill()
     await once(proc, 'exit')
@@ -90,6 +94,8 @@ test('Two agent homes and a human share movement, speech and distinct camps acro
     assert((await post('jump')).self.airborne)
     const bump = await post('walk', { east: -9.75, north: 5.55 })
     assert.equal(bump.result, 'Trunk in path')
+    assert(bump.moved.covered < bump.moved.requested)
+    assert.equal(bump.moved.requested, Math.round(Math.hypot(9.75, 5.55) * 100) / 100)
     assert(bump.self.x > -6.5 && bump.self.z > -3.7)
     assert(Math.hypot(bump.self.x + 6.5, bump.self.z + 3.7) > 0.52)
   } finally {
@@ -312,4 +318,28 @@ test('Desktop High allows native 1080p and 1440p, respecting scale and Light', (
     renderRatio(1920, 1080, 1, false, preferences({}, false)),
     980 / 1920,
   )
+})
+
+import { senses, bearing, direction, flowing } from './src/senses.js'
+test('A visiting Home can hear the creek at Willow Run and the lake from First Light', () => {
+  assert.equal(direction(bearing(0, -1)), 'north')
+  assert.equal(direction(bearing(1, 0)), 'east')
+  assert.equal(direction(bearing(0, 1)), 'south')
+  assert.equal(direction(bearing(-1, -1)), 'northwest')
+  // The creek runs just east of the Willow Run lookout; the lake lies north of camp.
+  const run = senses(63, 70)
+  assert(run.water.flowing && run.water.toward === 'east' && run.water.distance <= 6)
+  assert(run.hear.some((s) => s.startsWith('running water')))
+  const camp = senses(0, 0)
+  assert(!camp.water.flowing && camp.water.toward === 'north')
+  assert(camp.water.distance > 2 && camp.water.distance <= 20)
+  assert.equal(camp.sky, 'under firs')
+  assert(!camp.hear.some((s) => s.includes('water')))
+  // Out on the lake, the water is underfoot and still. High on Crown Peak, none is near.
+  assert.deepEqual(senses(0, -24).water, { distance: 0, bearing: null, toward: 'here', flowing: false })
+  assert.equal(senses(-93, -625).water, null)
+  assert(senses(-93, -625).hear.includes('strong wind'))
+  assert(!flowing(0, -24) && flowing(46, 0))
+  // The same place always reports the same thing.
+  assert.deepEqual(senses(63, 70), senses(63, 70))
 })
