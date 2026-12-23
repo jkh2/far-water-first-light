@@ -1,0 +1,825 @@
+import { settingsKey, preferences, lookDelta } from './settings.js'
+import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
+import { attachLook } from './look.js'
+import { spawn, campSite, drinkable, tick } from './shared.js'
+import * as T from 'three'
+import { height, noise, clamp, biome, points, food } from './land.js'
+import { sky, water, uniforms as U } from './light.js'
+import { world } from './flora.js'
+import { hiker, shelter, parcel } from './gear.js'
+const $ = (s) => document.getElementById(s),
+  show = (s, txt) => ($(s).textContent = txt)
+const profile = (new URLSearchParams(location.search).get('profile') || '')
+  .trim()
+  .slice(0, 24)
+const saveKey = 'farwater.1' + (profile ? '.' + profile : ''),
+  storage = window.localStorage
+let saved = JSON.parse(storage.getItem(saveKey) || '{}')
+let me = {
+  name: saved.name || profile || 'Explorer',
+  x: 0,
+  z: 0,
+  yaw: 0,
+  tent: saved.tent || null,
+  kind: 'Human',
+  id:
+    crypto.randomUUID?.() ||
+    Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+}
+let eaten = saved.eaten || {},
+  pitch = 0.07,
+  first = false,
+  walking = 0,
+  t = 0,
+  last = 0,
+  timer = 0,
+  sound = false,
+  skip = 0
+me.thirst = 100
+me.hunger = 100
+function save() {
+  storage.setItem(
+    saveKey,
+    JSON.stringify({ name: me.name, tent: me.tent, eaten }),
+  )
+}
+const scene = new T.Scene(),
+  cam = new T.PerspectiveCamera(62, 1, 0.055, 2400),
+  mirrorCam = cam.clone()
+function makeRenderer() {
+  try {
+    return new T.WebGLRenderer({
+      antialias: false,
+      powerPreference: 'high-performance',
+    })
+  } catch (e) {
+    show(
+      'progress',
+      'WebGL 2 required · Enable hardware acceleration and reload',
+    )
+    throw e
+  }
+}
+const renderer = makeRenderer()
+renderer.domElement.id = 'view'
+document.body.prepend(renderer.domElement)
+const view = $('view'),
+  target = new T.WebGLRenderTarget(800, 450)
+const gl = renderer.getContext(),
+  debug = gl.getExtension('WEBGL_debug_renderer_info')
+let soft =
+  !debug ||
+  /swiftshader|llvmpipe|software/i.test(
+    gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+  )
+const defaultHigh = innerWidth > 750 && !soft
+let prefs = preferences({}, defaultHigh)
+try {
+  prefs = preferences(JSON.parse(storage.getItem(settingsKey)), defaultHigh)
+} catch {}
+let high = prefs.high
+function reflectPreferences() {
+  for (let key of ['fov', 'sensitivity', 'resolution']) {
+    $(key).value = prefs[key]
+    $(key + 'Value').textContent = prefs[key] + (key === 'fov' ? '°' : '%')
+  }
+  $('invert').checked = prefs.invert
+  $('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Light')
+}
+function applyPreferences(next) {
+  const measure =
+    prefs.high !== next.high || prefs.resolution !== next.resolution
+  prefs = next
+  high = prefs.high
+  reflectPreferences()
+  if (measure) resize()
+  else if (cam.fov !== prefs.fov) {
+    cam.fov = prefs.fov
+    cam.updateProjectionMatrix()
+    mirrorCam.fov = cam.fov
+    mirrorCam.updateProjectionMatrix()
+  }
+  try {
+    storage.setItem(settingsKey, JSON.stringify(prefs))
+  } catch {
+    toast('Settings apply for this visit only')
+  }
+}
+for (const key of ['fov', 'sensitivity', 'resolution']) {
+  $(key).oninput = (e) =>
+    applyPreferences({ ...prefs, [key]: Number(e.target.value) })
+}
+$('invert').onchange = (e) =>
+  applyPreferences({ ...prefs, invert: e.target.checked })
+$('defaults').onclick = () => applyPreferences(preferences({}, defaultHigh))
+reflectPreferences()
+function resize() {
+  let w = innerWidth,
+    h = innerHeight
+  cam.fov = prefs.fov
+  cam.aspect = w / h
+  cam.updateProjectionMatrix()
+  mirrorCam.copy(cam)
+  mirrorCam.layers.set(0)
+  renderer.setPixelRatio(
+    (Math.min(
+      devicePixelRatio,
+      (high ? 1640 : soft ? 808 : 980) / w,
+      high ? 1.6 : 1,
+    ) *
+      prefs.resolution) /
+      100,
+  )
+  renderer.setSize(w, h)
+  renderer.getDrawingBufferSize(U.size.value)
+  target.setSize(
+    Math.round(U.size.value.x * 0.58),
+    Math.round(U.size.value.y * 0.58),
+  )
+  show('quality', 'Graphics · ' + (high ? 'High' : 'Light'))
+}
+window.onresize = resize
+resize()
+const dome = new T.Mesh(new T.SphereGeometry(1200, 32, 20), sky)
+dome.frustumCulled = false
+dome.renderOrder = -10
+scene.add(dome)
+const lake = new T.Mesh(
+  new T.PlaneGeometry(3800, 3800).rotateX(-Math.PI / 2),
+  water,
+)
+lake.frustumCulled = false
+lake.renderOrder = 2
+scene.add(lake)
+U.mirror.value = target.texture
+const light = new T.DirectionalLight(0xffdfaa, 2.1)
+light.position.copy(U.sun.value)
+scene.add(new T.HemisphereLight(0xfff8f2, 0xb7bfde, 1.62), light)
+cam.layers.enable(1)
+const stream = world(scene, soft || innerWidth < 750),
+  player = hiker(),
+  tent = shelter()
+scene.add(player, tent)
+let jumpPending = false
+let crates = new Map(),
+  near = [],
+  box,
+  canDrink,
+  origin = '',
+  pressed = {},
+  stick = [0, 0]
+function toast(v, secs = 4) {
+  timer = performance.now() + secs * 1000
+  show('notice', v)
+}
+function campModel(o, b) {
+  o.visible = !!b
+  if (!b) return
+  o.position.set(b.x, height(b.x, b.z), b.z)
+  o.rotation.y = b.yaw
+}
+function go(x, z, yaw = 0) {
+  Object.assign(me, { x, z, yaw })
+  resetMotion(me, height(x, z))
+  jumpPending = false
+  pitch = 0.07
+  stream(x, z, true)
+  skip = 0
+  origin = ''
+}
+function home(renew = false) {
+  let b = me.tent
+  if (renew) {
+    me.thirst = me.hunger = 100
+  }
+  const p = spawn(b)
+  go(p.x, p.z, p.yaw)
+}
+campModel(tent, me.tent)
+home()
+function camp() {
+  if (me.airborne || me.swimming)
+    return toast('Stand on dry ground to pitch your tent')
+  let site = campSite(me)
+  if (!site) return toast('Find a flatter, dry patch ahead')
+  me.tent = site
+  campModel(tent, me.tent)
+  save()
+  hud()
+  toast('Camp saved · You’ll return here next time')
+}
+function resources() {
+  let key = Math.round(me.x / 68) + ':' + Math.round(me.z / 68)
+  if (key !== origin || Date.now() - (resources.time || 0) > 5000) {
+    resources.time = Date.now()
+    origin = key
+    near = food(me.x, me.z).filter(
+      (it) => !eaten[it.id] || Date.now() - eaten[it.id] > 120000,
+    )
+    for (let [id, m] of crates)
+      if (!near.find((it) => it.id === id)) {
+        scene.remove(m)
+        crates.delete(id)
+      }
+    for (let it of near)
+      if (!crates.has(it.id)) {
+        let m = parcel()
+        m.position.set(it.x, it.y, it.z)
+        scene.add(m)
+        crates.set(it.id, m)
+      }
+  }
+  box = null
+  for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
+  canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
+  if (performance.now() > timer)
+    show(
+      'notice',
+      me.under
+        ? ''
+        : box
+          ? 'E  ·  Eat provisions'
+          : canDrink
+            ? 'E  ·  Drink water'
+            : '',
+    )
+}
+function interact() {
+  if (me.under || me.airborne) return
+  resources()
+  if (box) {
+    me.hunger = 100
+    eaten[box.id] = Date.now()
+    save()
+    origin = ''
+    toast('Provisions collected · Food replenished', 2)
+  } else if (canDrink) {
+    me.thirst = 100
+    toast('Fresh water · Thirst quenched', 2)
+  } else toast('Look for orange flags or walk to the water’s edge', 3)
+}
+function camera() {
+  first = !first
+}
+$('camera').onclick = camera
+$('camp').onclick = camp
+$('act').onclick = interact
+const dial = $('sheet')
+const look = attachLook(
+  view,
+  (dx, dy) => {
+    const [turn, lift] = lookDelta(dx, dy, prefs)
+    me.yaw += turn
+    pitch = clamp(pitch + lift, -1.13, 1.18)
+  },
+  (message) => toast(message, 2),
+)
+$('another').onclick = () => {
+  let n = $('newname').value.trim()
+  if (!n) return
+  const url = new URL(location.href)
+  url.searchParams.set('profile', n)
+  window.open(url, '_blank', 'noopener')
+}
+function panel(id, title) {
+  look.release()
+  jumpPending = false
+  pressed = {}
+  stick = [0, 0]
+  dial.classList.toggle('adjust', id === 'options')
+  for (let s of ['social', 'map', 'guide', 'options'])
+    $(s + 'Page').hidden = s !== id
+  show('title', title)
+  if (!dial.open) dial.showModal()
+  dial.scrollTop = 0
+  if (id === 'map') drawMap()
+  if (id === 'social') {
+    $('line').focus()
+    $('log').scrollTop = 9999
+  }
+}
+$('help').onclick = $('guide').onclick = () => panel('guide', 'Field guide')
+$('mapBtn').onclick = () => panel('map', 'Basin map')
+$('people').onclick = () => panel('social', 'Explorers')
+$('close').onclick = () => dial.close()
+$('back').onclick = () => {
+  home()
+  dial.close()
+}
+$('quality').onclick = () => applyPreferences({ ...prefs, high: !high })
+$('options').onclick = () => panel('options', 'Settings')
+$('done').onclick = () => dial.close()
+$('light').onclick = () => {
+  let v = (U.dusk.value = 1 - U.dusk.value)
+  U.sun.value.set(0.54, v ? 0.146 : 0.287, -0.79).normalize()
+  light.position.copy(U.sun.value)
+  light.intensity = v ? 1.1 : 2.1
+  show('light', v ? 'Morning light' : 'Evening light')
+  dial.close()
+}
+let audio
+$('sound').onclick = () => {
+  if (!audio) {
+    audio = new AudioContext()
+    let buf = audio.createBuffer(1, audio.sampleRate * 7, audio.sampleRate),
+      data = buf.getChannelData(0)
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() - 0.5
+    for (let f of [320, 920]) {
+      let src = audio.createBufferSource(),
+        filter = audio.createBiquadFilter(),
+        gain = audio.createGain()
+      src.buffer = buf
+      src.loop = true
+      filter.frequency.value = f
+      gain.gain.value = f === 320 ? 0.19 : 0.039
+      src.connect(filter).connect(gain).connect(audio.destination)
+      src.start()
+      let mod = audio.createOscillator(),
+        a = audio.createGain()
+      a.gain.value = f * 0.47
+      mod.frequency.value = f === 320 ? 0.109 : 0.178
+      mod.connect(a).connect(filter.frequency)
+      mod.start()
+    }
+  }
+  sound = !sound
+  if (sound) audio.resume()
+  else audio.suspend()
+  $('audioIcon').setAttribute(
+    'd',
+    'M3 9H7L13 4V20L7 15H3Z' +
+      (sound ? 'M17 8Q21 12 17 16M20 5Q26 12 20 19' : 'M17 9L22 14M17 14L22 9'),
+  )
+}
+window.addEventListener('keydown', (e) => {
+  if (dial.open || e.metaKey || e.altKey) return
+  if (e.ctrlKey && e.key !== 'Control') return
+  let k = e.key.toLowerCase()
+  if (k === ' ') {
+    e.preventDefault()
+    if (!e.repeat) jumpPending = true
+  }
+  if (k === 'h') $('ui').hidden = !$('ui').hidden
+  if (k === 'escape') $('ui').hidden = false
+  if (!e.repeat) {
+    look.key(k)
+    if (k === 'v') camera()
+    if (k === 't') camp()
+    if (k === 'e') interact()
+    if (k === 'm') $('mapBtn').click()
+    if (k === 'o') $('options').click()
+    if (k === '?') $('help').click()
+    if (k === 'enter') {
+      e.preventDefault()
+      $('people').click()
+    }
+  }
+  pressed[k] = true
+})
+window.onkeyup = (e) => delete pressed[e.key.toLowerCase()]
+window.onblur = () => {
+  look.release()
+  jumpPending = false
+  pressed = {}
+  stick = [0, 0]
+}
+for (const [id, key] of [
+  ['lift', ' '],
+  ['dive', 'c'],
+]) {
+  const b = $(id)
+  b.onpointerdown = (e) => {
+    e.preventDefault()
+    b.setPointerCapture(e.pointerId)
+    pressed[key] = true
+    if (key === ' ') jumpPending = true
+  }
+  b.onlostpointercapture = () => delete pressed[key]
+  b.oncontextmenu = (e) => e.preventDefault()
+}
+const pad = $('pad')
+pad.onpointerdown = (e) => {
+  pad.setPointerCapture(e.pointerId)
+  pad.onpointermove(e)
+}
+pad.onpointermove = (e) => {
+  if (!pad.hasPointerCapture(e.pointerId)) return
+  let a = pad.getBoundingClientRect(),
+    x = e.clientX - a.left - 51,
+    y = e.clientY - a.top - 51,
+    s = Math.max(35, Math.hypot(x, y))
+  stick = [x / s, -y / s]
+  pad.firstChild.style.transform =
+    'translate(' + 35 * stick[0] + 'px,' + -35 * stick[1] + 'px)'
+}
+pad.onlostpointercapture = () => {
+  stick = [0, 0]
+  pad.firstChild.style.transform = ''
+}
+for (let [name, x, z, yaw] of points) {
+  let b = document.createElement('button')
+  b.textContent = name
+  b.onclick = () => {
+    go(x, z, yaw)
+    dial.close()
+    toast(name, 2)
+  }
+  $('places').append(b)
+}
+function drawMap() {
+  let c = $('atlas').getContext('2d'),
+    px = me.x / 2,
+    pz = me.z / 2,
+    img = c.createImageData(520, 420)
+  for (let j = 0; j < 420; j++)
+    for (let i = 0; i < 520; i++) {
+      let x = (i - 260 + px) * 2,
+        z = (j - 210 + pz) * 2,
+        h = height(x, z),
+        l = clamp((height(x + 3, z) - h) * 0.11 + 0.9, 0.58, 1.26)
+      let col =
+        h <= 0
+          ? [55, 121, 144]
+          : h > 152
+            ? [226, 232, 221]
+            : h > 74
+              ? [159, 147, 126]
+              : noise(x * 0.008 + 31, z * 0.008) > 0.54
+                ? [76, 110, 75]
+                : [155, 162, 98]
+      if (h > 0 && h % 20 < 1.1) l *= 0.8
+      let k = (j * 520 + i) * 4
+      for (let a = 0; a < 3; a++) img.data[k + a] = col[a] * l
+      img.data[k + 3] = 255
+    }
+  c.putImageData(img, 0, 0)
+  c.shadowColor = 'black'
+  c.shadowBlur = 4
+  c.font = 'bold 14px system-ui'
+  function mark(x, z, s, color = '#fff') {
+    c.fillStyle = color
+    c.fillText(s, x / 2 - px + 255, z / 2 - pz + 215)
+  }
+  for (let [n, x, z] of points) mark(x + 15, z - 25, n)
+  for (let it of near) mark(it.x, it.z, '◆', '#ff9a38')
+  for (let { data } of peers.values())
+    mark(data.x, data.z, data.name, '#abfbff')
+  c.font = '22px sans-serif'
+  if (me.tent) mark(me.tent.x, me.tent.z, '▲', '#ffda72')
+  mark(me.x, me.z, '●')
+  c.fillStyle = 'white'
+  c.fillText('↑ N', 15, 31)
+}
+function hud() {
+  let { x, z, yaw } = me,
+    h = height(x, z),
+    deg = ((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360
+  let closest = points
+    .slice()
+    .sort(
+      (a, b) => Math.hypot(x - a[1], z - a[2]) - Math.hypot(x - b[1], z - b[2]),
+    )[0]
+  show(
+    'region',
+    Math.hypot(x - closest[1], z - closest[2]) > 300
+      ? 'Backcountry'
+      : closest[0],
+  )
+  show(
+    'bio',
+    biome(x, z) +
+      '  ·  ' +
+      Math.round(1840 + Math.max(h, 0)).toLocaleString() +
+      ' m',
+  )
+  show(
+    'bearing',
+    ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(deg / 45) % 8] +
+      '   ' +
+      String(deg).padStart(3, '0') +
+      '°',
+  )
+  show(
+    'status',
+    me.tent
+      ? '△  Camp   ' +
+          Math.round(Math.hypot(me.tent.x - x, me.tent.z - z)) +
+          ' m'
+      : 'No camp yet',
+  )
+  $('water').value = me.thirst
+  $('food').value = me.hunger
+  resources()
+}
+// Local tabs share a trail. The optional host also shares it with connected clients.
+const peers = new Map(),
+  bus = new BroadcastChannel('farwater1')
+let online = false,
+  seen = new Set()
+function receive(data) {
+  if (data.id === me.id) return
+  let item = peers.get(data.id)
+  if (!item) {
+    let avatar = hiker(data.kind === 'Agent' ? 0x206f72 : 0x54599a),
+      s = shelter(),
+      tag = document.createElement('span')
+    $('labels').append(tag)
+    scene.add(avatar, s)
+    item = { avatar, s, tag }
+    peers.set(data.id, item)
+    avatar.position.set(data.x, 0, data.z)
+  }
+  item.data = data
+  item.at = performance.now()
+  item.tag.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '')
+  campModel(item.s, data.tent)
+  if (
+    data.say &&
+    Date.now() - data.say.when < 15000 &&
+    !seen.has(data.say.id)
+  ) {
+    seen.add(data.say.id)
+    log(data.name, data.say.text)
+    if (!dial.open) toast(data.name + ' · ' + data.say.text)
+  }
+}
+function log(name, v) {
+  let p = document.createElement('p')
+  p.textContent = name + ' · ' + v
+  $('log').append(p)
+  $('log').scrollTop = 9999
+}
+bus.onmessage = (e) => receive(e.data)
+$('nickname').value = me.name
+$('nickname').onchange = () => {
+  me.name = $('nickname').value.trim() || 'Explorer'
+  save()
+}
+$('chat').onsubmit = (e) => {
+  e.preventDefault()
+  let text = $('line').value.trim()
+  if (!text) return
+  me.say = {
+    text,
+    when: Date.now(),
+    id:
+      crypto.randomUUID?.() ||
+      Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
+  }
+  $('line').value = ''
+  log(me.name, text)
+  bus.postMessage(me)
+}
+async function host() {
+  try {
+    let res = await fetch('/trail/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(me),
+    })
+    if (!res.ok) throw Error()
+    let players = await res.json()
+    players.forEach(receive)
+    online = true
+  } catch {
+    online = false
+  }
+  setTimeout(host, online ? 260 : 4500)
+}
+if (location.protocol.startsWith('http'))
+  fetch('/trail/info')
+    .then((r) => r.json())
+    .then((r) => {
+      if (r.farwater) host()
+    })
+    .catch(() => {})
+setInterval(() => {
+  bus.postMessage(me)
+  for (let [k, p] of peers)
+    if (performance.now() - p.at > 5500) {
+      scene.remove(p.s, p.avatar)
+      p.tag.remove()
+      peers.delete(k)
+    }
+  let list = [...peers.values()].map(
+    (p) => p.data.name + ' (' + p.data.kind + ')',
+  )
+  show('count', list.length + 1)
+  show('roster', [me.name + ' (you)', ...list].join(' · '))
+  show(
+    'mode',
+    online
+      ? 'Connected to the shared trail host'
+      : 'Local trail · Open another tab here to meet. Separate devices need the shared host.',
+  )
+}, 220)
+function move(dt) {
+  const key = (k) => (pressed[k] ? 1 : 0)
+  me.yaw += (key('arrowleft') - key('arrowright')) * dt * 1.55
+  let f = key('w') - key('s') + key('arrowup') - key('arrowdown') + stick[1],
+    a = key('d') - key('a') + stick[0],
+    v = Math.hypot(f, a)
+  const sx = Math.sin(me.yaw),
+    cz = Math.cos(me.yaw)
+  let h = height(me.x, me.z)
+  const down = key('c') || key('control')
+  if (v > 0.01 && !dial.open) {
+    let dx = (a * cz - f * sx) / v,
+      dz = (-a * sx - f * cz) / v
+    let slope = height(me.x + dx, me.z + dz) - h
+    let step =
+      (dt *
+        (h < -0.75
+          ? 3.9
+          : down
+            ? 1.85
+            : key('shift') || Math.hypot(...stick) > 0.94
+              ? 9
+              : 4.2) *
+        Math.min(1, v)) /
+      Math.hypot(1, me.swimming || me.airborne ? 0 : slope)
+    me.x += step * dx
+    me.z += step * dz
+    walking += step * 2.56
+    h = height(me.x, me.z)
+  }
+  if (!dial.open) {
+    const out = stepMotion(me, h, dt, {
+      jump: jumpPending,
+      up: key(' '),
+      down,
+      crouch: down,
+    })
+    jumpPending = false
+    if (out || tick(me, dt, v)) {
+      home(true)
+      h = height(me.x, me.z)
+      toast(
+        (out ? 'Out of air' : 'You died') +
+          ' · Returned to ' +
+          (me.tent ? 'your tent' : 'First Light'),
+      )
+    }
+  }
+  const ready = stream(me.x, me.z)
+  const depth = Math.max(0, -me.y - eye)
+  const air = $('airPanel')
+  air.hidden = !(me.swimming || me.air < breathSeconds)
+  if (!air.hidden) {
+    $('oxygen').value = me.air
+    const urgent = me.air < 9 && me.under
+    air.classList.toggle('urgent', urgent)
+    const txt = me.under
+      ? (urgent ? 'Low air · ' : '') +
+        'Air ' +
+        Math.ceil(me.air) +
+        ' s · ' +
+        depth.toFixed(1) +
+        ' m · Hold Space / Rise'
+      : me.air < breathSeconds
+        ? 'Breathing · ' + Math.ceil(me.air) + ' s'
+        : 'Swimming · C to dive · Space to rise'
+    if ($('airText').textContent !== txt) show('airText', txt)
+  }
+  if ($('lift').textContent !== (me.swimming ? 'Rise' : 'Jump')) {
+    show('lift', me.swimming ? 'Rise' : 'Jump')
+    show('dive', me.swimming ? 'Dive' : 'Duck')
+  }
+  U.under.value = me.under ? 1 : 0
+  let y = me.y
+  player.position.set(me.x, y, me.z)
+  player.rotation.y = me.yaw
+  player.stride(walking, Math.min(1, v), me, t)
+  const eyes = first || me.under
+  player.visible = !eyes
+  let dist = eyes ? 0 : 4.35
+  y -= me.crouch * 0.54
+  cam.position.set(
+    me.x + dist * sx * Math.cos(pitch),
+    me.under
+      ? Math.min(-0.07, y + eye)
+      : Math.max(0.09, y + (eyes ? eye : 2.08) - dist * Math.sin(pitch)),
+    me.z + dist * cz * Math.cos(pitch),
+  )
+
+  if (!eyes) {
+    // Back the camera away only as far as the hillside permits.
+    for (let i = 1; i <= 9; i++) {
+      const d = (dist * i) / 9
+      let x = me.x + d * sx * Math.cos(pitch),
+        z = me.z + d * cz * Math.cos(pitch)
+      let extra = height(x, z) + 0.42 - (y + 2.08 - d * Math.sin(pitch))
+      if (extra > 0.36 && i > 2) {
+        cam.position.x = x
+        cam.position.z = z
+        break
+      }
+    }
+    const actual = Math.hypot(cam.position.x - me.x, cam.position.z - me.z)
+    cam.position.y = Math.max(
+      0.44,
+      height(cam.position.x, cam.position.z) + 0.44,
+      y + 2.08 - actual * Math.tan(pitch),
+    )
+  }
+  cam.rotation.order = 'YXZ'
+  const actualRange = Math.hypot(cam.position.x - me.x, cam.position.z - me.z)
+  let tilt = eyes
+    ? pitch
+    : Math.atan2(y + 1.25 - cam.position.y, actualRange) +
+      Math.atan2(0.83, dist)
+  if (!eyes && actualRange < 3.4) tilt -= 0.15
+  cam.rotation.set(tilt, me.yaw, 0)
+  cam.updateMatrixWorld()
+  for (let p of peers.values()) {
+    let { avatar: o, data: d, tag } = p,
+      k = 1 - Math.exp(-dt * 10),
+      vel = Math.hypot(d.x - o.position.x, d.z - o.position.z)
+    o.position.x += (d.x - o.position.x) * k
+    o.position.z += (d.z - o.position.z) * k
+    const floor = height(o.position.x, o.position.z)
+    const targetY = Number.isFinite(d.y)
+      ? Math.max(floor, d.y)
+      : Math.max(-1.31, floor)
+    o.position.y += (targetY - o.position.y) * k
+    o.rotation.y = d.yaw
+    o.stride(t * 9, Math.min(1, vel * 3), d, t)
+    const pt = o.position.clone()
+    pt.y += 2.13
+    pt.project(cam)
+    tag.hidden = Math.abs(pt.z) > 1 || o.position.distanceTo(cam.position) > 80
+    tag.style.left = (pt.x + 1) * 50 + '%'
+    tag.style.top = (1 - pt.y) * 50 + '%'
+  }
+  return ready
+}
+function draw(now) {
+  let dt = last ? Math.min(0.1, (now - last) * 0.001) : 0
+  last = now
+  t += dt
+  U.time.value = t
+  const ready = move(dt)
+  let signature = [
+    me.x,
+    me.z,
+    me.yaw,
+    me.y,
+    Math.round(me.crouch * 100),
+    ready,
+    pitch,
+    first,
+    me.tent?.x,
+    me.tent?.z,
+    U.dusk.value,
+    innerWidth,
+    innerHeight,
+    high,
+    prefs.resolution,
+    prefs.fov,
+    peers.size,
+    crates.size,
+  ].join('|')
+
+  if (
+    soft &&
+    signature === draw.sig &&
+    skip >= 1 &&
+    (!peers.size || now - draw.at < 460)
+  ) {
+    if (now - (draw.lastHud || 0) > 300) {
+      hud()
+      draw.lastHud = now
+    }
+    requestAnimationFrame(draw)
+    return
+  }
+  draw.at = now
+  draw.sig = signature
+  if (skip % 6 === 0 || soft) hud()
+  if (
+    !me.under &&
+    (high ||
+      soft ||
+      dial.open ||
+      skip % 2 === 0 ||
+      Math.abs(me.yaw - (draw.lastYaw || 0)) > 0.05)
+  ) {
+    draw.lastYaw = me.yaw
+    let dir = cam.getWorldDirection(new T.Vector3())
+    dir.y *= -1
+    mirrorCam.position.copy(cam.position)
+    mirrorCam.position.y *= -1
+    mirrorCam.up.set(0, -1, 0)
+    mirrorCam.lookAt(dir.add(mirrorCam.position))
+    lake.visible = false
+    renderer.setRenderTarget(target)
+    renderer.render(scene, mirrorCam)
+    renderer.setRenderTarget(null)
+    lake.visible = true
+  }
+  renderer.render(scene, cam)
+  skip++
+  if (skip === 1) $('load').style.display = 'none'
+  requestAnimationFrame(draw)
+}
+requestAnimationFrame(draw)

@@ -1,0 +1,14 @@
+{
+  "dependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.180.0"
+  },
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "node server.mjs",
+    "test": "node --test test.mjs"
+  },
+  "name": "farwater",
+  "version": "0.1.0"
+}

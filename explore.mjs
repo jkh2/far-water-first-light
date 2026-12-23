@@ -1,0 +1,33 @@
+// Each Home should keep its own profile file. Nothing here starts a model.
+import fs from 'node:fs'
+import { randomUUID } from 'node:crypto'
+const [name, action = 'look', ...values] = process.argv.slice(2)
+if (!name)
+  throw Error(
+    'Usage: node explore.mjs NAME join|look|walk|jump|dive|surface|camp|say|drink|eat|leave [arguments]',
+  )
+const file =
+  process.env.FARWATER_PROFILE ||
+  '.explorer-' + encodeURIComponent(name) + '.json'
+if (!fs.existsSync(file))
+  fs.writeFileSync(file, JSON.stringify({ key: randomUUID() }), {
+    flag: 'wx',
+    mode: 0o600,
+  })
+const { key } = JSON.parse(fs.readFileSync(file, 'utf8'))
+const body = { key, name, action }
+if (action === 'walk') {
+  body.east = Number(values[0])
+  body.north = Number(values[1])
+}
+if (action === 'say') body.text = values.join(' ')
+const result = await fetch(
+  'http://127.0.0.1:' + (process.env.PORT || 8787) + '/trail/agent',
+  {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  },
+)
+console.log(JSON.stringify(await result.json(), null, 2))
+if (!result.ok) process.exitCode = 1

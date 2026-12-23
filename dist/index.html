@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Farwater | Alpine Basin</title>
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <link rel="stylesheet" href="style.css?v=11" />
+  </head>
+  <body>
+    <div id="load">
+      <svg viewBox="0 0 80 42">
+        <path
+          d="M2 38 28 5 53 38M38 18 49 3 78 38H2M17 20 27 16 36 23M49 4 50 19 57 16 65 22"
+        /></svg
+      >FARWATER<small id="progress">Growing the forest…</small>
+    </div>
+    <main id="ui">
+      <header>
+        <svg viewBox="0 0 80 42">
+          <path
+            d="M2 38 28 5 53 38M38 18 49 3 78 38H2M17 20 27 16 36 23M49 4 50 19 57 16 65 22"
+          />
+        </svg>
+        <div>
+          <small>FARWATER</small>
+          <h1 id="region">First Light</h1>
+          <span id="bio"></span>
+        </div>
+      </header>
+      <div id="bearing"></div>
+      <nav>
+        <button id="sound" title="Nature sounds" aria-label="Nature sounds">
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 9H7L13 4V20L7 15H3ZM17 9L22 14M17 14L22 9"
+              id="audioIcon"
+            />
+          </svg>
+        </button>
+        <button id="mapBtn" title="Map (M)" aria-label="Map">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22" />
+          </svg>
+        </button>
+        <button id="people" title="Explorers and chat" aria-label="Explorers">
+          <svg viewBox="0 0 24 24">
+            <circle cx="9" cy="8" r="3.5" />
+            <path
+              d="M2 20Q2 14 9 14T16 20M15 5Q21 8 15 11M17 14Q22 15 22 20"
+            /></svg
+          ><span id="count">1</span>
+        </button>
+        <button id="help" aria-label="Field guide" title="Field guide (?)">
+          ?
+        </button>
+      </nav>
+      <div id="labels"></div>
+      <div id="vitals">
+        <div>
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M12 2C10 7 5 11 5 15a7 7 0 0 0 14 0C19 11 14 7 12 2ZM9 15Q9 18 12 18"
+            /></svg
+          ><meter id="water" min="0" max="100"></meter>
+        </div>
+        <div>
+          <svg viewBox="0 0 24 24">
+            <path
+              d="M3 21 15 9M5 19Q1 15 5 10Q9 13 5 19ZM10 14Q5 9 10 6Q13 9 10 14ZM6 19Q12 15 15 19Q11 22 6 19ZM11 14Q16 10 20 14Q17 18 11 14ZM14 10Q14 4 21 3Q21 9 14 10Z"
+            /></svg
+          ><meter id="food" min="0" max="100"></meter>
+        </div>
+      </div>
+      <div id="notice"></div>
+      <footer>
+        <button id="guide"><b>W A S D</b> Walk</button
+        ><button id="camera"><b>V</b> View</button
+        ><button id="camp"><b>T</b> Pitch tent</button
+        ><button id="act"><b>E</b> Interact</button>
+      </footer>
+      <div id="status"></div>
+      <div id="swim">
+        <button id="dive">Duck</button><button id="lift">Jump</button>
+      </div>
+      <div id="pad"><i></i></div>
+    </main>
+    <div id="airPanel" hidden>
+      <span id="airText"></span
+      ><meter
+        id="oxygen"
+        aria-label="Seconds of air"
+        min="0"
+        max="30"
+        value="30"
+      ></meter>
+    </div>
+    <dialog id="sheet">
+      <button id="close" aria-label="Close">×</button><small>FARWATER</small>
+      <h2 id="title"></h2>
+      <section id="guidePage">
+        <p>
+          Walk with <b>W A S D</b> and move the mouse to look around. Press
+          <b>Esc</b> to free the cursor. Click the landscape to resume. On
+          touchscreens, drag to look. Hold <b>Shift</b> to run, or use the touch
+          stick. Steep slopes slow your climb. You can swim.
+        </p>
+        <p>
+          Tap <b>Space</b> to jump. Hold <b>C</b> to crouch or dive. Walk into
+          deep water to swim. Release C to hold depth. Hold <b>Space</b> to rise
+          and refill your air. You have 30 seconds on a full breath. On
+          touchscreens use <b>Jump / Rise</b> and <b>Duck / Dive</b>.
+        </p>
+        <p>
+          <b>V</b> switches camera. <b>H</b> hides controls for photos.
+          <b>M</b> opens the map. <b>Enter</b> opens chat.
+        </p>
+        <p>
+          Press <b>T</b> on level ground to move your tent here. This becomes
+          your starting point after death or on your next visit.
+        </p>
+        <p>
+          Approach water or an orange supply flag and press <b>E</b>. If either
+          reserve runs out, you return to camp.
+        </p>
+        <div class="actions">
+          <button id="back">Return to camp</button
+          ><button id="light">Evening light</button
+          ><button id="options">Settings · O</button>
+        </div>
+      </section>
+      <section id="optionsPage" hidden>
+        <label for="fov"
+          >Vertical field of view <output id="fovValue"></output
+        ></label>
+        <input id="fov" type="range" min="45" max="100" step="1" />
+        <label for="sensitivity"
+          >Look sensitivity <output id="sensitivityValue"></output
+        ></label>
+        <input id="sensitivity" type="range" min="20" max="250" step="5" />
+        <label for="resolution"
+          >Render scale <output id="resolutionValue"></output
+        ></label>
+        <input id="resolution" type="range" min="50" max="100" step="5" />
+        <label
+          ><input id="invert" type="checkbox" /> Invert vertical look</label
+        >
+        <button id="quality">Graphics</button>
+        <p>
+          For smoother play, try Light or lower the render scale. Changes save
+          on this device.
+        </p>
+        <div class="actions">
+          <button id="defaults">Reset defaults</button
+          ><button id="done">Done</button>
+        </div>
+      </section>
+      <section id="mapPage">
+        <canvas id="atlas" width="520" height="420"></canvas>
+        <div id="legend">● You　 ▲ Camp　 ◆ Supplies</div>
+        <p>Travel to a lookout</p>
+        <div class="actions" id="places"></div>
+      </section>
+      <section id="socialPage">
+        <label
+          >Explorer name <input id="nickname" maxlength="24" autocomplete="off"
+        /></label>
+        <p id="mode"></p>
+        <div id="roster"></div>
+        <div id="log"></div>
+        <form id="chat">
+          <input
+            id="line"
+            placeholder="Say something…"
+            maxlength="200"
+            required
+          /><button>Send</button>
+        </form>
+        <details>
+          <summary>Open a separate explorer</summary>
+          <p>
+            Each profile has its own camp on this browser. Reopen the same
+            profile to return.
+          </p>
+          <input
+            id="newname"
+            maxlength="24"
+            placeholder="Profile name"
+          /><button id="another">Open in new tab</button>
+        </details>
+      </section>
+    </dialog>
+    <script src="farwater.js?v=11"></script>
+  </body>
+</html>

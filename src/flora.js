@@ -1,0 +1,417 @@
+import { layers, streamMeadow, span } from './meadow.js'
+import * as T from 'three'
+import { hash, noise, clamp, height, ramp } from './land.js'
+import { ground, common, uniforms } from './light.js'
+const rand = (x, z) => {
+  let s = (hash(x, z) * 2147483647) | 0
+  return () => (s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 4294967296
+}
+const forest = (x, z) => noise(x * 0.008 + 31, z * 0.008)
+// Needle sprays are drawn once and shared by all firs.
+function fir() {
+  const canvas = document.createElement('canvas')
+  canvas.width = 384
+  canvas.height = 768
+  const c = canvas.getContext('2d', { willReadFrequently: true }),
+    r = rand(14, 20)
+  c.fillStyle = '#635046'
+  c.beginPath()
+  c.moveTo(186, 768)
+  c.lineTo(192, 6)
+  c.lineTo(199, 768)
+  c.fill()
+  function bough(x, y, len, angle, w, depth, hue) {
+    const dx = Math.cos(angle) * len,
+      dy = Math.sin(angle) * len
+    c.lineWidth = w
+    c.strokeStyle = 'rgb(' + hue * 0.65 + ',' + hue + ',' + hue * 0.77 + ')'
+    c.beginPath()
+    c.moveTo(x, y)
+    c.lineTo(x + dx, y + dy)
+    c.stroke()
+    if (!depth) return
+    for (let i = 0; i < 11; i++) {
+      let a = r() * 0.94
+      bough(
+        x + dx * a,
+        y + dy * a,
+        len * (0.12 + r() * 0.25) * (1.15 - a * 0.8),
+        angle + (i % 2 ? 1 : -1) * (0.25 + r() * 0.81),
+        w * 0.52,
+        depth - 1,
+        hue * (0.8 + r() * 0.5),
+      )
+    }
+  }
+  for (let i = 0; i < 210; i++) {
+    let a = i / 210,
+      y = 16 + 652 * a,
+      dir = i % 2 ? -1 : 1,
+      l = (9 + 145 * Math.pow(a, 0.79)) * (0.36 + 0.8 * r()),
+      angle = r() * 0.55 + 0.3 * a - 0.25
+    bough(
+      192,
+      y,
+      l,
+      dir < 0 ? Math.PI - angle : angle,
+      3.25 + r() * 3,
+      2,
+      75 + 75 * r() + 40 * (1 - a),
+    )
+  }
+  let map = new T.CanvasTexture(canvas)
+  map.colorSpace = T.NoColorSpace
+  return map
+}
+const pine = new T.ShaderMaterial({
+  uniforms: { ...uniforms, tree: { value: fir() } },
+  side: T.DoubleSide,
+  vertexShader: `varying vec2 v;varying vec3 wp;varying float k; attribute float shade;
+ void main(){v=uv;wp=position;k=shade;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+  fragmentShader:
+    common +
+    `varying vec2 v;varying vec3 wp;varying float k;uniform sampler2D tree;
+ void main(){vec4 a=texture2D(tree,v);if(a.a<.32||distance(cameraPosition,wp)<1.7)discard;
+ vec3 c=mix(vec3(.05,.108,.103),vec3(.25,.392,.174),k)*(.46+a.g*1.14)*(.63+.58*v.y);
+ c+=vec3(.19,.13,.038)*smoothstep(.52,1.,v.x)*v.y*k;
+ if(v.y<.12)c=vec3(.24,.17,.12);
+ gl_FragColor=vec4(mist(c,wp),1.);}`,
+})
+const object = new T.Object3D()
+function instances(g, mat, rows) {
+  // Batch the entire stand as one indexed mesh. Some software drivers emulate each instance with a separate draw.
+  if (mat === pine) {
+    const pos = [],
+      tex = [],
+      sh = [],
+      idx = []
+    for (let [x, y, z, w, h, d, a, k] of rows) {
+      let dx = Math.cos(a) * w * 0.5,
+        dz = -Math.sin(a) * w * 0.5,
+        q = pos.length / 3
+      pos.push(
+        x - dx,
+        y,
+        z - dz,
+        x + dx,
+        y,
+        z + dz,
+        x + dx,
+        y + h,
+        z + dz,
+        x - dx,
+        y + h,
+        z - dz,
+      )
+      tex.push(0, 0, 1, 0, 1, 1, 0, 1)
+      sh.push(k, k, k, k)
+      idx.push(q, q + 1, q + 2, q, q + 2, q + 3)
+    }
+    g.dispose()
+    let b = new T.BufferGeometry()
+    for (let [name, data, item] of [
+      ['position', pos, 3],
+      ['uv', tex, 2],
+      ['shade', sh, 1],
+    ])
+      b.setAttribute(name, new T.Float32BufferAttribute(data, item))
+    b.setIndex(idx)
+    return new T.Mesh(b, mat)
+  }
+
+  const mesh = new T.InstancedMesh(g, mat, rows.length)
+  if (mat === rock) mesh.layers.set(1)
+  rows.forEach(([x, y, z, w, h, d, a, k], i) => {
+    object.position.set(x, y, z)
+    object.rotation.set(0, a, 0)
+    object.scale.set(w, h, d)
+    object.updateMatrix()
+    mesh.setMatrixAt(i, object.matrix)
+  })
+
+  mesh.computeBoundingSphere()
+  return mesh
+}
+const rock = new T.MeshStandardMaterial({
+  color: 0x82786b,
+  flatShading: true,
+  roughness: 1,
+})
+const shadow = new T.MeshBasicMaterial({
+  color: 0x1a190f,
+  transparent: true,
+  opacity: 0.28,
+  depthWrite: false,
+})
+export function dispose(group) {
+  group.traverse((o) => {
+    o.geometry?.dispose()
+    if (o.isInstancedMesh) o.dispose()
+  })
+  group.removeFromParent()
+}
+let low = false
+const tileSize = 96
+function chunk(i, j, l) {
+  let n = (low ? [32, 20, 12, 8, 4] : [64, 32, 20, 12, 6])[l],
+    step = tileSize / n,
+    x0 = i * tileSize,
+    z0 = j * tileSize
+  let group = new T.Group(),
+    g = new T.BufferGeometry(),
+    pos = [],
+    indices = [],
+    cover = []
+  for (let b = 0; b <= n; b++)
+    for (let a = 0; a <= n; a++) {
+      let x = x0 + a * step,
+        z = z0 + b * step,
+        y = height(x, z)
+      pos.push(x, y, z)
+      cover.push(forest(x, z))
+      if (a < n && b < n) {
+        let m = b * (n + 1) + a
+        indices.push(m, m + n + 1, m + 1, m + 1, m + n + 1, m + n + 2)
+      }
+    }
+  // Skirts mask the edges between resolutions.
+  for (let side of [
+    (k) => k,
+    (k) => n * (n + 1) + k,
+    (k) => k * (n + 1),
+    (k) => k * (n + 1) + n,
+  ]) {
+    for (let k = 0; k <= n; k++) {
+      let p = side(k),
+        q = pos.length / 3
+      pos.push(
+        pos[3 * p],
+        pos[3 * p + 1] - [0.55, 1.8, 6, 21, 35][l],
+        pos[3 * p + 2],
+      )
+      cover.push(cover[p])
+      if (k) indices.push(side(k - 1), q - 1, p, p, q - 1, q)
+    }
+  }
+  g.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
+  g.setAttribute('cover', new T.Float32BufferAttribute(cover, 1))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  group.add(new T.Mesh(g, ground))
+  if (l > 2) return group
+  let trees = [],
+    rocks = [],
+    shadows = [],
+    r = rand(i + 658, j)
+  for (let k = 0; k < (l === 2 ? 250 : 395); k++) {
+    const x = x0 + r() * 96,
+      z = z0 + r() * 96,
+      t = r(),
+      sz = r(),
+      rot = r() * Math.PI,
+      v = r(),
+      f = forest(x, z)
+    if (
+      t > Math.max(z < -240 ? 0.48 : 0.11, (f - 0.29) * 1.8) ||
+      (Math.abs(x) < 5 + Math.max(0, -z) * 0.67 && z > -58 && z < 12)
+    )
+      continue
+    let h = height(x, z)
+    if (h < 1.3 || h > 108 + v * 23 || Math.hypot(x - 63, z - 70) < 6) continue
+    let s = 5 + sz * 10 + 3 * f
+    for (let a = 0; a < 2; a++)
+      trees.push([x, h - 0.59, z, s * 0.54, s, s, rot + a * 1.57, v])
+  }
+  if ((i === 0 && j === -1) || (i === -1 && j === -1)) {
+    for (let [x, z, w] of [
+      [-6.5, -3.7, 12],
+      [-8.4, -4.8, 8],
+      [7.2, -4.4, 11],
+      [8.6, -3.7, 14],
+      [6.9, -6.3, 6.3],
+      [-9.3, -6.6, 15],
+    ]) {
+      if (Math.floor(x / 96) === i)
+        for (let a of [0, 1.5])
+          trees.push([x, height(x, z) - 0.32, z, w * 0.53, w, w, a, 0.55])
+    }
+  }
+  if (trees.length)
+    group.add(
+      instances(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pine, trees),
+    )
+  if (l < 2) {
+    for (let k = 0; k < (low ? 36 : 140); k++) {
+      let x = x0 + r() * 96,
+        z = z0 + r() * 96,
+        w = 0.1 + Math.pow(r(), 5) * 1.7,
+        h = height(x, z)
+      if (h < -1 || Math.hypot(x, z) < 4 || (h > 2 && h < 58 && k % 3)) continue
+      rocks.push([
+        x,
+        h - 0.1 * w,
+        z,
+        w,
+        w * (0.45 + r() * 0.59),
+        w * (0.52 + r() * 0.5),
+        r() * 6,
+      ])
+    }
+    if (rocks.length)
+      group.add(instances(new T.DodecahedronGeometry(1, 0), rock, rocks))
+  }
+  return group
+}
+const grassMat = new T.ShaderMaterial({
+  uniforms,
+  side: T.DoubleSide,
+  vertexShader: `attribute vec3 color,root;varying vec3 tint,wp;uniform float time;void main(){
+ float dist=distance(root.xz,cameraPosition.xz);
+ float visible=1.-smoothstep(uv.x*.48,uv.x,dist);
+ wp=mix(root,position,visible);
+ tint=color;wp.x+=visible*.068*uv.y*sin(1.55*time+wp.x*.7+wp.z*.34);
+ gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+  fragmentShader:
+    common +
+    `varying vec3 tint,wp;void main(){gl_FragColor=vec4(mist(tint,wp),1.);}`,
+})
+function field({ i: cx, j: cz, layer }) {
+  const x0 = cx * span,
+    z0 = cz * span,
+    opts = layers[layer]
+  const roots = []
+  let anchorX, anchorY, anchorZ, limit
+  let p = [],
+    c = [],
+    u = [],
+    r = rand(cx * 2 + layer, cz + 367),
+    g = new T.BufferGeometry()
+  function vertex(x, y, z, col, k) {
+    p.push(x, y, z)
+    c.push(...col)
+    u.push(limit, k)
+    roots.push(anchorX, anchorY, anchorZ)
+  }
+  for (let i = 0; i < (low ? opts.light : opts.count); i++) {
+    let x = x0 + r() * span,
+      z = z0 + r() * span,
+      y = height(x, z),
+      dens = noise(x * 0.25, z * 0.25)
+    if (y < 0.75 || y > 85 || dens < 0.19) continue
+    anchorX = x
+    anchorZ = z
+    anchorY = y - 0.13
+    limit = opts.radius * (0.8 + 0.2 * r())
+    let f = forest(x, z),
+      s = (0.23 + r() * 0.58) * (0.25 + dens),
+      light = r() * 0.29 + 0.6,
+      green = clamp(1.46 - f)
+    let a = [0.27 * green, 0.29, 0.08],
+      b = [
+        (0.46 + 0.32 * dens) * green * light,
+        (0.53 + 0.32 * dens) * light,
+        0.16 + 0.15 * dens,
+      ]
+    let flower = r() < 0.15,
+      shade = r(),
+      col =
+        shade < 0.4
+          ? [0.86, 0.67, 1]
+          : shade < 0.69
+            ? [1, 0.78, 0.18]
+            : [1, 0.98, 0.86]
+    for (let k = 0; k < 6; k++) {
+      let X = x + r() * 0.37 - 0.18,
+        Z = z + r() * 0.37 - 0.18,
+        H = s * (0.35 + r() * 0.86),
+        ang = r() * 6.28,
+        w = 0.018 + r() * 0.033,
+        dx = Math.sin(ang) * w,
+        dz = Math.cos(ang) * w
+      vertex(X - dx, y - 0.12, Z - dz, a, 0)
+      vertex(X + dx, y - 0.12, Z + dz, a, 0)
+      vertex(X + dz * 3, y + H, Z - dx * 3, b, 1)
+      if (flower && k === 1) {
+        for (let t = 0; t < 5; t++) {
+          let A = t * 1.256,
+            B = A + 1.05,
+            D = 0.06
+          vertex(X + dz * 3, y + H, Z - dx * 3, [1, 0.68, 0.1], 1)
+          vertex(
+            X + dz * 3 + D * Math.cos(A),
+            y + H + 0.044,
+            Z - dx * 3 + D * Math.sin(A),
+            col,
+            1,
+          )
+          vertex(
+            X + dz * 3 + D * Math.cos(B),
+            y + H + 0.029,
+            Z - dx * 3 + D * Math.sin(B),
+            col,
+            1,
+          )
+        }
+      }
+    }
+  }
+  for (let [name, data, size] of [
+    ['position', p, 3],
+    ['root', roots, 3],
+    ['color', c, 3],
+    ['uv', u, 2],
+  ])
+    g.setAttribute(name, new T.Float32BufferAttribute(data, size))
+  let m = new T.Mesh(g, grassMat)
+  m.layers.set(1)
+  m.userData.patch = {
+    x: x0 + span / 2,
+    z: z0 + span / 2,
+    radius: opts.radius + span * 0.71 + 5,
+  }
+  return m
+}
+export function world(scene, light = false) {
+  low = light
+  const chunks = new Map()
+  const grass = streamMeadow((opts) => {
+    let m = field(opts)
+    scene.add(m)
+    return m
+  }, dispose)
+  let old = '',
+    queue = []
+  return (x, z, init = false) => {
+    let a = Math.floor(x / 96),
+      b = Math.floor(z / 96)
+    if (old !== a + ',' + b) {
+      old = a + ',' + b
+      queue = []
+      for (let i = -10; i <= 10; i++)
+        for (let j = -10; j <= 10; j++) {
+          let d = Math.hypot(i, j)
+          if (d > 10.4) continue
+          let l = d < 2 ? 0 : d < 3 ? 1 : d < 4.5 ? 2 : d < 8 ? 3 : 4,
+            key = a + i + ',' + (b + j)
+          if (chunks.get(key)?.l !== l)
+            queue.push({ i: a + i, j: b + j, key, l, d })
+        }
+      queue.sort((x, y) => y.d - x.d)
+      for (let [key, t] of chunks)
+        if (Math.hypot(t.i - a, t.j - b) > 10.5) {
+          dispose(t.obj)
+          chunks.delete(key)
+        }
+    }
+    let start = performance.now()
+    while (queue.length && (init || performance.now() - start < 5)) {
+      let t = queue.pop(),
+        prev = chunks.get(t.key)
+      if (prev) dispose(prev.obj)
+      t.obj = chunk(t.i, t.j, t.l)
+      scene.add(t.obj)
+      chunks.set(t.key, t)
+    }
+    return grass(x, z, init) && !queue.length
+  }
+}

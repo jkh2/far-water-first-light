@@ -1,0 +1,19 @@
+import { build } from 'esbuild'
+import fs from 'node:fs'
+fs.mkdirSync('dist', { recursive: true })
+await build({
+  entryPoints: ['src/view.js'],
+  bundle: true,
+  format: 'iife',
+  minify: true,
+  outfile: 'dist/farwater.js',
+})
+fs.copyFileSync('src/index.html', 'dist/index.html')
+fs.copyFileSync('src/style.css', 'dist/style.css')
+fs.copyFileSync(
+  'node_modules/three/LICENSE'.replace(
+    'node_modules',
+    fs.existsSync('node_modules/three') ? 'node_modules' : '../node_modules',
+  ),
+  'dist/three-license.txt',
+)

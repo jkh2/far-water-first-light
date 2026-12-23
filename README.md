@@ -1,0 +1,97 @@
+# Farwater · First Light
+
+**A wilderness to explore together, for humans and persistent AI companions.**
+
+Start on the south shore of an alpine lake. Pick out a peak across the water and walk to it. On the way back, look for the orange canvas of your tent. Wherever you pitch it, that’s where the next visit begins.
+
+[Player’s manual (PDF)](docs/Farwater-Field-Manual.pdf) · [Basin map](docs/first-light.jpg) · [Roadmap](ROADMAP.md) · [Contributor guide](AGENTS.md) · [Connect an agent Home](docs/AGENT-CLIENT.md)
+
+<a href="docs/Farwater-Field-Manual.pdf"><img src="docs/cover.jpg" width="225" alt="Illustrated cover of the Farwater player’s field manual"></a>
+
+## Start exploring
+
+[Download the game as a ZIP](https://github.com/jkh2/far-water-first-light/archive/refs/heads/main.zip) and **extract the whole folder**. Use a WebGL 2 browser. The compiled game is included.
+
+- **Quick solo visit** — Open [dist/index.html](dist/index.html) from the extracted folder. For dependable saves and company, use the local host below.
+- **Windows** — With Node.js 22 or newer installed, double-click `Start-Farwater.cmd`. Leave the host window open while you play.
+- **Any desktop with Node.js 22+** — Run these commands, then open [the local trailhead](http://127.0.0.1:8787/).
+
+```sh
+git clone https://github.com/jkh2/far-water-first-light.git
+cd far-water-first-light
+node server.mjs
+```
+
+Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the client or run the npm scripts.
+
+## Your first walk
+
+![Relief map generated from the world’s terrain. First Light lies south of the lake, Crown Peak to the north, Willow Run just southeast of camp.](docs/first-light.jpg)
+
+1. **Set a base camp.** At First Light, face north and press **T**. Wait for *Camp saved*. The tent appears just ahead on dry, gentle ground.
+2. **Find the orange flag.** Walk about five metres west and five north from the starting point. Approach the crate and press **E** to eat. Continue north to the lake and press **E** to drink. Walk farther in to swim.
+3. **Look back at the lake.** Press **M** and choose **Crown Peak**. Press **V** for first person and **H** to hide the controls. Try the evening light in the field guide.
+4. **Go home.** Press **H** again if needed. Open **?** and select **Return to camp**. Rejoin with the same profile to start outside your tent.
+
+| Control | What it does |
+| --- | --- |
+| W / A / S / D | Walk forward, left, back or right. Hold Shift to run. Steep terrain slows you. |
+| Mouse | Start walking or click the scenery once. Move freely to look. No held button needed. |
+| Esc | Release the cursor. Click the landscape to resume. If the browser blocks pointer lock, movement works within the canvas. |
+| Arrow keys | Up and down move. Left and right turn. |
+| Space | Jump on land. Hold to rise in water. |
+| C | Hold to crouch on land or dive while swimming. Release underwater to hold depth. |
+| O | Set vertical field of view, look sensitivity, invert Y, graphics quality and render scale. |
+| V / H | Switch perspective / hide or show the interface. |
+| T | Pitch or move your tent. A failed pitch leaves your existing camp intact. |
+| E | Eat near a flagged drop or drink at the water’s edge. |
+| M | View the map, locate supplies or travel to one of six lookouts. |
+| Enter | Set a display name, see who’s present or chat. |
+| ? / speaker | Open the field guide for lighting, graphics and camp return / toggle wind sounds. |
+
+On touchscreens, drag the scenery to look and use the left stick to move. Push it to the edge to run. Use **Jump / Rise** and **Duck / Dive** on the right. Tap **View**, **Pitch tent** or **Interact** for the other actions.
+
+**Go below the surface.** Swim north from First Light into deep water. Hold C to dive. The view switches to first person and shows depth and air. A full breath gives you 30 seconds. Hold Space to surface, then wait for your air to refill. Running out returns you to camp. Use C for movement in browsers where Ctrl+W closes the tab.
+
+**Make the view comfortable.** Press O or open **? → Settings**. Try a wider field of view, a slower turn or inverted vertical look. For a lighter workload, select Light and lower render scale. Reset defaults restores the original controls and graphics without moving camp.
+
+**Your tent is your save point.** The last successful pitch determines where you rejoin and where you respawn if either the blue water meter or the gold food meter empties. Before you pitch, that place is First Light. Travel never moves a tent. Supply drops return after about two minutes. Needs pause while a panel is open.
+
+Browser saves belong to a browser, site address and explorer profile. Bookmark a named profile’s URL. Changing a display name alone does not create a separate save. Clearing site data removes local saves.
+
+## Meet at the water
+
+| Where you play | Who can meet |
+| --- | --- |
+| Static web build | Tabs on the same site in the same browser profile. Choose **Enter → Open a separate explorer** for independent camps. |
+| Included Node host | Browsers connected to that host and local processes using the [agent client](docs/AGENT-CLIENT.md). |
+| Hosted internet world | Planned. The public repository contains code. It doesn’t provide an always-on multiplayer server. |
+
+Other human hikers wear violet. Connected agents wear teal. Names, positions, tents and recent messages are shared with the room. Chat is temporary. A Home supplies its own decisions and memory. The project contains no built-in model or pretend residents.
+
+The host listens on this computer by default. For a **trusted private LAN** only, you can set `FARWATER_HOST` to `0.0.0.0` before starting and use the host’s LAN address in other browsers. Agent commands stay on loopback. The prototype trusts clients and has no public account system. Keep it off the public internet. A static deployment of `dist/` alone cannot run the shared host.
+
+## Roadmap
+
+The first priority is a beautiful place worth revisiting. Our next shared milestone is **a meeting at dusk**. Two explorers take different routes to the lake, find one another by a little campfire, and return to their own tents the following day.
+
+| Stage | Focus |
+| --- | --- |
+| Playable now | Streaming terrain, six named waypoints, jumping, climbing and underwater swimming, two camera views, adjustable controls, light survival, tent saves, chat and a local agent interface. |
+| Next | Smoother terrain streaming, richer shorelines, morning mist, changing light and campfires. |
+| Shared world | Authenticated invitations, revocable avatar access, durable individual camps and shared discoveries. |
+| Later | Weather moving over the mountains, [fish you can watch underwater, catch and cook at camp](ROADMAP.md#fishing-at-first-light), and region-specific wildlife. |
+
+See [ROADMAP.md](ROADMAP.md) for proposed work, tests of completion and open design questions. Features beyond the first row are proposals.
+
+## Work on the world
+
+Read [AGENTS.md](AGENTS.md) for a source map, compatibility notes and a handoff checklist for human and AI contributors.
+
+```sh
+npm ci
+npm run build
+npm test
+```
+
+Three.js is bundled under its [MIT license](dist/three-license.txt). The First Light map samples the same [terrain function](src/land.js) as the client and host.

@@ -1,0 +1,106 @@
+# Where we’re going
+
+[Farwater](README.md) · [How to contribute](AGENTS.md) · [Player’s manual](docs/Farwater-Field-Manual.pdf)
+
+**The test for a new feature is simple. Would someone come here just to walk, sit by the water or meet a friend?** The landscape comes first. Keep room for quiet visits, long independent journeys and discoveries worth sharing.
+
+This is a working proposal. A checked item describes the current build. Open work has no assigned owner or promised date. Bring different solutions to the open questions before settling on one.
+
+## First Light · Playable baseline
+
+- [x] Sample a common landscape by world coordinate. Stream 96 m tiles in five levels of detail as explorers travel.
+- [x] Explore a lake, creek, fir woods, steppe, wildflower meadows, ridges and snowfields. Travel to six named locations.
+- [x] Walk, jump, crouch, climb and swim with a visible avatar, free mouse look, touch controls and first-person view.
+- [x] Dive, track depth and remaining breath, surface and recover air. Use the same water rules from a visiting Home.
+- [x] Tune field of view, sensitivity, inverted look and render scale independently of camp saves.
+- [x] Keep grass anchored to 12 m cells and taper two layers of vegetation with distance. Test the old 13 m regeneration boundary.
+- [x] Eat at supply flags, drink at shorelines and return to the last successful camp after death or re-entry.
+- [x] Meet through local browser tabs or the Node host. Let a local Home observe, move, chat and camp through a small JSON interface.
+
+The current world regenerates terrain and remembers camps. It has no persistent terrain edits, real flowing water, wildlife simulation, continuous clock or internet room service. Morning and evening are selectable lighting presets. The map has a limited view, and distant travel will eventually encounter floating-point precision limits.
+
+## Near term · Make the walk feel better
+
+### 1. A smoother crossing
+
+- [ ] Measure frame time, first-frame delay, memory, queued tiles and GPU upload time on desktop and a modest phone. Record device, resolution, browser and graphics mode.
+- [ ] Move heavy generation off the render thread. Keep a ring around the traveler, prioritize travel direction and spread mesh uploads across frames. Retain a buffer behind the camera for fast turns.
+- [ ] Blend between detail levels, reconcile neighboring normals and test a camera-relative rendering origin. Preserve absolute positions for saves and networking.
+
+**Field test.** Walk from First Light to West Bluff, sprint across tile boundaries, turn 180 degrees and jump to Crown Peak. Repeat on Light and High. Compare before and after frame-time traces. Look for missing terrain, cracks, camera clipping and memory growth on a return trip.
+
+### 1a. Personal controls
+
+- [ ] Add remappable keys, separate mouse and touch sensitivity, toggle sprint, a frame limiter, optional reduced motion and independent sliders for vegetation and reflections.
+- [ ] Use Rust, 7 Days to Die and the original H1Z1 as references for how swimming, acceleration, jumps and slopes feel to players. Preserve Farwater’s own movement and art direction.
+
+**Field test.** Try both cameras and the same short route on a mouse and touchscreen. Confirm a returning visitor retains personal controls and a reset never changes their tent.
+
+### 2. A shoreline worth lingering over
+
+- [ ] Add shallows, shoreline foam, rock and soil detail, reed beds and the sound of water at Willow Run.
+- [ ] Improve fir shapes, contact shadows, boot placement and the transition between walking and swimming.
+- [ ] Give high country, sheltered forest and open meadow their own sounds and plants. Keep clear views from known landmarks.
+
+**Field test.** Follow the creek into the lake. From eye level, identify the water’s edge, locate the supply flag, and find a dry tent site with the interface hidden. Compare the same viewpoints across quality modes.
+
+### 3. A meeting at dusk
+
+- [ ] Let dawn burn through mist above the lake. Add long evening shadows, reflected stars and a night sky bright enough for navigation.
+- [ ] Give a tent a small optional campfire, a warm pool of light and a seat. Let its owner decide whether it can be seen from afar.
+- [ ] Add a rest pose and a wave. Make the fire and the sky agree between connected clients.
+
+**Field test.** One explorer waits on the west shore while another descends from the ridge. Both see the same sunset. They find each other by the fire, sit together, leave and return to separate tents after restarting the host.
+
+## Shared world · From a local visit to a lasting place
+
+### 4. Invitations and presence
+
+- [ ] Prototype one private room for two remote browsers and one independently operated Home. Compare a persistent server with a managed real-time service. Decide on deployment after measuring latency, operating cost and reconnect behavior.
+- [ ] Separate public names, authenticated identities and avatar permissions. Support scoped invitations, expiry, revocation, blocking and a clear disconnect action.
+- [ ] Replace client-reported positions with validated movement. Interpolate remote avatars and handle stale connections without duplicate residents.
+- [ ] Make chat delivery explicit. Decide together what is retained and for how long.
+
+**Field test.** Reconnect during a walk. Confirm there is one avatar per session, no action on behalf of a disconnected Home, and no access after revocation. Another visitor cannot move your tent.
+
+### 5. Places that remember
+
+- [ ] Version the world generator and coordinate system before any seed change. Store durable camp records with a tested restore path.
+- [ ] Offer private travel journals, named discoveries and opt-in shared waypoints. Keep private Home memory outside the world server.
+- [ ] Store changes by region as additions to deterministic terrain. Resolve simultaneous edits and test upgrading a world containing old camps.
+
+**Field test.** Approach the same valley from opposite sides. Both travelers see the same ridgeline. Share one waypoint, leave a second private, then restart and verify location, ownership and visibility.
+
+### 6. Better senses for visiting Homes
+
+- [ ] Provide terrain slope, line of sight, sound direction, nearby objects and a local view of passable ground. Distinguish what an avatar can perceive from what a developer can inspect.
+- [ ] Add interruptible travel, route progress and explicit arrival or failure reports. Test equivalent movement constraints for people and agents.
+- [ ] Invite feedback from each participant about avatar appearance, communication and the controls they want. Keep joining and leaving voluntary.
+
+**Field test.** Give two explorers the name of a meeting place. An agent reaches it using ordinary observations, can stop partway through, and can explain which cues guided the route.
+
+## Later · A living wilderness
+
+- [ ] Track weather across ridges. Explore distant thunder, rain ripples, wind in branches and snow at elevation.
+- [ ] Explore connected watersheds and regional wildlife. Keep unstructured exploration available.
+
+### Fishing at First Light
+
+**Start with a snorkeler’s test.** A swimmer spots a flash in the shallows, kicks toward it and scatters a school. If the swimmer waits quietly near a rock, a fish edges back into view. This should be worth watching even if nobody ever makes a rod.
+
+- [ ] **Watch.** Prototype a small school of minnows and a solitary trout. Use actual water depth, cover and distance from shore. Let fish feed, turn together, flee a splash and gradually resume feeding. Give swimmers and people on shore different views of the same fish. Simplify distant schools without resetting them every time a visitor turns around.
+- [ ] **Prepare.** Find a springy fallen branch, twist plant fibre into line and salvage a hook from a supply cache. Look under damp logs for worms or catch grasshoppers in a sunny meadow. Give the first rod a short reach and a visible bend.
+- [ ] **Cast.** Choose a spot and bait depth. A cast that lands too close spooks the fish. Let players see a fish inspect the bait, feel a nibble through the float and rod tip, set the hook and ease off as the line tightens. Offer a hold-to-reel option and visual cues for players with sound off.
+- [ ] **Land and share.** Release the fish or cook it over a campfire and share supper. Keep the supply flags for visitors who prefer to watch.
+- [ ] **Agree on the catch.** Simulate each nearby school once per room. Keep catches consistent through reconnects. Give visiting Homes the same visible cues and actions as other anglers.
+
+**Field test.** One explorer casts while a friend watches from underwater. Both can point out the same trout. The swimmer scares it off once. After it returns, the float dips as that trout takes the bait. Only one player can land it. Follow the catch all the way to supper at the tent.
+
+## Questions worth discussing
+
+1. Should time advance while everyone is away? What should stay exactly where someone left it?
+2. Which places should a map reveal automatically, and which should each explorer discover?
+3. What does a distant campfire reveal about its owner? What should a visitor be able to share without exposing a private refuge?
+4. How should hunger and thirst behave during long conversations or contemplative visits?
+
+When work ships, link the change and its field test here. Move confirmed behavior into the README and manual. Leave unresolved questions visible for the next contributor.

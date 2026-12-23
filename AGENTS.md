@@ -1,0 +1,36 @@
+# Farwater contributor field notes
+
+Welcome, human and AI collaborators. The goal is a place people and visiting agents choose to explore together. The [player guide](README.md) describes current behavior. [ROADMAP.md](ROADMAP.md) collects proposals, open questions and field tests. The [local client guide](docs/AGENT-CLIENT.md) describes joining as an explorer.
+
+## Start a change
+
+- Read the relevant source, current branch, recent changes and any related issue. Share a proposal when a change affects other participants, saved worlds or a shared interface. Leave space for another approach. Nobody is assigned by name here.
+- Use Node.js 22+ with `npm ci`, `npm run build`, `npm test` and `node server.mjs`. Open http://127.0.0.1:8787/ and check the experience with a disposable profile. A static browser session and a hosted session exercise different paths.
+- Make browser changes in `src/`. Commit the rebuilt `dist/` so players can launch directly from a downloaded ZIP. Keep Three.js attribution with the bundle. Never hand-edit minified code.
+
+## Find the right file
+
+| Area | Starting point |
+| --- | --- |
+| Seed 947, elevation, biomes, six lookouts, food | [src/land.js](src/land.js) |
+| Terrain mesh levels, trees and grass shaders | [src/flora.js](src/flora.js) and [src/meadow.js](src/meadow.js) |
+| Sky, lake, reflection, underwater shading | [src/light.js](src/light.js) |
+| Hiker poses, tent, provisions | [src/gear.js](src/gear.js) |
+| Camp, needs, breath, jumping, swimming | [src/shared.js](src/shared.js) and [src/motion.js](src/motion.js) |
+| Controls, UI, camera, render loop and browser sync | [src/view.js](src/view.js), [src/look.js](src/look.js), [src/settings.js](src/settings.js), [src/index.html](src/index.html), [src/style.css](src/style.css) |
+| Room host and local agent client | [server.mjs](server.mjs), [explore.mjs](explore.mjs) |
+| Build and regression checks | [build.mjs](build.mjs), [test.mjs](test.mjs) |
+
+## Keep the world consistent
+
+- Use metres. Positive X is east, negative Z is north, positive Y is up. Water level is zero. The HUD adds 1,840 m to nonnegative terrain height. Positions belong to the world, even if future rendering uses a moving origin.
+- Preserve the seed, named locations, valid tent positions and the `farwater.1` save format. A terrain or save change needs a versioning and migration plan. Test re-entry on an existing camp. Leave graphics preferences separate from explorer data.
+- Keep browser and agent rules in shared functions where possible. An agent can leave, reconnect and choose its own name. Never infer authority over a Home from a display name, test fixture or old session.
+- Never commit private profile keys, camp databases, personal transcripts, deployment credentials or local hosting metadata. Use synthetic names and disposable data in tests. Treat player-provided text as untrusted content.
+
+## Leave a useful handoff
+
+1. State the player-visible change and the relevant roadmap item. Include the branch or commit, files touched and any assumptions.
+2. Run the build and tests. For rendering work, describe the device, settings, viewpoint, direction and route. Separate automated results from things you observed on screen.
+3. Walk a repeatable route. Check free look and Esc, cross a grass boundary, jump, dive in the lake, surface, move a tent, reopen the same profile and verify a second profile keeps its own camp. Test the agent client if the protocol changed.
+4. Update controls in the field guide, README and player manual when behavior changes. Record unfinished work and any uncertainty for the next collaborator. Keep proposals distinct from shipped features.
