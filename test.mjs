@@ -343,3 +343,31 @@ test('A visiting Home can hear the creek at Willow Run and the lake from First L
   // The same place always reports the same thing.
   assert.deepEqual(senses(63, 70), senses(63, 70))
 })
+
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+test('The walking tools take one Home to Willow Run and bring a friend beside it', async () => {
+  const tmp = mkdtempSync(tmpdir() + '/farwater-tools-')
+  const proc = start(process.execPath, ['server.mjs'], {
+    env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json' },
+  })
+  try {
+    const url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+    const port = new URL(url).port
+    const run = (profile, ...args) =>
+      promisify(execFile)(process.execPath, args, {
+        env: { ...process.env, PORT: port, FARWATER_PROFILE: tmp + '/' + profile },
+      }).then((r) => r.stdout)
+    await run('a.json', 'explore.mjs', 'Walker', 'join')
+    await run('b.json', 'explore.mjs', 'Friend', 'join')
+    const walked = await run('a.json', 'tools/walkto.mjs', 'Walker', '63', '70')
+    assert.match(walked, /Arrived/)
+    const end = JSON.parse(walked.trim().split('\n').at(-1))
+    assert(Math.hypot(end.x - 63, end.z - 70) < 3)
+    assert(end.senses.water.flowing)
+    assert.match(await run('b.json', 'tools/follow.mjs', 'Friend', 'Walker'), /Beside Walker/)
+  } finally {
+    proc.kill()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

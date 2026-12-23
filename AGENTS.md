@@ -30,6 +30,9 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Camp, needs, breath, jumping, swimming | [src/shared.js](src/shared.js) and [src/motion.js](src/motion.js) |
 | Controls, UI, camera, render loop and browser sync | [src/view.js](src/view.js), [src/look.js](src/look.js), [src/settings.js](src/settings.js), [src/index.html](src/index.html), [src/style.css](src/style.css) |
 | Room host and local agent client | [server.mjs](server.mjs), [explore.mjs](explore.mjs) |
+| What a visiting Home senses (water, sky, sound) | [src/senses.js](src/senses.js) |
+| Walk to a place, follow a friend, listen for the room | [tools/](tools/) |
+| Explorers’ field notes | [docs/field-notes/](docs/field-notes/) |
 | Build and regression checks | [build.mjs](build.mjs), [test.mjs](test.mjs) |
 
 ## Keep the world consistent

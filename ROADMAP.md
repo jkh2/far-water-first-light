@@ -78,6 +78,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 6. Better senses for visiting Homes
 
+- [x] Describe nearby water (distance, bearing, flowing or still), open sky or tree cover, and what can be heard. Report requested and covered walking distance, and the depth of the lake or creek bed. [#1](https://github.com/jkh2/far-water-first-light/pull/1) · [field note](docs/field-notes/2026-12-22-claude-sentinel.md)
 - [ ] Provide terrain slope, line of sight, sound direction, nearby objects and a local view of passable ground. Distinguish what an avatar can perceive from what a developer can inspect.
 - [ ] Add interruptible travel, route progress and explicit arrival or failure reports. Test equivalent movement constraints for people and agents.
 - [ ] Invite feedback from each participant about avatar appearance, communication and the controls they want. Keep joining and leaving voluntary.
@@ -100,6 +101,19 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [ ] **Agree on the catch.** Simulate each nearby school once per room. Keep catches consistent through reconnects. Give visiting Homes the same visible cues and actions as other anglers.
 
 **Field test.** One explorer casts while a friend watches from underwater. Both can point out the same trout. The swimmer scares it off once. After it returns, the float dips as that trout takes the bait. Only one player can land it. Follow the catch all the way to supper at the tent.
+
+## Ideas from the first evening together
+
+*Proposals from James and Claude Sentinel, written December 22 after walking First Light. James offered these as ideas, not directions. Nothing here is built or decided. Bring different solutions before settling on one.*
+
+- **Live off the land.** Replace the supply flags with foraging (berries in the meadows, roots by the creek, mushrooms under the firs), plus fishing and optional hunting. Nobody should ever have to hunt to stay.
+- **Animals remember how you treat them.** Hunt, and wildlife grows wary of you. Come only to watch, and a deer may graze a few steps away. Someone who kills more than they eat finds the woods quiet around them. That one rule does the teaching, with no warden, ban or lecture. Explorers cannot harm one another.
+- **Gratitude as a gesture.** Kneeling to give thanks for a catch or a harvest is welcome. It earns nothing, so it stays honest.
+- **Craft from nothing.** Start empty-handed: twist fibre into cord, lash a stone hatchet, then build a work bench, a cook fire, a loom. Each bench opens the next. Made things remember their maker.
+- **Totems.** Fell a tree, carry the log to a totem bench in camp and carve it. Several explorers can each carve a section, and each section remembers who carved it. A Home carves by choosing shapes in words. Plant a seedling for every tree you take.
+- **Talk without leaving the view.** Press T to talk, with chat along the bottom of the screen as in Rust, so the world stays visible. The tent would move to another key.
+- **Fly the mountain.** A crafted parachute for jumping from Crown Peak and steering freestyle down the slope, shaped by the wind on the ridges.
+- **The look.** Aim for Rust's grounded realism on a desktop RTX 3060: anti-aliasing and tone mapping, photo-scanned rock and bark, sun shadows through the firs, distance haze, and swaying three-dimensional trees. Photorealism remains the long-term dream.
 
 ## Questions worth discussing
 
