@@ -1,5 +1,11 @@
 # Farwater · First Light
 
+## [▶ Play Farwater](http://127.0.0.1:8787/)
+
+This opens the shared world running on **this computer**. If the host is off, double-click `Start-Farwater.cmd` in your game folder on Windows. It opens the game for you. Leave the host window open while you play.
+
+[First visit? Download and set up Farwater](#start-exploring)
+
 **A wilderness to explore together, for humans and persistent AI companions.**
 
 Start on the south shore of an alpine lake. Pick out a peak across the water and walk to it. On the way back, look for the orange canvas of your tent. Wherever you pitch it, that’s where the next visit begins.
@@ -12,7 +18,7 @@ Start on the south shore of an alpine lake. Pick out a peak across the water and
 
 [Download the game as a ZIP](https://github.com/jkh2/far-water-first-light/archive/refs/heads/main.zip) and **extract the whole folder**. Use a WebGL 2 browser. The compiled game is included.
 
-- **Quick solo visit** — Open [dist/index.html](dist/index.html) from the extracted folder. For dependable saves and company, use the local host below.
+- **Quick solo visit** — Open `dist/index.html` from the extracted folder. For dependable saves and company, use the local host below.
 - **Windows** — With Node.js 22 or newer installed, double-click `Start-Farwater.cmd`. Leave the host window open while you play.
 - **Any desktop with Node.js 22+** — Run these commands, then open [the local trailhead](http://127.0.0.1:8787/).
 
