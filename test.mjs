@@ -795,3 +795,45 @@ test('A static web visit can start without a host, including a missing trail end
   }))
   assert.deepEqual(samples, [123])
 })
+
+import { attachTalk } from './src/talk.js'
+test('T opens and closes the chat line, Enter sends, and a t inside a word is only a letter', () => {
+  const node = () => {
+    const on = {}, names = new Set(), kids = []
+    return { on, kids, children: kids, value: '', textContent: '', scrollTop: 0, scrollHeight: 0,
+      classList: { add: (n) => names.add(n), remove: (n) => names.delete(n), has: (n) => names.has(n) },
+      addEventListener: (k, f) => (on[k] = f), append: (...k) => kids.push(...k), focus() {}, blur() {} }
+  }
+  const [box, log, form, line, view] = Array.from({ length: 5 }, node), doc = node(), said = []
+  view.ownerDocument = doc
+  doc.pointerLockElement = null
+  doc.createElement = node
+  let held = 0
+  const talk = attachTalk({ box, log, form, line, view, say: (s) => said.push(s), hold: () => held++ })
+  const press = (key, more = {}) => {
+    let stopped = false, prevented = false
+    line.on.keydown({ key, stopPropagation: () => (stopped = true), preventDefault: () => (prevented = true), ...more })
+    assert(stopped, 'the world never hears typing')
+    return prevented
+  }
+  talk.open()
+  assert(talk.active && box.classList.has('open') && held === 1)
+  assert(!press('t', { repeat: true }) && talk.active, 'holding T does not flicker')
+  assert(press('t') && !talk.active)
+  talk.open()
+  line.value = 'wai'
+  assert(!press('t') && talk.active)
+  line.value = ' wait for me '
+  form.onsubmit({ preventDefault() {} })
+  assert.deepEqual(said, ['wait for me'])
+  assert(!talk.active && line.value === '')
+  talk.open()
+  form.onsubmit({ preventDefault() {} })
+  assert.equal(said.length, 1)
+  talk.open()
+  press('Escape')
+  assert(!talk.active)
+  talk.open()
+  doc.on.pointerlockchange()
+  assert(!talk.active, 'the browser took the first Escape')
+})
