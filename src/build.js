@@ -2,7 +2,15 @@
 // A single 3 m grid lets a Home and a hiker specify the same placement.
 import { height, food, points } from './land.js'
 import { tentFits } from './contact.js'
-export const parts = ['deck', 'wall', 'window', 'doorway', 'rail', 'roof']
+export const parts = [
+  'deck',
+  'wall',
+  'window',
+  'doorway',
+  'rail',
+  'roof',
+  'sign',
+]
 export const names = [
   'Cedar deck',
   'Timber wall',
@@ -10,6 +18,7 @@ export const names = [
   'Doorway',
   'Lantern rail',
   'Gable roof',
+  'Signpost',
 ]
 export const sides = ['North', 'East', 'South', 'West']
 export const offsets = [
@@ -19,6 +28,28 @@ export const offsets = [
   [-1, 0],
 ]
 export const maxPieces = 192
+export const maxWords = 160
+// A sign orients. It is short, plain text, and nothing in it can hide or
+// rearrange itself: control and direction-changing characters are dropped.
+export const wording = (s) =>
+  Array.from(
+    String(s ?? '')
+      .normalize('NFC')
+      .replace(/[\p{Cc}\p{Zl}\p{Zp}]+/gu, ' ')
+      .replace(/\p{Cf}/gu, (c) => (c === '\u200d' ? c : ''))
+      .replace(/\s+/g, ' ')
+      .trim(),
+  )
+    .slice(0, maxWords)
+    .join('')
+    .trim()
+// Signs close enough to read, nearest first.
+export const signsNear = (list, x, z, reach = 12) =>
+  list
+    .filter((a) => a.kind === 'sign')
+    .map((a) => ({ sign: a, d: Math.hypot(a.x - x, a.z - z) }))
+    .filter((s) => s.d <= reach)
+    .sort((a, b) => a.d - b.d)
 const snap = (n) => Math.round(n / 3) * 3
 const at = (a, x, z) => a.x === x && a.z === z
 export function target(p, here = false) {
@@ -49,10 +80,12 @@ export function edge(a) {
   const [u, v] = offsets[a.side]
   return [a.x + u * 1.5, a.z + v * 1.5]
 }
-const onEdge = (a) => a.kind !== 'deck' && a.kind !== 'roof'
+const onEdge = (a) => !['deck', 'roof', 'sign'].includes(a.kind)
 export function barriers(list) {
   const result = []
   for (const a of list) {
+    if (a.kind === 'sign')
+      result.push({ x: a.x, z: a.z, w: 0.09, d: 0.09, bottom: a.y, top: a.y + 1.9 })
     if (!onEdge(a)) continue
     const [x, z] = edge(a)
     for (const [offset, half] of a.kind === 'doorway'
@@ -99,6 +132,8 @@ export function plan(list, request, p, visitors = []) {
   if (p.swimming || p.airborne) return fail('Stand on land or a deck')
   if (kind === 'deck') {
     if (deck) return fail('Deck already here')
+    if (list.some((b) => b.kind === 'sign' && at(b, x, z)))
+      return fail('A signpost stands here')
     const levels = []
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++)
@@ -128,6 +163,21 @@ export function plan(list, request, p, visitors = []) {
       food(x, z).some((b) => Math.abs(b.x - x) < 1.8 && Math.abs(b.z - z) < 1.8)
     )
       return fail('Leave the supply flag clear')
+  } else if (kind === 'sign') {
+    // A signpost stands on open ground or on a deck. Wren's proposal.
+    if (list.some((b) => b.kind === 'sign' && at(b, x, z)))
+      return fail('A signpost stands here')
+    if (!deck) {
+      a.y = height(x, z)
+      if (a.y < 0.35) return fail('Find dry ground or a deck')
+      if (!tentFits(x, z, 0, 0.8, 0.35)) return fail('A tree is in the way')
+      if ([p, ...visitors].some((other) => overlapsTent(a, other.tent)))
+        return fail('Leave room for the tent')
+      if (food(x, z).some((b) => Math.hypot(b.x - x, b.z - z) < 1.2))
+        return fail('Leave the supply flag clear')
+    }
+    if ([p, ...visitors].some((v) => Math.hypot(v.x - x, v.z - z) < 0.5))
+      return fail('Move away from this spot')
   } else {
     if (!deck) return fail('Place a deck here first')
     if (kind === 'roof') {
@@ -163,6 +213,16 @@ export function change(list, cmd, p, visitors, owner) {
   }
   const { piece, error } = plan(list, cmd, p, visitors)
   if (error) return { error }
+  if (piece.kind === 'sign') {
+    const text = wording(cmd.text)
+    if (!text) return { error: 'A sign needs a few words' }
+    // The maker and the day stay with the words.
+    Object.assign(piece, {
+      text,
+      maker: wording(p.name).slice(0, 24) || 'Explorer',
+      made: Date.now(),
+    })
+  }
   return {
     list: [
       ...list,

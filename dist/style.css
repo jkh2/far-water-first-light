@@ -639,6 +639,14 @@ dialog.adjust::backdrop {
 #carpentry {
   margin-top: 8px;
 }
+#words {
+  width: 100%;
+  margin-top: 8px;
+  cursor: text;
+}
+#words[hidden] {
+  display: none;
+}
 #carpentry b {
   color: #ffdda3;
 }

@@ -1,6 +1,6 @@
 import { detectRoom } from './room.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
-import { shelterAt } from './build.js'
+import { shelterAt, signsNear } from './build.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { travel, cameraLimit } from './contact.js'
@@ -273,8 +273,15 @@ function resources() {
           ? 'E  ·  Eat provisions'
           : canDrink
             ? 'E  ·  Drink water'
-            : '',
+            : signText(),
     )
+}
+// Up close, a sign can be read without squinting at the board.
+function signText() {
+  const near = signsNear(bench.pieces, me.x, me.z, 4)[0]
+  if (!near) return ''
+  const { text, maker, made } = near.sign
+  return `“${text}”  — ${maker}, ${new Date(made).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`
 }
 function interact() {
   if (me.under || me.airborne) return

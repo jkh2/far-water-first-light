@@ -21,6 +21,7 @@ const icons = [
   'M4 27V5h24v22h-7V11H11v16Z M4 9h24',
   'M3 27V11m25 16V11M2 12h28M3 24h25M4 13l23 10M4 23l23-10M23 11V5h5v6M22 5h7',
   'M2 15 16 4 30 15M6 12v15M26 12v15M5 14h22M16 4v10M6 21l7-7M26 21l-7-7',
+  'M4 5h24v12H4Z M16 17v11 M8 9h16 M8 13h10',
 ]
 export function workshop(scene, me, profile, guests, toast) {
   const key = 'farwater.structures.1'
@@ -71,7 +72,8 @@ export function workshop(scene, me, profile, guests, toast) {
     if (mode === 'local' && e.key === key) reload()
   })
   function request() {
-    return { ...target(me, here), kind: parts[choice], side }
+    const words = parts[choice] === 'sign' ? { text: $('words').value } : {}
+    return { ...target(me, here), kind: parts[choice], side, ...words }
   }
   function clear() {
     if (ghost) {
@@ -112,6 +114,7 @@ export function workshop(scene, me, profile, guests, toast) {
       pieces.length +
       ' of ' +
       maxPieces
+    $('words').hidden = parts[choice] !== 'sign'
     for (const [i, b] of Array.from($('cuts').children).entries())
       b.setAttribute('aria-pressed', i === choice)
   }
@@ -153,6 +156,7 @@ export function workshop(scene, me, profile, guests, toast) {
           : write()
       }
       toast(result.error || result.result, 1.6)
+      if (!undo && !result.error) $('words').value = ''
     } catch {
       toast(
         mode === 'host'
@@ -176,14 +180,25 @@ export function workshop(scene, me, profile, guests, toast) {
     }
     if (k === 'r') side = (side + 1) % 4
     else if (k === 'q') here = !here
-    else if (k === 'f') apply()
+    else if (k === 'f') {
+      // A sign is written before it is raised.
+      if (parts[choice] === 'sign' && !$('words').value?.trim()) $('words').focus?.()
+      else apply()
+    }
     else if (k === 'z') apply(true)
-    else if (/^[1-6]$/.test(k)) choice = Number(k) - 1
+    else if (/^[1-7]$/.test(k)) choice = Number(k) - 1
     else return false
     draw()
     return true
   }
   $('buildButton').onclick = () => toggle()
+  $('words').onkeydown = (e) => {
+    e.stopPropagation()
+    if (e.key !== 'Enter' && e.key !== 'Escape') return
+    e.preventDefault()
+    $('words').blur()
+    if (e.key === 'Enter') apply()
+  }
   names.forEach((name, i) => {
     const b = document.createElement('button')
     b.innerHTML =

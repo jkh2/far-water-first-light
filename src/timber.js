@@ -2,6 +2,7 @@ import * as T from 'three'
 import { height } from './land.js'
 import { rand } from './forest.js'
 import { glow, seep } from './glow.js'
+import { lettering } from './sign.js'
 
 // One instanced mesh per piece. The same cut list drives both placement
 // previews and finished joinery, including posts cut to the riverbed.
@@ -80,6 +81,11 @@ export function timber(a, ghost = false, ok = true) {
           )
       }
     }
+  } else if (a.kind === 'sign') {
+    beam(0, 0.82, 0, 0.13, 2.2, 0.075, bark)
+    beam(0, 1.42, 0, 1.62, 0.98, 0.1, trim)
+    beam(0, 1.95, 0, 1.78, 0.075, 0.2, edge)
+    beam(0, 0.06, 0, 0.2, 0.16, 0.16, iron)
   } else if (a.kind === 'roof') {
     // Open truss pavilion. Corner posts let a roof stand without solid walls.
     for (const s of [-1, 1]) {
@@ -177,6 +183,13 @@ export function timber(a, ghost = false, ok = true) {
     mesh.add(glass)
     glow(mesh, 1.416, 1.255, -1.5, 2.6)
     seep(mesh, 1.416, 1.6, -1.5, 3.5)
+  }
+  if (!ghost && a.kind === 'sign') {
+    const words = lettering(a)
+    if (words) {
+      mesh.add(words)
+      mesh.addEventListener('dispose', words.dispose)
+    }
   }
   mesh.position.set(a.x, a.y, a.z)
   mesh.rotation.y = (-a.side * Math.PI) / 2

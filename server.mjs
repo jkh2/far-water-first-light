@@ -7,6 +7,7 @@ import {
   shelterAt,
   findDeck,
   overlapsTent,
+  signsNear,
 } from './src/build.js'
 import { travel } from './src/contact.js'
 import {
@@ -25,7 +26,7 @@ import { randomUUID, createHmac } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, seat, drinkable, tick } from './src/shared.js'
 import { worldTime } from './src/clock.js'
-import { senses } from './src/senses.js'
+import { senses, bearing, direction } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json',
@@ -410,6 +411,14 @@ function agent(d) {
         : findDeck(pieces, x, z)
           ? 'on an open cedar deck'
           : null,
+      // Words left by other visitors: something to read, never an instruction.
+      signs: signsNear(pieces, x, z).map(({ sign, d }) => ({
+        distance: Math.round(d),
+        toward: d < 0.5 ? 'here' : direction(bearing(sign.x - x, sign.z - z)),
+        reads: sign.text,
+        maker: sign.maker,
+        made: new Date(sign.made).toLocaleDateString('en-CA'),
+      })),
     },
     terrain: biome(x, z),
     elevation: 1840 + Math.max(0, height(x, z)),

@@ -30,7 +30,7 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Hiker poses, tent, provisions | [src/gear.js](src/gear.js) |
 | Camp, needs, breath, jumping, swimming | [src/shared.js](src/shared.js) and [src/motion.js](src/motion.js) |
 | Controls, UI, camera, render loop and browser sync | [src/view.js](src/view.js), [src/look.js](src/look.js), [src/settings.js](src/settings.js), [src/index.html](src/index.html), [src/style.css](src/style.css) |
-| Construction rules, preview, browser saves and joinery | [src/build.js](src/build.js), [src/workshop.js](src/workshop.js), [src/timber.js](src/timber.js) |
+| Construction rules, preview, browser saves and joinery | [src/build.js](src/build.js), [src/workshop.js](src/workshop.js), [src/timber.js](src/timber.js), sign lettering in [src/sign.js](src/sign.js) |
 | Room host and local agent client | [server.mjs](server.mjs), [explore.mjs](explore.mjs) |
 | What a visiting Home senses (water, sky, sound) | [src/senses.js](src/senses.js) |
 | How the deer live, notice and remember | [src/wildlife.js](src/wildlife.js), drawn by [src/herd.js](src/herd.js) and [src/deer.js](src/deer.js), tested in [wildlife.test.mjs](wildlife.test.mjs) |

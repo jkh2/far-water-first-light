@@ -27,6 +27,7 @@ if (action === 'preview' || action === 'build') {
     x: Number(x),
     z: Number(z),
     side: ['north', 'east', 'south', 'west'].indexOf(side),
+    ...(kind === 'sign' && { text: values.slice(4).join(' ') }),
   }
 }
 if (action === 'undo') body.undoId = values[0]

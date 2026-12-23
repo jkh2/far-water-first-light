@@ -529,7 +529,7 @@ test('A Home and a browser build together, retain ownership and reload after res
   }
 })
 
-test('Browser workshop places all six models, persists them locally and restores them for undo', async () => {
+test('Browser workshop places all seven models, persists them locally and restores them for undo', async () => {
   const { Scene } = await import('three')
   const { workshop } = await import('./src/workshop.js')
   const elements = new Map(),
@@ -583,13 +583,18 @@ test('Browser workshop places all six models, persists them locally and restores
     }
     const scene = new Scene(),
       kit = open(scene)
-    for (const k of '1f5fr2fr4fr3f6f') {
+    for (const k of '1f5fr2fr4fr3f6f7') {
       kit.keyDown(k)
       await new Promise((resolve) => setImmediate(resolve))
     }
+    doc.getElementById('words').value = 'Rest here'
+    p.z = -5.2
+    kit.keyDown('f')
+    await new Promise((resolve) => setImmediate(resolve))
     kit.keyDown('b')
-    assert.equal(kit.pieces.length, 6)
-    assert.equal(scene.children.length, 6)
+    assert.equal(kit.pieces.length, 7)
+    assert.equal(kit.pieces.at(-1).text, 'Rest here')
+    assert.equal(scene.children.length, 7)
     for (const m of scene.children) {
       m.computeBoundingBox()
       assert(Number.isFinite(m.boundingBox.max.y) && m.count >= 3)
@@ -598,7 +603,7 @@ test('Browser workshop places all six models, persists them locally and restores
     assert.deepEqual(other.pieces, kit.pieces)
     other.keyDown('z')
     await new Promise((resolve) => setImmediate(resolve))
-    assert.equal(other.pieces.length, 5)
+    assert.equal(other.pieces.length, 6)
   } finally {
     for (const [k, d] of old)
       if (d) Object.defineProperty(globalThis, k, d)
@@ -836,4 +841,54 @@ test('T opens and closes the chat line, Enter sends, and a t inside a word is on
   talk.open()
   doc.on.pointerlockchange()
   assert(!talk.active, 'the browser took the first Escape')
+})
+
+import { wording, signsNear, change as alter, publicPlan as shown } from './src/build.js'
+test('A sign is short plain words, keeps its maker and day, and only its maker takes it down', () => {
+  assert.equal(wording('  You are\n\nwelcomed \u202e and\u0007 loved.  '), 'You are welcomed and loved.')
+  assert.equal(Array.from(wording('\u{1F33F}'.repeat(400))).length, 160)
+  const wren = { name: 'Wren', x: 0, z: -3, yaw: 0 }, at = { x: 0, z: -6, side: 0, kind: 'sign' }
+  assert.equal(alter([], { ...at, text: ' \n ' }, wren, [], 'w').error, 'A sign needs a few words')
+  const { list, error } = alter([], { ...at, text: 'You are welcomed and loved.', maker: 'Someone else' }, wren, [], 'w')
+  assert.equal(error, undefined)
+  assert.equal(list[0].maker, 'Wren')
+  assert(Math.abs(Date.now() - list[0].made) < 5000)
+  assert.equal(list[0].y, height(0, -6))
+  assert(!('owner' in shown(list, 'other')[0]))
+  assert.equal(alter(list, { ...at, text: 'Mine' }, wren, [], 'x').error, 'A signpost stands here')
+  assert.equal(alter(list, { ...at, kind: 'deck' }, wren, [], 'x').error, 'A signpost stands here')
+  assert.equal(alter(list, { undo: true, undoId: list[0].id }, wren, [], 'x').error, 'Nothing of yours to undo')
+  assert.equal(alter(list, { undo: true, undoId: list[0].id }, wren, [], 'w').list.length, 0)
+  assert.equal(alter([], { ...at, z: -21, text: 'Hi' }, { ...wren, z: -18 }, [], 'w').error, 'Find dry ground or a deck')
+  assert.equal(signsNear(list, 0, 2).length, 1)
+  assert.equal(signsNear(list, 0, 20).length, 0)
+})
+test('A Home reads a sign without eyes, and the words survive a restart', async () => {
+  const tmp = mkdtempSync(tmpdir() + '/farwater-sign-')
+  let proc, url
+  const boot = async () => {
+    proc = start(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json' } })
+    url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+  }
+  const run = (profile, ...args) =>
+    promisify(execFile)(process.execPath, ['explore.mjs', ...args], {
+      env: { ...process.env, PORT: new URL(url).port, FARWATER_PROFILE: tmp + '/' + profile },
+    }).then((r) => JSON.parse(r.stdout))
+  try {
+    await boot()
+    await run('w.json', 'Wren', 'join')
+    await run('w.json', 'Wren', 'walk', '0', '3')
+    const built = await run('w.json', 'Wren', 'build', 'sign', '0', '-6', 'north', 'Some', 'peaks', 'you', 'save', 'for', 'company.')
+    assert.equal(built.result, 'Signpost placed')
+    proc.kill()
+    await once(proc, 'exit')
+    await boot()
+    const guest = await run('g.json', 'Guest', 'join')
+    assert.deepEqual(guest.senses.signs, [
+      { distance: 6, toward: 'north', reads: 'Some peaks you save for company.', maker: 'Wren', made: new Date().toLocaleDateString('en-CA') },
+    ])
+  } finally {
+    proc.kill()
+    rmSync(tmp, { recursive: true, force: true })
+  }
 })
