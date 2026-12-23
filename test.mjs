@@ -596,11 +596,11 @@ test('Browser workshop places all seven models, persists them locally and restor
     await new Promise((resolve) => setImmediate(resolve))
     kit.keyDown('b')
     // The welcome camp stands beside whatever this visitor builds.
-    assert.equal(kit.pieces.length, 4 + 7)
+    assert.equal(kit.pieces.length, 5 + 7)
     assert.equal(kit.pieces.filter((a) => a.mine).length, 7)
     assert(!data.get('farwater.structures.1').includes('welcomed and loved'))
     assert.equal(kit.pieces.at(-1).text, 'Rest here')
-    assert.equal(scene.children.length, 4 + 7)
+    assert.equal(scene.children.length, 5 + 7)
     for (const m of scene.children) {
       m.computeBoundingBox()
       assert(Number.isFinite(m.boundingBox.max.y) && m.count >= 3)
@@ -609,7 +609,7 @@ test('Browser workshop places all seven models, persists them locally and restor
     assert.deepEqual(other.pieces, kit.pieces)
     other.keyDown('z')
     await new Promise((resolve) => setImmediate(resolve))
-    assert.equal(other.pieces.length, 4 + 6)
+    assert.equal(other.pieces.length, 5 + 6)
   } finally {
     for (const [k, d] of old)
       if (d) Object.defineProperty(globalThis, k, d)
@@ -754,7 +754,8 @@ test('A Home can wait under a roof over the lake and stand up again', async () =
 })
 
 import { relief } from './src/relief.js'
-import { lampLevel, seepAt, overGround } from './src/glow.js'
+import { lampLevel, seepAt } from './src/glow.js'
+import { overGround } from './src/sight.js'
 test('Neighbouring terrain tiles agree on height and slope where they meet', () => {
   // The mountain front across the lake, where low sun once drew bright seams.
   for (const [i, j, n] of [[-1, -5, 12], [0, -5, 20], [1, -4, 6]]) {
@@ -908,7 +909,7 @@ test('A Home reads a sign without eyes, and the words survive a restart', async 
 
 import { welcome, withWelcome, onlySaved } from './src/welcome.js'
 test('Every copy opens with Wren’s porch and sign, which step aside for earlier builders', () => {
-  assert.deepEqual(welcome.map((a) => a.kind), ['deck', 'rail', 'roof', 'sign'])
+  assert.deepEqual(welcome.map((a) => a.kind), ['deck', 'rail', 'roof', 'fire', 'sign'])
   const sign = welcome.at(-1)
   assert.equal(sign.maker, 'Wren')
   assert(sign.text.includes('save for company.'))
@@ -921,7 +922,7 @@ test('Every copy opens with Wren’s porch and sign, which step aside for earlie
   assert.equal(built.find((a) => a.x === 3).y, welcome[0].y)
   // A porch raised here before the camp shipped stays exactly as it was.
   const old = [{ kind: 'deck', x: 0, z: -9, side: 0, y: 2, owner: 'home-y', id: 'mine' }]
-  assert.deepEqual(withWelcome(old).map((a) => a.id), ['welcome-sign', 'mine'])
+  assert.deepEqual(withWelcome(old).map((a) => a.id), ['welcome-fire', 'welcome-sign', 'mine'])
   const theirs = [{ kind: 'sign', x: 0, z: -6, side: 0, y: 1, text: 'Hi', owner: 'home-y', id: 'hi' }]
   assert.equal(withWelcome(theirs).filter((a) => a.kind === 'sign').length, 1)
   assert.match(alter([], { undo: true }, p, [], 'x').error, /undoId/)
@@ -1044,6 +1045,73 @@ test('What one person picks is gone for everyone until it grows back', async () 
     const left = r.forage.length, ate = await post('agent', { ...home, action: 'eat' })
     if (r.forage[0].distance < 1.8) assert.match(ate.result, /^Ate /)
     assert(ate.forage.length <= left)
+  } finally {
+    proc.kill()
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})
+
+import { heatOf, looks, tend, lightMs, mostMs, emberMs } from './src/hearth.js'
+import { seat as settle } from './src/shared.js'
+import { toward as heardFrom } from './src/sound.js'
+test('A fire is lit by hand, kept by friends, and sinks to embers when they go', () => {
+  const fires = new Map(), min = 60000
+  assert.equal(heatOf(fires.get('f'), 0), 0)
+  assert.equal(tend(fires, 'f', 0), 'You light the fire')
+  assert.equal(looks(heatOf(fires.get('f'), 1)), 'burning bright')
+  assert.equal(tend(fires, 'f', min), 'You add wood to the fire')
+  assert(fires.get('f') > lightMs)
+  for (let i = 0; i < 9; i++) tend(fires, 'f', min)
+  assert(fires.get('f') <= min + mostMs)
+  assert.equal(tend(fires, 'f', min), 'The fire has all the wood it needs')
+  const out = fires.get('f')
+  assert.equal(looks(heatOf(out, out - min)), 'burning low')
+  assert.equal(looks(heatOf(out, out + min)), 'embers')
+  assert.equal(looks(heatOf(out, out + emberMs + 1)), 'cold')
+  assert.match(tend(fires, 'f', out + min), /embers/)
+  // It never leaps: heat only falls until someone tends it.
+  for (let t = out - 10 * min; t < out + 14 * min; t += 20000) assert(heatOf(out, t + 20000) <= heatOf(out, t))
+})
+test('Sitting by the fire turns you toward it, on dry ground and out of the flames', () => {
+  const fire = welcome.find((a) => a.kind === 'fire')
+  for (const [dx, dz] of [[0.4, 0.2], [2.2, 0], [0, 2.6], [-2.4, 0.5]]) {
+    const s = settle({ x: fire.x + dx, z: fire.z + dz, yaw: 1 }, withWelcome([]))
+    assert(s.fire)
+    const d = Math.hypot(s.x - fire.x, s.z - fire.z)
+    assert(d >= 1.5 && d < 2.4, 'close enough to add wood')
+    assert(Math.hypot(s.x - Math.sin(s.sit) * d - fire.x, s.z - Math.cos(s.sit) * d - fire.z) < 1e-6)
+  }
+})
+test('A sound comes from the side it is really on', () => {
+  // Facing north, then east, with something to the east.
+  assert(heardFrom({ x: 0, z: 0, yaw: 0 }, { x: 5, z: 0 }).x > 4.9)
+  const ahead = heardFrom({ x: 0, z: 0, yaw: -Math.PI / 2 }, { x: 5, z: 0 })
+  assert(Math.abs(ahead.x) < 1e-9 && ahead.z < -4.9)
+  assert(heardFrom({ x: 0, z: 0, yaw: Math.PI }, { x: 5, z: 0 }).x < -4.9)
+})
+test('A Home lights the fire for everyone, hears it, and sees it from across the water after dark', async () => {
+  const tmp = mkdtempSync(tmpdir() + '/farwater-fire-')
+  // A room whose clock already stands near midnight.
+  writeFileSync(tmp + '/save.json.day', String(Math.round(Date.now() - (16.5 / 24) * dayMs)))
+  const proc = start(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json' } })
+  try {
+    const url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+    const post = async (path, body) => (await fetch(url + '/trail/' + path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json()
+    const home = { key: 'fire-keeper-0001' }
+    let r = await post('agent', { ...home, action: 'join' })
+    assert.equal(r.senses.fires[0].looks, 'cold')
+    assert.equal((await post('agent', { ...home, action: 'tend' })).result, 'No fire ring in reach')
+    r = await post('agent', { ...home, action: 'walk', east: -2.6, north: 7.4 })
+    const lit = await post('agent', { ...home, action: 'tend' })
+    assert.equal(lit.result, 'You light the fire')
+    assert.equal(lit.senses.fires[0].looks, 'burning bright')
+    assert(lit.senses.hear.some((h) => h.startsWith('a fire crackling')))
+    assert.equal((await post('agent', { ...home, action: 'sit' })).result, 'Seated facing the fire')
+    const friend = { id: 'friend-body', name: 'Friend', x: -3, z: -7.4, yaw: 0, builder: 'friend-browser-01' }
+    const seen = await post('sync', friend)
+    assert(seen.fires[0][0] === 'welcome-fire' && seen.fires[0][1] > 40 * 60000)
+    assert.equal((await post('tend', friend)).result, 'You add wood to the fire')
+    assert.equal((await post('tend', { ...friend, x: 40 })).result, 'No fire ring in reach')
   } finally {
     proc.kill()
     rmSync(tmp, { recursive: true, force: true })

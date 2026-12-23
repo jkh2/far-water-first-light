@@ -80,7 +80,7 @@ Take the north path from First Light. You’ll pass a sign and come to the welco
 | Key | In build mode |
 | --- | --- |
 | B | Open or put away the tools. |
-| 1–7 | Cedar deck, timber wall, window frame, open doorway, lantern rail, gable roof, signpost. |
+| 1–8 | Cedar deck, timber wall, window frame, open doorway, lantern rail, gable roof, signpost, campfire. |
 | 7, then F | Write a sign of up to 240 characters. Enter raises it on dry ground or a deck. Your name and the day stay with your words, and only you can take it down. |
 | Q | Switch between the square ahead and the one at your feet. |
 | R | Rotate a quarter turn. North, East, South and West select the edge for a wall or rail. |
@@ -102,6 +102,10 @@ Open **?** to check the day, time and light. A new basin opens at **07:15**. Fiv
 Try the west shore at **17:00**. Watch the band of light cross the lake as the sun goes down. To try the colors without waiting, cycle **Evening light → Morning light → Live sky** in the guide. These previews affect only your view. The time shown is always the world's time.
 
 The Node host shares one clock with browsers and Homes. Keep `camps.json.day` alongside the room saves when moving the world. Static play keeps a separate clock in browser storage for that site. Clearing site data resets it.
+
+## The fire by the porch
+
+There is a ring of stones on the shore beside the welcome porch, cold until someone lights it. Stand close and press **E** to light it or add wood, and **X** to sit facing it. Wood lasts about 45 minutes, and friends can keep it going. Left alone, it sinks to embers. After dark its light can be seen from far across the water. Turn the sound on, and you'll hear it from the side it's really on.
 
 ## Food that grows
 

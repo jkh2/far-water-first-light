@@ -41,11 +41,22 @@ export const uniforms = {
   night: { value: 0 },
   dusk: { value: 0 },
   under: { value: 0 },
+  // The three nearest fires: where, and how brightly each burns right now.
+  fires: { value: [0, 1, 2].map(() => new T.Vector4(0, -999, 0, 0)) },
 }
 export const common = `
 uniform sampler2D grain;
 uniform float time,dusk,night,under;
 uniform vec3 sun;
+uniform vec4 fires[3];
+vec3 firelight(vec3 c,vec3 p){
+ vec3 s=vec3(0.);
+ for(int i=0;i<3;i++){
+  float d=distance(p,fires[i].xyz);
+  s+=fires[i].w*(3.6/(1.+.24*d*d)+.42)*smoothstep(19.,2.,d);
+ }
+ return c*s*vec3(1.55,.72,.27);
+}
 float cloud(vec2 p){return texture2D(grain,p).r;}
 float grit(vec2 p){return texture2D(grain,p).g;}
 vec3 amber=vec3(1.,.77,.48);
@@ -66,7 +77,7 @@ vec3 mist(vec3 c,vec3 p){
     return moonlit(mix(hue,(c*vec3(.52,.9,1.)+rays*.17)*falloff,exp(-.072*t)));
  }
  float k=1.-exp(-max(t-16.,0.)*.00155*exp(-max(p.y,0.)*.0025));
- return mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.005,.008,.061)),horizon(normalize(d))*vec3(.89,.955,1.),k);
+ return firelight(c,p)+mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.005,.008,.061)),horizon(normalize(d))*vec3(.89,.955,1.),k);
 }
 `
 const vertexShader = `

@@ -11,6 +11,7 @@ import {
 } from './src/build.js'
 import { travel } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
+import { heatOf, looks, fireplaces, fireNear, tend } from './src/hearth.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
@@ -27,7 +28,8 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { randomUUID, createHmac } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, seat, drinkable, tick } from './src/shared.js'
-import { worldTime } from './src/clock.js'
+import { worldTime, sunlight } from './src/clock.js'
+import { overGround } from './src/sight.js'
 import { senses, bearing, direction } from './src/senses.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
@@ -59,7 +61,9 @@ if (!Number.isSafeInteger(dawn) || dawn <= 0) throw Error('Invalid room clock')
 const elapsedMs = () => Math.max(0, Date.now() - dawn)
 const people = new Map(),
   agents = new Map(),
-  picked = new Map()
+  picked = new Map(),
+  // When each fire's wood runs out. Fires don't outlive the host.
+  fires = new Map()
 // This trusted room owns its build history. Never send builder keys to peers.
 const buildFile = db + '.builds'
 // A host who wants an untouched shore can start with FARWATER_WELCOME=off.
@@ -140,6 +144,8 @@ function startOver(trail) {
   keepMemory()
   return 'The animals no longer know you'
 }
+// Time left on each fire, so no visitor's clock has to agree with ours.
+const burning = () => [...fires].map(([id, until]) => [id, until - Date.now()])
 let revision = randomUUID()
 function version() {
   return revision
@@ -167,6 +173,21 @@ function validCamp(p) {
   return t && !pieces.some((a) => a.kind === 'deck' && overlapsTent(a, t))
     ? t
     : null
+}
+// What a visitor notices with a fire about: light seen across the water after
+// dark, and the sound of it close by.
+function feel(x, z, y, now) {
+  const s = senses(x, z),
+    { night, dusk } = sunlight(worldTime(elapsedMs()).hour),
+    dark = Math.max(night, dusk * 0.8) > 0.4
+  const seen = fireplaces(pieces)
+    .map((a) => ({ a, h: heatOf(fires.get(a.id), now), d: Math.hypot(a.x - x, a.z - z) }))
+    .filter(({ a, h, d }) => d < 25 || (h > 0.13 && dark && d < 700 && overGround({ x, y: y + eye, z }, { x: a.x, y: a.y + 2, z: a.z })))
+    .sort((p, q) => p.d - q.d)
+    .map(({ a, h, d }) => ({ distance: Math.round(d), toward: d < 0.5 ? 'here' : direction(bearing(a.x - x, a.z - z)), x: a.x, z: a.z, looks: looks(h) }))
+  const close = seen.find((f) => f.distance <= 16 && f.looks.startsWith('burning'))
+  if (close) s.hear.push('a fire crackling to the ' + close.toward)
+  return { ...s, fires: seen }
 }
 function present() {
   const a = []
@@ -290,6 +311,11 @@ function agent(d) {
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
+      case 'tend': {
+        const fire = fireNear(pieces, p.x, p.z)
+        result = fire ? tend(fires, fire.id, now) : 'No fire ring in reach'
+        break
+      }
       case 'sit': {
         const place = seat(p, pieces, walls)
         if (!place) {
@@ -298,7 +324,7 @@ function agent(d) {
         }
         Object.assign(p, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
         stepMotion(p, surface(p.x, p.z), 0)
-        result = place.against ? 'Seated against a fir' : 'Seated'
+        result = place.fire ? 'Seated facing the fire' : place.against ? 'Seated against a fir' : 'Seated'
         break
       }
       case 'stand':
@@ -451,7 +477,7 @@ function agent(d) {
       atBottom: !!p.under && p.y <= floor + 1e-6,
     },
     senses: {
-      ...senses(x, z),
+      ...feel(x, z, p.y, now),
       time: worldTime(elapsedMs()),
       shelter: shelterAt(pieces, x, z)
         ? 'under a gable roof'
@@ -537,11 +563,19 @@ const server = http.createServer(async (req, res) => {
           elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
           picked: [...resting(picked, Date.now()).keys()],
+          fires: burning(),
           site: d.revision === version() ? undefined : site(who),
         })
       }
       if (req.url === '/trail/forget') {
         return send({ result: startOver(trailId(builderId(d))) })
+      }
+      if (req.url === '/trail/tend') {
+        claim(d)
+        human(d)
+        const fire = fireNear(pieces, d.x, d.z)
+        const result = fire ? tend(fires, fire.id, Date.now()) : 'No fire ring in reach'
+        return send({ result, fires: burning() })
       }
       if (req.url === '/trail/pick') {
         claim(d)

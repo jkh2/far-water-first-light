@@ -10,6 +10,8 @@ const camp = [
   { kind: 'deck', x: 0, z: -9, side: 0 },
   { kind: 'rail', x: 0, z: -9, side: 0 },
   { kind: 'roof', x: 0, z: -9, side: 0 },
+  // Beside the porch, on the shore. Cold until somebody lights it.
+  { kind: 'fire', x: -3, z: -9, side: 0 },
   {
     kind: 'sign',
     x: 0,
@@ -32,8 +34,9 @@ export const welcome = camp.reduce((list, a) => {
 export function withWelcome(saved) {
   const spot = (kind, x, z) => saved.some((a) => (!kind || a.kind === kind) && a.x === x && a.z === z)
   const porch = !spot(null, 0, -9),
-    sign = !spot('sign', 0, -6)
-  const shipped = welcome.filter((a) => (a.kind === 'sign' ? sign : porch))
+    sign = !spot('sign', 0, -6),
+    fire = !saved.some((a) => Math.hypot(a.x + 3, a.z + 9) < (a.kind === 'fire' ? 12 : 1))
+  const shipped = welcome.filter((a) => (a.kind === 'sign' ? sign : a.kind === 'fire' ? fire : porch))
   const deck = findDeck(saved, 0, -6)
   return [...shipped.map((a) => (a.kind === 'sign' && deck ? { ...a, y: deck.y } : a)), ...saved]
 }

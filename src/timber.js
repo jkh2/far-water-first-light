@@ -81,6 +81,19 @@ export function timber(a, ghost = false, ok = true) {
           )
       }
     }
+  } else if (a.kind === 'fire') {
+    // A ring of lake stones around split logs leaning together.
+    for (let i = 0; i < 11; i++) {
+      const t = (i / 11) * Math.PI * 2,
+        r = 0.17 + 0.07 * random()
+      beam(0.62 * Math.sin(t), 0.05, 0.62 * Math.cos(t), r * 1.15, r, r, [0x77736c, 0x8a857b, 0x65635f][i % 3], t * 2.3)
+    }
+    beam(0, 0.03, 0, 0.95, 0.03, 0.95, 0x2a231f)
+    for (const s of [-1, 1]) {
+      beam(0.13 * s, 0.24, 0.02 * s, 0.085, 0.56, 0.085, bark, 0.62 * s)
+      beam(0, 0.1, 0.16 * s, 0.7, 0.095, 0.095, s > 0 ? bark : trim, 0.06 * s)
+    }
+    beam(0.02, 0.2, 0, 0.1, 0.09, 0.66, 0x4a2a1b)
   } else if (a.kind === 'sign') {
     beam(0, 0.82, 0, 0.13, 2.2, 0.075, bark)
     beam(0, 1.42, 0, 1.62, 0.98, 0.1, trim)

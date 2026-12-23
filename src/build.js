@@ -10,6 +10,7 @@ export const parts = [
   'rail',
   'roof',
   'sign',
+  'fire',
 ]
 export const names = [
   'Cedar deck',
@@ -19,6 +20,7 @@ export const names = [
   'Lantern rail',
   'Gable roof',
   'Signpost',
+  'Campfire',
 ]
 export const sides = ['North', 'East', 'South', 'West']
 export const offsets = [
@@ -88,7 +90,7 @@ export function edge(a) {
   const [u, v] = offsets[a.side]
   return [a.x + u * 1.5, a.z + v * 1.5]
 }
-const onEdge = (a) => !['deck', 'roof', 'sign'].includes(a.kind)
+const onEdge = (a) => !['deck', 'roof', 'sign', 'fire'].includes(a.kind)
 export function barriers(list) {
   const result = []
   for (const a of list) {
@@ -140,6 +142,8 @@ export function plan(list, request, p, visitors = []) {
     if (deck) return fail('Deck already here')
     if (list.some((b) => b.kind === 'sign' && at(b, x, z)))
       return fail('A signpost stands here')
+    if (list.some((b) => b.kind === 'fire' && at(b, x, z)))
+      return fail('There is a fire ring here')
     const levels = []
     for (let i = -1; i <= 1; i++)
       for (let j = -1; j <= 1; j++)
@@ -169,7 +173,24 @@ export function plan(list, request, p, visitors = []) {
       food(x, z).some((b) => Math.abs(b.x - x) < 1.8 && Math.abs(b.z - z) < 1.8)
     )
       return fail('Leave the supply flag clear')
+  } else if (kind === 'fire') {
+    // Open ground only, and one to a gathering: come sit at the fire that's here.
+    a.y = height(x, z)
+    if (deck) return fail('Not on a wooden deck')
+    if (list.some((b) => at(b, x, z))) return fail('Something stands here')
+    if (a.y < 0.45) return fail('Find dry ground')
+    if (!tentFits(x, z, 0, 1.3, 1.3)) return fail('Too close to a tree')
+    if (list.some((b) => b.kind === 'fire' && Math.hypot(b.x - x, b.z - z) < 12))
+      return fail('Another fire is close by')
+    if ([p, ...visitors].some((other) => overlapsTent(a, other.tent)))
+      return fail('Too close to a tent')
+    if (food(x, z).some((b) => Math.hypot(b.x - x, b.z - z) < 1.6))
+      return fail('Leave the supply flag clear')
+    if ([p, ...visitors].some((v) => Math.hypot(v.x - x, v.z - z) < 0.9))
+      return fail('Move away from this spot')
   } else if (kind === 'sign') {
+    if (list.some((b) => b.kind === 'fire' && at(b, x, z)))
+      return fail('There is a fire ring here')
     // A signpost stands on open ground or on a deck. Wren's proposal.
     if (list.some((b) => b.kind === 'sign' && at(b, x, z)))
       return fail('A signpost stands here')

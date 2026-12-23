@@ -5,6 +5,8 @@ import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
 import { kinds, ripeNear, pick, reach as arm } from './forage.js'
+import { hearths } from './fire.js'
+import { fireNear, heatOf, tend } from './hearth.js'
 import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
@@ -230,7 +232,20 @@ const bench = workshop(
 const herd = attachHerd(scene, me, profile, () => bench.walls)
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
-let plant = null
+let plant = null,
+  ring = null,
+  flicker = 0
+const fires = new Map(),
+  blaze = hearths(scene),
+  fireKey = 'farwater.fires.1'
+try {
+  for (const [id, until] of JSON.parse(storage.getItem(fireKey)) || []) fires.set(id, until)
+} catch {}
+function setFires(list) {
+  if (!list) return
+  fires.clear()
+  for (const [id, left] of list) fires.set(id, Date.now() + left)
+}
 campModel(tent, me.tent)
 home()
 function camp() {
@@ -269,6 +284,7 @@ function resources() {
   box = null
   for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
   plant = me.under || me.airborne ? null : ripeNear(wild.picked, me.x, me.z, arm, Date.now())[0]
+  ring = me.under || me.airborne ? null : fireNear(bench.pieces, me.x, me.z)
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
   if (performance.now() > timer)
     show(
@@ -279,7 +295,9 @@ function resources() {
           ? 'E  ·  Eat provisions'
           : plant
             ? 'E  ·  Eat ' + kinds[plant.kind].name
-            : canDrink
+            : ring
+              ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' : 'Light the fire')
+              : canDrink
             ? 'E  ·  Drink water'
             : signText(),
     )
@@ -290,6 +308,26 @@ function signText() {
   if (!sign) return ''
   const { text, maker, made } = sign
   return `“${text}”  — ${maker}, ${new Date(made).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`
+}
+async function kindle({ id }) {
+  if (wild.solo) {
+    toast(tend(fires, id, Date.now()), 2)
+    storage.setItem(fireKey, JSON.stringify([...fires]))
+    return
+  }
+  try {
+    const reply = await fetch('/trail/tend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...me, builder: bench.builder }),
+    })
+    if (!reply.ok) throw Error()
+    const { result, fires: list } = await reply.json()
+    setFires(list)
+    toast(result, 2)
+  } catch {
+    toast('Check the room connection and try again', 2)
+  }
 }
 async function gather({ id, kind }) {
   let got = kind
@@ -324,6 +362,8 @@ function interact() {
     toast('Provisions collected · Food replenished', 2)
   } else if (plant) {
     gather(plant)
+  } else if (ring) {
+    kindle(ring)
   } else if (canDrink) {
     me.thirst = 100
     toast('Fresh water · Thirst quenched', 2)
@@ -338,7 +378,9 @@ function rest() {
   if (!place) return toast('Find dry ground to sit')
   Object.assign(me, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
   toast(
-    place.against
+    place.fire
+      ? 'Settled by the fire · Move to stand'
+      : place.against
       ? 'Settled against the fir · Move to stand'
       : 'Seated · Move to stand',
     3,
@@ -430,6 +472,7 @@ let audio
 $('sound').onclick = () => {
   if (!audio) {
     audio = new AudioContext()
+    blaze.listen(audio)
     let buf = audio.createBuffer(1, audio.sampleRate * 7, audio.sampleRate),
       data = buf.getChannelData(0)
     for (let i = 0; i < data.length; i++) data[i] = Math.random() - 0.5
@@ -709,12 +752,13 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, wildlife, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife)
     wild.update(picked)
+    setFires(list)
     online = true
   } catch {
     online = false
@@ -808,6 +852,7 @@ function move(dt) {
   bench.draw()
   herd.draw(dt, t)
   greens.draw(me.x, me.z, wild.picked, Date.now())
+  flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')
@@ -945,6 +990,7 @@ function draw(now) {
     bench.stamp,
     herd.stamp,
     greens.stamp,
+    flicker,
   ].join('|')
 
   if (

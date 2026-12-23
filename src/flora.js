@@ -266,7 +266,7 @@ function chunk(i, j, l) {
         w = 0.1 + Math.pow(r(), 5) * 1.7,
         h = height(x, z)
       if (h < -1 || Math.hypot(x, z) < 4 || (h > 2 && h < 58 && k % 3)) continue
-      rocks.push([
+      const boulder = [
         x,
         h - 0.1 * w,
         z,
@@ -274,7 +274,10 @@ function chunk(i, j, l) {
         w * (0.45 + r() * 0.59),
         w * (0.52 + r() * 0.5),
         r() * 6,
-      ])
+      ]
+      // Leave the ground around the welcome fire open, so it can be seen on the
+      // way in and there is room for everyone to sit.
+      if (w < 0.3 || Math.hypot(x + 3, z + 8) > 5) rocks.push(boulder)
     }
     if (rocks.length)
       group.add(instances(new T.DodecahedronGeometry(1, 0), rock, rocks))

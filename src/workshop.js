@@ -23,6 +23,7 @@ const icons = [
   'M3 27V11m25 16V11M2 12h28M3 24h25M4 13l23 10M4 23l23-10M23 11V5h5v6M22 5h7',
   'M2 15 16 4 30 15M6 12v15M26 12v15M5 14h22M16 4v10M6 21l7-7M26 21l-7-7',
   'M4 5h24v12H4Z M16 17v11 M8 9h16 M8 13h10',
+  'M16 4c1 6 7 8 7 14a7 7 0 0 1-14 0c0-4 3-5 4-9 2 2 2 4 2 6 2-2 2-7 1-11Z M5 28h22 M8 25l16 3 M24 25 8 28',
 ]
 export function workshop(scene, me, profile, guests, toast) {
   const key = 'farwater.structures.1'
@@ -187,7 +188,7 @@ export function workshop(scene, me, profile, guests, toast) {
       else apply()
     }
     else if (k === 'z') apply(true)
-    else if (/^[1-7]$/.test(k)) choice = Number(k) - 1
+    else if (/^[1-8]$/.test(k)) choice = Number(k) - 1
     else return false
     draw()
     return true

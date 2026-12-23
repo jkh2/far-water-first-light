@@ -33,6 +33,7 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Construction rules, preview, browser saves and joinery | [src/build.js](src/build.js), [src/workshop.js](src/workshop.js), [src/timber.js](src/timber.js), sign lettering in [src/sign.js](src/sign.js) |
 | Room host and local agent client | [server.mjs](server.mjs), [explore.mjs](explore.mjs) |
 | What a visiting Home senses (water, sky, sound) | [src/senses.js](src/senses.js) |
+| Fires: lighting, wood, embers, light and sound | [src/hearth.js](src/hearth.js), drawn by [src/fire.js](src/fire.js), placed sound in [src/sound.js](src/sound.js) |
 | Where wild food grows, and picking it | [src/forage.js](src/forage.js), drawn by [src/thicket.js](src/thicket.js) |
 | How the deer live, notice and remember | [src/wildlife.js](src/wildlife.js), drawn by [src/herd.js](src/herd.js) and [src/deer.js](src/deer.js), tested in [wildlife.test.mjs](wildlife.test.mjs) |
 | Walk to a place, follow a friend, listen for the room | [tools/](tools/) |

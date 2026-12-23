@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { height, clamp, mix } from './land.js'
+import { clamp } from './land.js'
+import { overGround } from './sight.js'
 // Lanterns that mean nothing at noon and "someone was here, this way is kind"
 // after dark (Wren). One soft halo texture, shared by every lamp in the world.
 const n = 64,
@@ -10,17 +11,24 @@ for (let j = 0; j < n; j++)
     const a = (1 - r) ** 2 * 0.75 + (1 - r) ** 9 * 0.25
     px.set([255, 255, 255, 255 * a], 4 * (i + n * j))
   }
-const halo = new T.DataTexture(px, n, n)
-halo.magFilter = T.LinearFilter
-halo.needsUpdate = true
+const disc = new T.DataTexture(px, n, n)
+disc.magFilter = T.LinearFilter
+disc.needsUpdate = true
 const material = new T.SpriteMaterial({
-  map: halo,
+  map: disc,
   color: 0xffa94d,
   transparent: true,
   opacity: 0,
   depthWrite: false,
   blending: T.AdditiveBlending,
 })
+// A halo of its own colour and brightness, for something that isn't a lamp.
+export function halo(color) {
+  const m = material.clone()
+  m.color.set(color)
+  m.visible = true
+  return m
+}
 const canvases = new Set()
 
 // How lit a lantern should look, from the same sky the room shares.
@@ -35,21 +43,12 @@ export function glow(parent, x, y, z, size) {
   parent.add(s)
   return s
 }
-// Could lamplight at b reach a? Branches let some through. A hill never does.
-export function overGround(a, b) {
-  const n = Math.ceil(Math.hypot(b.x - a.x, b.z - a.z) / 3)
-  for (let i = 1; i < n; i++) {
-    const f = i / n
-    if (height(mix(a.x, b.x, f), mix(a.z, b.z, f)) > mix(a.y, b.y, f)) return false
-  }
-  return true
-}
 // How strongly it seeps through the trees at a distance, in metres. Nothing up
 // close, where the lamp itself is plain to see, and gone by 90 m.
 export const seepAt = (d) => clamp((d - 7) / 9) * (1 - clamp((d - 45) / 45))
 const near = 7
 let level = 0
-export function seep(parent, x, y, z, size) {
+export function seep(parent, x, y, z, size, power = () => level, reach = 1) {
   const mat = material.clone(),
     s = new T.Sprite(mat),
     here = new T.Vector3()
@@ -63,7 +62,7 @@ export function seep(parent, x, y, z, size) {
   s.onBeforeRender = (_, __, camera) => {
     here.setFromMatrixPosition(s.matrixWorld)
     const d = camera.position.distanceTo(here)
-    const strength = level * seepAt(d)
+    const strength = power() * seepAt(d / reach)
     if (strength <= 0 || camera.position.y <= 0) {
       mat.opacity = 0
       return
