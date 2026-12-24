@@ -130,7 +130,7 @@ test('A room shares them, and Biscuit has an opinion', async () => {
     assert(r.wildlife.some((w) => w.animal === 'mallards'), 'seen from the shore')
     const { ducks } = await post('/trail/sync', { id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 })
     assert.equal(ducks.length, 5)
-    for (const f of ['ducks', 'ducks-away']) assert.equal((await fetch(url + '/sounds/' + f + '.ogg')).status, 200)
+    for (const f of ['ducks', 'ducks-away', 'underwater', 'strokes', 'deep']) assert.equal((await fetch(url + '/sounds/' + f + '.ogg')).status, 200)
   } finally {
     proc.kill()
     await once(proc, 'exit')

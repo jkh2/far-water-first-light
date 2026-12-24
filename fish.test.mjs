@@ -8,6 +8,7 @@ import { height } from './src/land.js'
 import { elapsedAt } from './src/clock.js'
 import { createFish, stepFish, fishView, fishSeen, homes, kinds, feeding } from './src/fish.js'
 import { bodies } from './src/shoal.js'
+import { createStrokes, strokes, atDepth } from './src/sound.js'
 const run = (f, seconds, { bodies = [], each = () => {} } = {}) => {
   for (let t = 0; t < seconds; t += 0.25) {
     stepFish(f, bodies, 0.25)
@@ -136,6 +137,35 @@ test('Every body is whole, one length long, and points north', () => {
     assert(g.attributes.position.array.every(Number.isFinite) && g.attributes.normal.array.every(Number.isFinite), kind)
     assert.equal(g.attributes.tone.count, g.attributes.position.count)
   }
+})
+test('The deep takes over from the shallows as you go down, and neither is heard on top', () => {
+  assert.deepEqual(atDepth(0), { shallow: 0, deep: 0 })
+  assert.deepEqual(atDepth(1), { shallow: 1, deep: 0 })
+  let last = atDepth(1)
+  for (let d = 2; d < 30; d++) {
+    const a = atDepth(d)
+    assert(a.deep >= last.deep && a.shallow <= last.shallow && a.shallow > 0.3)
+    last = a
+  }
+  assert.equal(last.deep, 1)
+})
+test('Under water every stroke is heard, and hanging still is silent', () => {
+  const swim = (pace, seconds, under = true) => {
+    const heard = createStrokes(() => 0.4),
+      out = []
+    for (let t = 0; t < seconds; t += 1 / 60) {
+      const n = heard({ x: pace * t, y: -3, z: 0, under }, t)
+      if (n !== null) out.push({ t, n })
+    }
+    return out
+  }
+  assert.deepEqual(swim(0, 20), [])
+  assert.deepEqual(swim(4, 20, false), [])
+  const easy = swim(1.85, 20),
+    hard = swim(9, 20)
+  assert(easy[0].t < 0.1 && easy.length > 16 && easy.length < 22, 'easy: ' + easy.length)
+  assert(hard.length <= 20 / strokes.beat + 1, 'no rattling: ' + hard.length)
+  for (let i = 1; i < hard.length; i++) assert(hard[i].n !== hard[i - 1].n && hard[i].n < strokes.count)
 })
 test('A room shares them', async () => {
   const tmp = mkdtempSync(tmpdir() + '/farwater-fish-')

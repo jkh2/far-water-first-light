@@ -805,6 +805,9 @@ const files = {
   '/sounds/ducks.ogg': 'sounds/ducks.ogg',
   '/sounds/ducks-away.ogg': 'sounds/ducks-away.ogg',
   '/sounds/forest-day.ogg': 'sounds/forest-day.ogg',
+  '/sounds/underwater.ogg': 'sounds/underwater.ogg',
+  '/sounds/strokes.ogg': 'sounds/strokes.ogg',
+  '/sounds/deep.ogg': 'sounds/deep.ogg',
   '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
   '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
 }

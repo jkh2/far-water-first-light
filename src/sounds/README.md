@@ -18,6 +18,9 @@ James found the recordings these begin with. Each is combined with other sounds 
 | `squirrel.ogg` | *Squirrel* by freesound_community (Pixabay), its phrases taken apart and told again as a longer rant, with claws on bark made in code |
 | `ducks.ogg` | *Multiple ducks quacking in pond* by alex_jauk and *Duck* by magiaz (both Pixabay), layered with drips and ripples made in code |
 | `ducks-away.ogg` | *Mallard duck quack, flying away* by freesound_community and *Duck* by magiaz (both Pixabay), with wings and splashing feet made in code |
+| `underwater.ogg` | *Underwater Ambience* and *Underwater Sounds* by dragon-studio (both Pixabay), drifting in and out of each other over a slow swell made in code |
+| `strokes.ogg` | *Underwater movement* by freesound_community (Pixabay), its strokes paired at new speeds, with trailing bubbles made in code |
+| `deep.ogg` | *Underwater Deep* by u_xg7ssi08yr and *Underwater Ambience* by dragon-studio (both Pixabay), slowed and layered, with stones settling far off made in code |
 
 The Pixabay parts are used under the [Pixabay Content License](https://pixabay.com/service/license-summary/), not the AGPL that covers our code. Play them, change them and share them as part of Farwater. Please don't lift the original recordings out to pass on by themselves. If you made one of these and would like it changed or removed, open an issue and we will.
 

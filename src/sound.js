@@ -1,6 +1,6 @@
 // Sound that comes from somewhere. Louder as you near it, and from the side it
-// is really on, as James asked. Everything here is made in code, so there is
-// nothing to download and nobody's recording to credit.
+// is really on, as James asked. Whose recordings they are is in src/sounds.
+import { ramp } from './land.js'
 function noiseBuffer(audio, seconds, fill) {
   const b = audio.createBuffer(1, Math.floor(audio.sampleRate * seconds), audio.sampleRate)
   fill(b.getChannelData(0), audio.sampleRate)
@@ -100,6 +100,35 @@ export function scold(d, whole) {
     }
     at += n + Math.floor(rest * own)
   }
+}
+// When a swimmer under water takes a stroke: about every arm's length of water,
+// never hurried, and never the same one twice running. Hanging still is silent.
+export const strokes = { count: 12, long: 1.4, reach: 1.9, beat: 0.85 }
+export function createStrokes(chance = Math.random) {
+  let was = null,
+    gone = 0,
+    last = -Infinity,
+    n = -1
+  return (me, now) => {
+    const step = was ? Math.hypot(me.x - was.x, me.y - was.y, me.z - was.z) : 0
+    // Just gone under, so the first pull is heard at once.
+    if (me.under && !was?.under) gone = strokes.reach
+    was = { x: me.x, y: me.y, z: me.z, under: me.under }
+    if (!me.under || step > 5) return null
+    gone = Math.min(gone + step, strokes.reach)
+    if (!step || gone < strokes.reach || now - last < strokes.beat) return null
+    gone = 0
+    last = now
+    n = (n + 1 + Math.floor(chance() * (strokes.count - 1))) % strokes.count
+    return n
+  }
+}
+// How much of the shallows and how much of the deep you hear, by how far your
+// ears are under.
+export function atDepth(down) {
+  if (!(down > 0)) return { shallow: 0, deep: 0 }
+  const d = ramp(2.5, 13, down)
+  return { shallow: 1 - 0.65 * d, deep: d }
 }
 // Something that happens once, where it happened. Fetched the first time only.
 const once = new Map()

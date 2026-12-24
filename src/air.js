@@ -5,8 +5,9 @@ import { forest } from './forest.js'
 import { nearestWater } from './senses.js'
 import { elapsedAt } from './clock.js'
 import { callsBetween } from './wild.js'
-import { toward } from './sound.js'
+import { toward, createStrokes, strokes, atDepth } from './sound.js'
 import { birdsong } from './birdsong.js'
+import { eye } from './motion.js'
 import { wolf, owl, thrush, creek, lapping, valley, level } from './voices.js'
 
 const rate = 22050,
@@ -104,21 +105,30 @@ export function openAir(audio, loud = () => 1) {
     return { ...w, p, level: steady(w.make(rate, chance), p) }
   })
 
-  // Birds in the trees by day.
-  let birds = null
-  fetch('sounds/forest-day.ogg')
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-    .then((bytes) => audio.decodeAudioData(bytes))
-    .then((whole) => {
-      const src = audio.createBufferSource()
-      birds = audio.createGain()
-      birds.gain.value = 0
-      src.buffer = whole
-      src.loop = true
-      src.connect(birds).connect(knobs.animals)
-      src.start(0, chance() * whole.duration)
-    })
-    .catch(() => {})
+  // Something long and quiet that goes round and round, once it has loaded.
+  const always = (file, to) =>
+    fetch('sounds/' + file)
+      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+      .then((bytes) => audio.decodeAudioData(bytes))
+      .then((whole) => {
+        const src = audio.createBufferSource(),
+          gain = audio.createGain()
+        gain.gain.value = 0
+        src.buffer = whole
+        src.loop = true
+        src.connect(gain).connect(to)
+        src.start(0, chance() * whole.duration)
+        return gain
+      })
+      .catch(() => null)
+  // Birds in the trees by day, and the lake from inside it. That one goes round
+  // the muffling: it is already what water does to sound.
+  let birds = null,
+    shallows = null,
+    deep = null
+  always('forest-day.ogg', knobs.animals).then((g) => (birds = g))
+  always('underwater.ogg', audio.destination).then((g) => (shallows = g))
+  always('deep.ogg', audio.destination).then((g) => (deep = g))
 
   // A few takes of each voice, made one at a time so nothing stutters.
   const takes = { wolf: [], owl: [], thrush: [], pack: [] }
@@ -188,6 +198,24 @@ export function openAir(audio, loud = () => 1) {
     src.start()
   }
 
+  let arms = null
+  const stroke = createStrokes(chance)
+  fetch('sounds/strokes.ogg')
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((bytes) => audio.decodeAudioData(bytes))
+    .then((whole) => (arms = whole))
+    .catch(() => {})
+  function pull(n) {
+    const src = audio.createBufferSource(),
+      gain = audio.createGain()
+    src.buffer = arms
+    src.playbackRate.value = 0.94 + 0.12 * chance()
+    gain.gain.value = 1.5 * loud('streams') * (0.7 + 0.3 * chance())
+    src.connect(gain).connect(audio.destination)
+    src.onended = () => gain.disconnect()
+    src.start(0, n * strokes.long, strokes.long - 0.02)
+  }
+
   let heardTo = null,
     lookAt = 0
   return {
@@ -196,11 +224,17 @@ export function openAir(audio, loud = () => 1) {
     draw(me, time) {
       for (const { p, at } of calling) face(p, me, at)
       const now = audio.currentTime
+      const n = stroke(me, now)
+      if (n !== null && arms && audio.state === 'running') pull(n)
       for (const k in knobs) knobs[k].gain.setTargetAtTime(loud(k), now, 0.08)
       if (now < lookAt || audio.state !== 'running') return
       lookAt = now + 0.25
       ears.frequency.setTargetAtTime(me.under ? 420 : 20000, now, 0.12)
       all.gain.setTargetAtTime(me.under ? 0.5 : 1, now, 0.12)
+      const lake = atDepth(me.under ? -(me.y + eye) : 0),
+        slow = me.under ? 0.4 : 0.12
+      shallows?.gain.setTargetAtTime(1.4 * lake.shallow * loud('streams'), now, slow)
+      deep?.gain.setTargetAtTime(1.6 * lake.deep * loud('streams'), now, slow)
       const h = height(me.x, me.z),
         trees = h > 1 ? ramp(0.42, 0.62, forest(me.x, me.z)) : 0,
         high = ramp(30, 130, h)
