@@ -16,7 +16,7 @@ import { knock } from './latch.js'
 import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
-import { stolen } from './oogles.js'
+import { stolen, slime, soak, mostCooties } from './oogles.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
@@ -136,6 +136,8 @@ function reflectPreferences() {
     $('vol-' + k + '-value').textContent = prefs.sound[k] ? prefs.sound[k] + '%' : 'Off'
   }
   $('invert').checked = prefs.invert
+  $('gentle').checked = prefs.gentle
+  me.gentle = prefs.gentle
   $('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Light')
 }
 function applyPreferences(next) {
@@ -161,6 +163,8 @@ for (const key of ['fov', 'sensitivity', 'resolution']) {
   $(key).oninput = (e) =>
     applyPreferences({ ...prefs, [key]: Number(e.target.value) })
 }
+$('gentle').onchange = (e) =>
+  applyPreferences({ ...prefs, gentle: e.target.checked })
 $('invert').onchange = (e) =>
   applyPreferences({ ...prefs, invert: e.target.checked })
 $('forget').onclick = async () => {
@@ -373,7 +377,10 @@ function signText() {
   return `“${text}”  — ${maker}, ${new Date(made).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`
 }
 // L: a torch if you stand at a burning fire, otherwise the flashlight.
+let blown = 0,
+  slimed = 0
 function carry() {
+  if (Date.now() < blown) return toast('Click. Click. Nothing', 1.2)
   const now = Date.now(),
     atFire = ring && heatOf(fires.get(ring.id), now) > 0.13
   toast(takeLight(me, me.light === 'torch' ? (atFire ? 'torch' : 'off') : atFire ? 'torch' : 'flashlight', bench.pieces, fires, now), 2)
@@ -925,7 +932,7 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     roomClock.hear(moved, performance.now())
     players.forEach(receive)
@@ -936,6 +943,19 @@ async function host() {
     ducks.update(flock, moved)
     fish.update(shoal, moved)
     oogles.update(eyes, moved)
+    const how = oogles.got(caught)
+    if (how === 'snatch') {
+      me.light = me.lightUntil = null
+      blown = Date.now() + 4000
+      toast('Something drank your light', 3)
+    } else if (how) {
+      if (slime(me)) {
+        // Covered head to foot. You come to at your camp, somehow clean.
+        me.cooties = 0
+        home(true)
+        toast('Too many cooties! You woke at ' + (me.tent ? 'your tent' : 'First Light'), 5)
+      } else toast(`Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
+    }
     wild.update(picked)
     setFires(list)
     radio.update(tuned)
@@ -1044,6 +1064,12 @@ function move(dt) {
   if (me.light === 'torch') me.lightUntil -= stolen(oogles.list, me, dt)
   const out = mindLight(me, Date.now())
   if (out) toast(out, 3)
+  const clean = soak(me, dt, me.swimming || bench.floor(me.x, me.z) < -0.35)
+  if (clean) toast(clean, 3)
+  if (me.cooties !== slimed) {
+    slimed = me.cooties
+    $('goo').style.opacity = (slimed || 0) * 0.2
+  }
   me.look = pitch
   const carrying = [
     { id: 'me', x: me.x, y: me.y, z: me.z, yaw: me.yaw, sit: me.sit, crouch: me.crouch, look: pitch, light: me.light, lightUntil: me.lightUntil },

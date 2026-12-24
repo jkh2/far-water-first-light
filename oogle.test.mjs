@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { createOogles, stepOogles, oogleView, ooglesSeen, theirNight, inBeam, safeCircle, torchCircle, hunger, stolen } from './src/oogles.js'
+import { createOogles, stepOogles, oogleView, ooglesSeen, theirNight, inBeam, safeCircle, torchCircle, hunger, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
 import { shelterAt } from './src/build.js'
 import { height } from './src/land.js'
 import { elapsedAt } from './src/clock.js'
@@ -23,7 +23,7 @@ function pass(w, seconds, visitors, flames = [], world = {}, each = () => {}) {
 }
 const gap = (o, p) => Math.hypot(o.x - p.x, o.z - p.z)
 // One standing where we want it.
-const put = (x, z, more) => ({ id: 'o', n: 0, x, z, yaw: 0, pace: 0, held: 0, mood: 'creeping', after: 'j', turn: Math.atan2(x, z), size: 1, near: 2.3, eyes: 'yellow', ...more })
+const put = (x, z, more) => ({ id: 'o', n: 0, x, z, yaw: 0, pace: 0, held: 0, mood: 'creeping', after: 'j', turn: Math.atan2(x, z), size: 1, eyes: 'yellow', goal: null, stay: 0, seen: 0, fuse: null, rest: 0, ...more })
 const with1 = (o) => Object.assign(createOogles(), { list: [o], wait: 1e9 })
 
 test('They come only on the night with no moon, and go before dawn', () => {
@@ -35,14 +35,84 @@ test('They come only on the night with no moon, and go before dawn', () => {
   stepOogles(w, [you()], [], 0.25, { day: 15, hour: 5 })
   assert.equal(w.list.length, 0)
 })
-test('They arrive far off in the dark, creep up, and stop short of you', () => {
-  const first = new Map()
-  const w = pass(createOogles({ seed: 5 }), 240, [you()], [], {}, (w) => {
-    for (const o of w.list) if (!first.has(o.id)) first.set(o.id, gap(o, you()))
-    for (const o of w.list) assert(gap(o, you()) > 1.6, 'nobody is touched')
+test('They arrive far off, keep moving, and never crowd someone with a light', () => {
+  const first = new Map(), spots = new Map()
+  const lamp = you({ light: 'flashlight', look: 1.5 })
+  const w = pass(createOogles({ seed: 5 }), 240, [lamp], [], {}, (w) => {
+    for (const o of w.list) {
+      if (!first.has(o.id)) first.set(o.id, gap(o, lamp))
+      spots.set(o.id, (spots.get(o.id) || new Set()).add(Math.round(o.x / 2) + ',' + Math.round(o.z / 2)))
+    }
   })
   for (const d of first.values()) assert(d > 19)
-  assert(Math.min(...w.list.map((o) => gap(o, you()))) < 4)
+  for (const s of spots.values()) assert(s.size > 12, `${s.size}`)
+  assert(Math.min(...w.list.map((o) => gap(o, lamp))) < 15)
+})
+test('Anyone out there with no light gets pounced on, and then left alone a while', () => {
+  let when = null, again = null
+  const w = pass(createOogles({ seed: 5 }), 90, [you()], [], {}, (w, t) => {
+    for (const c of caughtBy(w, 'j')) {
+      when ??= { t, c }
+      if (c.n > when.c.n) again ??= t
+    }
+  })
+  assert.equal(when.c.how, 'pounce')
+  assert(when.t < 60, `${when.t}`)
+  assert(!again || again - when.t >= 24, `${again - when.t}`)
+  assert(w)
+  // Straight after, they scatter.
+  const one = with1(put(0, -1))
+  one.list[0].fuse = 0.1
+  pass(one, 0.5, [you()])
+  assert.equal(one.list[0].mood, 'fleeing')
+  assert.equal(caughtBy(one, 'j').length, 1)
+  assert.equal(caughtBy(one, 'someone else').length, 0)
+  pass(one, 7, [you()])
+  assert.equal(caughtBy(one, 'j').length, 0, 'old news')
+})
+test('A torch, a fire, a roof, or asking nicely all keep you safe', () => {
+  const never = (v, flames, world) => pass(createOogles({ seed: 5 }), 150, [v], flames, world, (w) => assert.equal(w.caught.length, 0))
+  never(you({ light: 'torch' }))
+  never(you(), [{ x: 0, z: -2, reach: 20 }])
+  never(you(), [], { pieces: [{ kind: 'roof', x: 0, z: 0, side: 0, y: 5, id: 'r' }] })
+  never(you({ gentle: true }))
+  never(you({ gentle: true, light: 'flashlight', yaw: 2 }))
+})
+test('A yellow one will steal a flashlight’s glow, but only from behind', () => {
+  const steal = (eyes, yaw) => pass(with1(put(0, -6, { eyes, goal: { x: 0, z: -6 }, stay: 9 })), 4, [you({ light: 'flashlight', yaw, look: 1.5 })]).times
+  assert.equal(steal('yellow', Math.PI), 1)
+  assert.equal(steal('yellow', 0), 0)
+  assert.equal(steal('red', Math.PI), 0)
+})
+test('Look at one long enough and it ducks', () => {
+  const lamp = you({ light: 'flashlight', look: 1.5 })
+  const o = put(0, -8, { goal: { x: 0, z: -8 }, stay: 9 })
+  const w = pass(with1(o), 2, [lamp])
+  assert.equal(w.list[0].mood, 'hiding')
+  const away = pass(with1(put(0, -8, { goal: { x: 0, z: -8 }, stay: 9, eyes: 'red' })), 2, [{ ...lamp, yaw: Math.PI }])
+  assert.equal(away.list[0].mood, 'staring')
+})
+test('Cooties add up, wear you down, and wash off in the lake', () => {
+  const p = { thirst: 100, hunger: 100 }
+  assert.equal(soak(p, 10, false), '')
+  assert.equal(p.thirst, 100)
+  assert.equal(slime(p), false)
+  slime(p)
+  assert.equal(p.cooties, 2)
+  soak(p, 60, false)
+  assert(p.thirst < 93 && p.hunger < 93 && p.thirst > 88, `${p.thirst}`)
+  // A splash won't do it.
+  assert.equal(soak(p, 1, true), '')
+  soak(p, 0.1, false)
+  assert.equal(soak(p, 2, true), '')
+  assert.match(soak(p, 1, true), /clean/)
+  assert.equal(p.cooties, 0)
+  let full = false
+  for (let i = 0; i < mostCooties; i++) {
+    assert.equal(full, false)
+    full = slime(p)
+  }
+  assert.equal(full, true)
 })
 test('Fire keeps them out, and as it burns down they come in', () => {
   const at = (reach) => [{ x: 0, z: -3, reach }]
@@ -59,9 +129,7 @@ test('Fire keeps them out, and as it burns down they come in', () => {
   assert(nearest() >= safeCircle(24) - 0.5, `${nearest()}`)
 })
 test('A torch is a small fire that goes where you go', () => {
-  const w = pass(with1(put(2, 12)), 60, [you({ light: 'torch' })])
-  const d = gap(w.list[0], you())
-  assert(d >= torchCircle && d < torchCircle + 1.6, `${d}`)
+  const w = pass(with1(put(2, 12)), 60, [you({ light: 'torch' })], [], {}, (w) => assert(gap(w.list[0], you()) >= torchCircle))
   // Walk at it, and it gives ground.
   const closer = you({ light: 'torch', x: w.list[0].x, z: w.list[0].z - 3 })
   stepOogles(w, [closer], [], 0.25, night)
@@ -86,17 +154,13 @@ test('A flashlight never pins one inside the firelight', () => {
   const w = pass(with1(put(0, -4)), 0.25, [you({ light: 'flashlight' })], [{ x: 0, z: 0, reach: 20 }])
   assert.equal(w.list[0].mood, 'shrinking')
 })
-test('Red eyes run when your back is turned. Yellow ones never hurry', () => {
+test('Red eyes are quicker when nobody is watching', () => {
   const far = (eyes, yaw) => {
-    const w = pass(with1(put(0, -11, { eyes })), 1, [you({ yaw })])
-    return 11 + w.list[0].z
+    const w = pass(with1(put(9, -2, { eyes, goal: { x: -1, z: -2 }, stay: 5 })), 1, [you({ light: 'torch', z: 14, yaw })])
+    return 9 - w.list[0].x
   }
-  assert(far('red', Math.PI) > 2 * far('red', 0))
+  assert(far('red', Math.PI) > far('red', 0) + 0.5, `${far('red', Math.PI)} ${far('red', 0)}`)
   assert(Math.abs(far('yellow', Math.PI) - far('yellow', 0)) < 0.01)
-  assert.equal(pass(with1(put(0, -11, { eyes: 'red' })), 1, [you({ yaw: Math.PI })]).list[0].mood, 'running')
-  // A friend watching your back is enough.
-  const two = [you({ yaw: Math.PI }), you({ id: 'k', x: 1, z: 1, yaw: 0 })]
-  assert.equal(pass(with1(put(0, -11, { eyes: 'red' })), 1, two).list[0].mood, 'creeping')
 })
 test('Yellow eyes drink a torch; red ones leave it alone', () => {
   const torch = you({ light: 'torch' })
@@ -113,7 +177,7 @@ test('Never indoors, whatever the door is doing', () => {
     for (const o of w.list) assert(!shelterAt(pieces, o.x, o.z))
   })
   // But they will stand outside and look in.
-  assert(Math.min(...w.list.map((o) => gap(o, { x: 1.5, z: 1.5 }))) < 7)
+  assert(Math.min(...w.list.map((o) => gap(o, { x: 1.5, z: 1.5 }))) < 15)
 })
 test('They lose interest in a swimmer, and in an empty shore', () => {
   const w = pass(createOogles(), 60, [you()])

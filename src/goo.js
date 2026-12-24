@@ -53,11 +53,18 @@ function oogle({ n, size, eyes: kind }) {
   eye(0.135, 0.82, 0.112)
   if (n % 6 === 2) eye(0.02, 0.56, 0.075)
   g.scale.setScalar(size)
+  g.tall = 1
   g.pose = (o, t, caught) => {
     const w = t * 1.7 + n * 2.1,
       still = caught || o.mood === 'frozen'
+    // Low and wide when it ducks or crouches, long and thin when it goes.
+    const want = still ? 1 : { hiding: 0.3, crouching: 0.55 + 0.05 * Math.sin(t * 22), darting: 0.8, running: 0.85, fleeing: 0.75, pouncing: 1.45 }[o.mood] ?? 1
+    g.tall += (want - g.tall) * 0.16
     if (!still) {
-      body.scale.set(1 + 0.05 * Math.sin(w), 1 + 0.07 * Math.sin(w * 1.3 + 1), 1 + 0.05 * Math.cos(w))
+      const fat = 1 / Math.sqrt(g.tall)
+      body.scale.set(fat * (1 + 0.05 * Math.sin(w)), g.tall * (1 + 0.07 * Math.sin(w * 1.3 + 1)), fat * (1 + 0.05 * Math.cos(w)))
+      body.position.y = o.mood === 'pouncing' ? Math.min(0.7, body.position.y + 0.07) : body.position.y * 0.8
+      body.rotation.x = o.mood === 'pouncing' ? -0.5 : o.mood === 'running' || o.mood === 'darting' ? -0.22 : 0
       body.rotation.z = 0.07 * Math.sin(w * 0.7)
       drips.forEach((d, i) => (d.position.y = 0.42 - 0.3 * ((t * 0.13 + i * 0.5 + n * 0.37) % 1)))
     }
@@ -73,7 +80,7 @@ function oogle({ n, size, eyes: kind }) {
   return g
 }
 export function attachOogles(scene, me, floor) {
-  const glide = createGlide(5),
+  const glide = createGlide(10),
     models = new Map()
   let stamp = 0,
     list = [],
@@ -100,10 +107,45 @@ export function attachOogles(scene, me, floor) {
     o.start(now)
     o.stop(now + 0.2)
   }
+  // Two enormous eyes, and then nothing at all for a moment.
+  const dark = document.createElement('div')
+  dark.id = 'got'
+  dark.innerHTML = '<i></i><i></i>'
+  document.body.append(dark)
+  function gulp() {
+    if (ears?.state !== 'running') return
+    const now = ears.currentTime,
+      o = ears.createOscillator(),
+      g = ears.createGain()
+    o.frequency.setValueAtTime(52, now)
+    o.frequency.exponentialRampToValueAtTime(210, now + 0.16)
+    o.frequency.exponentialRampToValueAtTime(45, now + 0.5)
+    g.gain.setValueAtTime(0, now)
+    g.gain.linearRampToValueAtTime(0.75 * loud(), now + 0.03)
+    g.gain.exponentialRampToValueAtTime(0.0001, now + 0.62)
+    o.connect(g).connect(ears.destination)
+    o.start(now)
+    o.stop(now + 0.65)
+  }
+  let last = null
   return {
     listen(audio, how) {
       ears = audio
       loud = how
+    },
+    // Anything new that got you since we last heard. Says what it was.
+    got(list = []) {
+      const n = list.at(-1)?.n ?? 0,
+        fresh = last !== null && n > last ? list.at(-1) : null
+      last = Math.max(last ?? 0, n)
+      if (!fresh) return null
+      gulp()
+      if (fresh.how === 'pounce') {
+        dark.className = ''
+        void dark.offsetWidth
+        dark.className = fresh.eyes
+      }
+      return fresh.how
     },
     update(list, when = performance.now()) {
       glide.feed(list || [], when)

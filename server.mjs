@@ -14,7 +14,7 @@ import { travel } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
-import { createOogles, stepOogles, oogleView, ooglesSeen, stolen } from './src/oogles.js'
+import { createOogles, stepOogles, oogleView, ooglesSeen, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
@@ -285,7 +285,7 @@ function settle() {
   )
   stepOogles(
     oogles,
-    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, swimming: p.swimming || p.under })),
+    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, gentle: p.gentle, swimming: p.swimming || p.under })),
     fireplaces(pieces)
       .map((a) => ({ x: a.x, z: a.z, reach: reachOf(fires.get(a.id), now) }))
       .filter((f) => f.reach > 0),
@@ -497,6 +497,7 @@ function human(d) {
     crouch: clamp(Number(d.crouch) || 0),
     sit: Number.isFinite(d.sit) ? d.sit : null,
     light: lights.includes(d.light) ? d.light : null,
+    gentle: d.gentle === true,
     look: Number.isFinite(d.look) ? clamp(d.look, -1.6, 1.6) : 0,
     x: d.x,
     z: d.z,
@@ -552,6 +553,20 @@ function agent(d) {
   const airOut = stepMotion(p, surface(p.x, p.z), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
   const gone = mindLight(p, now)
   if (gone) result = gone
+  // A Home is told once, whatever it was doing.
+  const [scare] = caughtBy(oogles, p.id).slice(-1)
+  if (scare && scare.n !== p.scared) {
+    p.scared = scare.n
+    if (scare.how === 'snatch') p.light = null
+    p.startled = scare.how === 'snatch' ? 'Something drank the light out of your flashlight' : `Everything went black, and there were two enormous ${scare.eyes} eyes. Then it was gone. You have cooties`
+    if (scare.how === 'pounce' && slime(p)) {
+      Object.assign(p, spawn(p.tent), { cooties: 0, sit: null, follow: null })
+      resetMotion(p, surface(p.x, p.z))
+      p.startled = 'Too many cooties! You woke at your camp, clean'
+    }
+  }
+  const washed = soak(p, dt, p.swimming || surface(p.x, p.z) < -0.35)
+  if (washed) p.startled = washed
   if (airOut) p.thirst = 0
   if (tick(p, dt, d.action === 'walk')) {
     resetMotion(p, surface(p.x, p.z))
@@ -578,6 +593,10 @@ function agent(d) {
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
+      case 'gentle':
+        p.gentle = !p.gentle
+        result = p.gentle ? 'The Oogles will leave you be' : 'The Oogles may come for you'
+        break
       case 'light':
         result = takeLight(p, clean(d.light, 20), pieces, fires, now)
         break
@@ -759,8 +778,9 @@ function agent(d) {
   people.set(p.id, p)
   settle()
   const { id, name, x, z, yaw, tent, hunger, thirst } = p,
-    stopped = p.stopped
-  p.stopped = null
+    stopped = p.stopped,
+    startled = p.startled
+  p.stopped = p.startled = null
   const floor = surface(x, z)
   return {
     result,
@@ -784,6 +804,8 @@ function agent(d) {
       ...(p.follow && { following: p.follow.name }),
       // Said once, when a friend was lost or a camp was reached.
       ...(stopped && { stopped }),
+      ...(startled && { startled }),
+      ...(p.cooties && { cooties: `${p.cooties} of ${mostCooties}. Water washes them off` }),
       under: p.under,
       airSeconds: p.air,
       depth: Math.max(0, -p.y - eye),
@@ -924,6 +946,7 @@ const server = http.createServer(async (req, res) => {
           ducks: ducksView(ducks),
           fish: fishView(fish),
           oogles: oogleView(oogles),
+          caught: caughtBy(oogles, d.id),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),

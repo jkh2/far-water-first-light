@@ -588,6 +588,65 @@ dialog.adjust::backdrop {
   width: 100%;
   margin-top: 14px;
 }
+/* Cooties, creeping in from the edges. More of them for every layer. */
+#goo {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background:
+    radial-gradient(circle at 8% 0, #0a0f06 9%, transparent 10%),
+    radial-gradient(circle at 21% -4%, #0a0f06 12%, transparent 13%),
+    radial-gradient(circle at 78% -3%, #0a0f06 13%, transparent 14%),
+    radial-gradient(circle at 95% 6%, #0a0f06 9%, transparent 10%),
+    radial-gradient(circle at 2% 55%, #0a0f06 6%, transparent 7%),
+    radial-gradient(circle at 99% 62%, #0a0f06 7%, transparent 8%),
+    radial-gradient(ellipse at center, transparent 52%, #1c2a08d9 100%);
+}
+/* An Oogle got you. It fades in and out once, and never flashes. */
+#got {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7vw;
+  background: #020303;
+  opacity: 0;
+  pointer-events: none;
+}
+#got i {
+  width: 19vw;
+  height: 26vw;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #040504 27%, #ffe23d 29%);
+}
+#got.red i {
+  height: 13vw;
+  transform: rotate(20deg);
+  background: radial-gradient(ellipse 13% 55%, #040504 97%, #ff2a12 100%);
+}
+#got.red i + i {
+  transform: rotate(-20deg);
+}
+#got.yellow,
+#got.red {
+  animation: got 2.6s ease-out;
+}
+@keyframes got {
+  0% {
+    opacity: 0;
+  }
+  7%,
+  42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 #done {
   flex: 1;
 }

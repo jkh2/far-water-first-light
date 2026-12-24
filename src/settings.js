@@ -15,6 +15,8 @@ export function preferences(values = {}, high = true) {
     resolution: number(values?.resolution, 50, 100, 100),
     sound: Object.fromEntries(Object.keys(sounds).map((k) => [k, number(values?.sound?.[k], 0, 150, quiet[k] ?? 100)])),
     invert: values?.invert === true,
+    // The Oogles may look, but not touch.
+    gentle: values?.gentle === true,
     high: typeof values?.high === 'boolean' ? values.high : high,
   }
 }
