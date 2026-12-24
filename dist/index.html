@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <link rel="stylesheet" href="style.css?v=13" />
+    <link rel="stylesheet" href="style.css?v=14" />
   </head>
   <body>
     <div id="load">
@@ -88,6 +88,10 @@
       </div>
       <div id="notice"></div>
       <div id="mic" role="status"></div>
+      <div id="player" hidden aria-label="On the radio">
+        <div id="tube"></div>
+        <p id="songLine"></p>
+      </div>
       <footer>
         <button id="guide"><b>W A S D</b> Walk</button
         ><button id="camera"><b>K</b> View</button
@@ -215,6 +219,37 @@
         <p>Travel to a lookout</p>
         <div class="actions" id="places"></div>
       </section>
+      <section id="radioPage" hidden>
+        <p id="playing"></p>
+        <p id="waiting"></p>
+        <form id="tuneForm">
+          <input
+            id="song"
+            aria-label="YouTube link"
+            placeholder="Paste a YouTube link"
+            maxlength="300"
+            autocomplete="off"
+          />
+          <input
+            id="why"
+            aria-label="A few words about it"
+            placeholder="A few words about it, if you like"
+            maxlength="80"
+            autocomplete="off"
+          />
+          <button id="putOn">Put it on</button>
+        </form>
+        <p id="radioNote" role="status"></p>
+        <div class="actions">
+          <button id="tuneOut">Not for me</button
+          ><button id="skipSong">Next song</button
+          ><button id="radioOff">Turn it off</button>
+        </div>
+        <p>
+          Everyone near the fire hears the same song, signed with your name. It
+          fades as you walk away. Music plays through YouTube’s own player.
+        </p>
+      </section>
       <section id="socialPage">
         <label
           >Explorer name <input id="nickname" maxlength="24" autocomplete="off"
@@ -236,6 +271,6 @@
         </details>
       </section>
     </dialog>
-    <script src="farwater.js?v=20"></script>
+    <script src="farwater.js?v=21"></script>
   </body>
 </html>

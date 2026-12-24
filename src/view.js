@@ -2,6 +2,8 @@ import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
 import { attachDogs } from './dogs.js'
+import { attachRadio } from './boombox.js'
+import { nameOf } from './radio.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
 import { workshop } from './workshop.js'
@@ -234,6 +236,14 @@ const bench = workshop(
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
+const radio = attachRadio(scene, me, {
+  pieces: () => bench.pieces,
+  box: $('player'),
+  tube: $('tube'),
+  label: $('songLine'),
+  finished: (id) => tuneRadio({ ended: id }),
+  toast,
+})
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
 let plant = null,
@@ -299,6 +309,8 @@ function resources() {
           ? 'E  ·  Eat provisions'
           : plant
             ? 'E  ·  Eat ' + kinds[plant.kind].name
+            : tuning()
+              ? 'E  ·  Radio' + (radio.song ? ' · ' + nameOf(radio.song) : '')
             : ring
               ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' : 'Light the fire')
               : canDrink
@@ -368,6 +380,8 @@ function interact() {
     offerHand()
   } else if (plant) {
     gather(plant)
+  } else if (tuning()) {
+    openRadio()
   } else if (ring) {
     kindle(ring)
   } else if (canDrink) {
@@ -380,6 +394,57 @@ async function offerHand() {
     const res = await fetch('/trail/pet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
     toast((await res.json()).result, 3)
   } catch {}
+}
+// The nearer of the two, when both the fire and the radio are in reach.
+function tuning() {
+  const d = radio.near()
+  return d !== false && !wild.solo && (!ring || d < Math.hypot(ring.x - me.x, ring.z - me.z))
+}
+function showRadio(note = '') {
+  const { song, next, away } = radio
+  show('playing', song ? `${nameOf(song)}, from ${song.by}${song.words ? ': “' + song.words + '”' : ''}` : 'The radio is quiet.')
+  show('waiting', next.length ? 'Next: ' + next.map((s) => `${nameOf(s)} (${s.by})`).join(' · ') : '')
+  show('radioNote', note || (song && !sound ? 'Your sound is off. Close this and click the speaker at the top right to listen.' : ''))
+  show('tuneOut', away ? 'Listen again' : 'Not for me')
+  $('skipSong').hidden = $('radioOff').hidden = $('tuneOut').hidden = !song
+}
+function openRadio() {
+  panel('radio', 'Radio by the fire')
+  showRadio()
+  $('song').focus()
+}
+async function tuneRadio(more) {
+  try {
+    const res = await fetch('/trail/radio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder, ...more }) })
+    if (!res.ok) throw Error()
+    const { result, radio: now } = await res.json()
+    radio.update(now)
+    if (!more.ended) showRadio(result)
+    return result
+  } catch {
+    if (!more.ended) showRadio('Check the room connection and try again')
+  }
+}
+$('tuneForm').onsubmit = async (e) => {
+  e.preventDefault()
+  const link = $('song').value.trim()
+  if (!link) return
+  $('putOn').disabled = true
+  const result = await tuneRadio({ link: link.slice(0, 300), words: $('why').value })
+  $('putOn').disabled = false
+  if (!/^You put on| is (next|number)/.test(result || '')) return
+  $('song').value = $('why').value = ''
+  radio.tune(true)
+  // Whoever puts on a song wants to hear it.
+  if (!sound) $('sound').click()
+  dial.close()
+  toast(result, 4)
+}
+$('skipSong').onclick = () => tuneRadio({ tune: 'next' })
+$('radioOff').onclick = () => tuneRadio({ tune: 'off' })
+$('tuneOut').onclick = () => {
+  radio.tune(radio.away)
+  showRadio()
 }
 function rest() {
   if (Number.isFinite(me.sit)) {
@@ -430,7 +495,7 @@ function panel(id, title) {
   pressed = {}
   stick = [0, 0]
   dial.classList.toggle('adjust', id === 'options')
-  for (let s of ['social', 'map', 'guide', 'options'])
+  for (let s of ['social', 'map', 'guide', 'options', 'radio'])
     $(s + 'Page').hidden = s !== id
   show('title', title)
   if (!dial.open) dial.showModal()
@@ -766,7 +831,7 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
@@ -774,6 +839,7 @@ async function host() {
     dogs.update(pack)
     wild.update(picked)
     setFires(list)
+    radio.update(tuned)
     online = true
   } catch {
     online = false
@@ -870,6 +936,7 @@ function move(dt) {
   greens.draw(me.x, me.z, wild.picked, Date.now())
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
   outside?.draw(me, clock.read())
+  radio.draw(dt, t, sound)
   voice.draw(me)
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
@@ -1008,6 +1075,7 @@ function draw(now) {
     bench.stamp,
     herd.stamp,
     dogs.stamp,
+    radio.stamp,
     greens.stamp,
     flicker,
   ].join('|')

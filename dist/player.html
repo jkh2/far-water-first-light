@@ -1,0 +1,71 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Farwater radio</title>
+<meta name="referrer" content="strict-origin-when-cross-origin" />
+<style>
+  html,
+  body,
+  #tube {
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    border: 0;
+    background: #0c242a;
+    overflow: hidden;
+  }
+</style>
+<div id="tube"></div>
+<script>
+  // YouTube's player, in a page of its own, so its code never runs beside an
+  // explorer's camp and keys. It takes three wishes from the world outside:
+  // play this, stop, and how loud.
+  const world = ['http://127.0.0.1', 'http://localhost'].map((h) => h + (location.port && ':' + location.port)).concat(location.origin)
+  let player,
+    ready = false,
+    want = null,
+    loud = 0
+  const tell = (m) => world.forEach((w) => parent.postMessage({ radio: true, id: want?.id, ...m }, w))
+  function go() {
+    if (!ready) return
+    player.setVolume(loud)
+    if (!want) return player.stopVideo()
+    // Time went by while the player opened.
+    player.loadVideoById({ videoId: want.video, startSeconds: Math.max(0, (Date.now() - want.since) / 1000) })
+  }
+  onmessage = ({ source, origin, data }) => {
+    if (source !== parent || !world.includes(origin) || !data) return
+    if (Number.isFinite(data.volume)) {
+      loud = data.volume
+      if (ready) player.setVolume(loud)
+    }
+    if (data.play && /^[\w-]{11}$/.test(data.play.video)) {
+      want = { id: String(data.play.id), video: data.play.video, since: Number(data.play.since) || Date.now() }
+      go()
+    }
+    if (data.stop) {
+      want = null
+      go()
+    }
+  }
+  function onYouTubeIframeAPIReady() {
+    player = new YT.Player('tube', {
+      host: 'https://www.youtube-nocookie.com',
+      width: '100%',
+      height: '100%',
+      playerVars: { playsinline: 1, rel: 0 },
+      events: {
+        onReady() {
+          ready = true
+          go()
+        },
+        onStateChange: ({ data }) => want && tell({ state: data }),
+        onError: ({ data }) => want && tell({ error: data }),
+      },
+    })
+  }
+  const s = document.createElement('script')
+  s.src = 'https://www.youtube.com/iframe_api'
+  s.onerror = () => tell({ error: 'offline' })
+  document.head.append(s)
+  tell({ open: true })
+</script>

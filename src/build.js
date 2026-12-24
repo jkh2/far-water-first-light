@@ -2,6 +2,7 @@
 // A single 3 m grid lets a Home and a hiker specify the same placement.
 import { height, food, points } from './land.js'
 import { tentFits } from './contact.js'
+import { radioAt, covers } from './radio.js'
 export const parts = [
   'deck',
   'wall',
@@ -92,7 +93,9 @@ export function edge(a) {
 }
 const onEdge = (a) => !['deck', 'roof', 'sign', 'fire'].includes(a.kind)
 export function barriers(list) {
-  const result = []
+  const result = [],
+    radio = radioAt(list)
+  if (radio) result.push({ x: radio.x, z: radio.z, w: 0.27, d: 0.27, bottom: radio.y, top: radio.y + 0.75 })
   for (const a of list) {
     if (!onEdge(a)) continue
     const [x, z] = edge(a)
@@ -138,6 +141,7 @@ export function plan(list, request, p, visitors = []) {
   const fail = (error) => ({ piece: a, error })
   if (list.length >= maxPieces) return fail('Building limit reached')
   if (p.swimming || p.airborne) return fail('Stand on land or a deck')
+  if (radioAt(list) && covers(a)) return fail('The radio stands here')
   if (kind === 'deck') {
     if (deck) return fail('Deck already here')
     if (list.some((b) => b.kind === 'sign' && at(b, x, z)))

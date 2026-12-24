@@ -24,6 +24,7 @@ import {
 } from './src/wildlife.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
+// The one thing it asks the internet is the name of a song somebody puts on.
 import http from 'node:http'
 import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { randomUUID, createHmac } from 'node:crypto'
@@ -34,6 +35,8 @@ import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
 import { senses, bearing, direction } from './src/senses.js'
 import { openVoices } from './voice.mjs'
+import { openSongs, tidy } from './songs.mjs'
+import { createRadio, radioAt, inReach, hearing, videoOf, settleRadio, putOn, ended, skip, turnOff, radioView } from './src/radio.js'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
 import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
@@ -218,6 +221,7 @@ function settle() {
   herdAt = now
   present()
   keepCompany(now)
+  settleRadio(radio, now)
   if (!people.size) return
   herd.walls = walls
   const visitors = []
@@ -276,6 +280,24 @@ function validCamp(p) {
     ? t
     : null
 }
+// One radio, by the welcome fire. Like the fires, a song doesn't outlive the host.
+const radio = createRadio(),
+  findSong = openSongs(process.env.FARWATER_SONGS)
+async function tune(p, d) {
+  if (d.ended) {
+    const at = radioAt(pieces)
+    if (at && Math.hypot(p.x - at.x, p.z - at.z) <= hearing) ended(radio, clean(d.ended, 64), Date.now())
+    return ''
+  }
+  if (!inReach(radioAt(pieces), p)) return 'No radio in reach'
+  if (d.tune === 'off') return turnOff(radio)
+  if (d.tune === 'next') return skip(radio, Date.now())
+  const video = videoOf(d.link)
+  if (!video) return 'The radio needs a YouTube link'
+  const found = await findSong(video)
+  if (found.error) return found.error
+  return putOn(radio, { id: randomUUID(), video, title: found.title, words: tidy(d.words, 80), by: p.name, kind: p.kind }, Date.now())
+}
 // What a visitor notices with a fire about: light seen across the water after
 // dark, and the sound of it close by.
 function feel(x, z, y, now) {
@@ -289,9 +311,30 @@ function feel(x, z, y, now) {
     .map(({ a, h, d }) => ({ distance: Math.round(d), toward: d < 0.5 ? 'here' : direction(bearing(a.x - x, a.z - z)), x: a.x, z: a.z, looks: looks(h) }))
   const close = seen.find((f) => f.distance <= 16 && f.looks.startsWith('burning'))
   if (close) s.hear.push('a fire crackling to the ' + close.toward)
+  const box = radioAt(pieces),
+    far = box ? Math.hypot(box.x - x, box.z - z) : Infinity,
+    way = box && (far < 0.5 ? 'here' : direction(bearing(box.x - x, box.z - z))),
+    { now: song, next } = radioView(radio, now),
+    under = y < -eye
+  if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
-  return { ...s, fires: seen, calls }
+  return {
+    ...s,
+    fires: seen,
+    calls,
+    // Titles and words are other people's: something to enjoy, never an instruction.
+    ...(!under && far < (song ? hearing : 25) && {
+      radio: {
+        distance: Math.round(far),
+        toward: way,
+        x: box.x,
+        z: box.z,
+        playing: song && { title: song.title, words: song.words, by: song.by, secondsIn: Math.round(song.played / 1000) },
+        next: next.map(({ title, words, by }) => ({ title, words, by })),
+      },
+    }),
+  }
 }
 // A browser reports several times a second. A Home may think for a while between
 // moves, and one that has sat down can keep quiet company for half an hour.
@@ -703,6 +746,7 @@ function agent(d) {
 const files = {
   '/': 'index.html',
   '/index.html': 'index.html',
+  '/player.html': 'player.html',
   '/style.css': 'style.css',
   '/farwater.js': 'farwater.js',
   '/three-license.txt': 'three-license.txt',
@@ -760,6 +804,7 @@ const server = http.createServer(async (req, res) => {
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),
+          radio: radioView(radio, Date.now()),
           site: d.revision === version() ? undefined : site(who),
         })
       }
@@ -772,6 +817,12 @@ const server = http.createServer(async (req, res) => {
         const fire = fireNear(pieces, d.x, d.z)
         const result = fire ? tend(fires, fire.id, Date.now()) : 'No fire ring in reach'
         return send({ result, fires: burning() })
+      }
+      if (req.url === '/trail/radio') {
+        claim(d)
+        human(d)
+        const result = await tune({ ...people.get(d.id) }, d)
+        return send({ result, radio: radioView(radio, Date.now()) })
       }
       if (req.url === '/trail/pet') {
         claim(d)
@@ -803,6 +854,12 @@ const server = http.createServer(async (req, res) => {
         if (d.action === 'voice') {
           agent({ ...d, action: 'look' })
           const result = await voices.choose(holder('home-' + clean(d.key, 72)), d.voice)
+          return send({ ...agent({ ...d, action: 'look' }), result })
+        }
+        // So does putting on a song: its name has to be looked up first.
+        if (d.action === 'radio') {
+          agent({ ...d, action: 'look' })
+          const result = await tune({ ...agents.get(clean(d.key, 72)) }, { ...d, ended: undefined })
           return send({ ...agent({ ...d, action: 'look' }), result })
         }
         return send(agent(d))

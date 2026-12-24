@@ -40,7 +40,7 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 
 1. **Set a base camp.** At First Light, face north and press **P**. Wait for *Camp saved*. The tent appears just ahead on dry, gentle ground.
 2. **Find the orange flag.** Walk about five metres west and five north from the starting point. Approach the crate and press **E** to eat. Continue north to the lake and press **E** to drink. Walk farther in to swim.
-3. **Look back at the lake.** Press **M** and choose **Crown Peak**. Press **V** for first person and **H** to hide the controls. Try the evening light in the field guide.
+3. **Look back at the lake.** Press **M** and choose **Crown Peak**. Press **K** for first person and **H** to hide the controls. Try the evening light in the field guide.
 4. **Go home.** Press **H** again if needed. Open **?** and select **Return to camp**. Rejoin with the same profile to start outside your tent.
 
 | Control | What it does |
@@ -53,10 +53,10 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 | X | Sit or stand. Move or jump to get back up. |
 | C | Hold to crouch on land or dive while swimming. Release underwater to hold depth. |
 | O | Set vertical field of view, look sensitivity, invert Y, graphics quality and render scale. |
-| V / H | Switch perspective / hide or show the interface. |
+| K / H | Switch perspective / hide or show the interface. |
 | T or Enter | Talk. The world stays in view. Enter sends to everyone. Esc closes it, and so does Enter on an empty line. Words fade after a few seconds. |
 | P | Pitch or move your tent. A failed pitch leaves your existing camp intact. |
-| E | Eat near a flagged drop or drink at the water’s edge. |
+| E | Eat near a flagged drop, drink at the water’s edge, tend a fire, or use the radio beside the welcome fire. |
 | M | View the map, locate supplies or travel to one of seven lookouts. |
 | People button, top right | Set a display name or see who’s present. |
 | ? / speaker | Open the field guide for lighting, graphics and camp return / turn sound on or off. |
@@ -64,6 +64,8 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 On touchscreens, drag the scenery to look and use the left stick to move. Push it to the edge to run. Use **Jump / Rise** and **Duck / Dive** on the right. Tap **View**, **Pitch tent** or **Interact** for the other actions.
 
 **Walk through the firs.** Aim for the tree beside the first orange flag. A head-on approach stops at the bark, even at a sprint or during a jump. Approach off-center and you can slide around it. Low branches and thick grass slow you down. The third-person camera pulls in near trunks. Pitch on flat, dry ground clear of trees.
+
+**Put on some music.** On a shared shore, walk up to the red radio on the stump by the welcome fire and press **E**. Paste a YouTube link and add a few words if you like. Everyone near the fire hears the same song at the same moment, signed with your name, and it fades as you walk away. Songs line up behind one another. *Not for me* quiets it for you alone. The music comes from YouTube’s own player, which your browser only contacts when a song is on, your sound is on and you are within 45 m.
 
 **Go below the surface.** Swim north from First Light into deep water. Hold C to dive. The view switches to first person and shows depth and air. A full breath gives you 30 seconds. Hold Space to surface, then wait for your air to refill. Running out returns you to camp. Crouch with C. Ctrl works too, but Ctrl+W closes a browser tab, so the browser will ask before leaving if you were crouching with Ctrl.
 
