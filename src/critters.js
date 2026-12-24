@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createSmall, stepSmall, smallView, snackView, toss, burrows } from './smallgame.js'
 import { height, clamp } from './land.js'
 import { chatter, placeSound } from './sound.js'
+import { createGlide } from './glide.js'
 
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })
 function tint(g, color) {
@@ -158,7 +159,8 @@ function marshmallow() {
 }
 export function attachSmall(scene, me, walls, hour) {
   const models = new Map(),
-    treats = new Map()
+    treats = new Map(),
+    glide = createGlide()
   let snacks = []
   let solo = null,
     list = [],
@@ -170,8 +172,8 @@ export function attachSmall(scene, me, walls, hour) {
     start(room) {
       if (!room) solo = createSmall({ hour: hour() })
     },
-    update(next, fallen) {
-      if (next) list = next
+    update(next, fallen, stamp = performance.now()) {
+      if (next) glide.feed(next, stamp)
       if (fallen) snacks = fallen
     },
     // Alone, the marshmallow is yours to toss. In a room, the host throws it.
@@ -187,10 +189,11 @@ export function attachSmall(scene, me, walls, hour) {
       if (solo) {
         solo.walls = walls()
         stepSmall(solo, [{ id: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], [], dt, hour())
-        list = smallView(solo)
+        glide.feed(smallView(solo), performance.now() - solo.left * 1000)
         snacks = snackView(solo)
       }
       const here = new Set()
+      list = glide.list()
       let close = false
       for (const d of list) {
         here.add(d.id)
@@ -202,10 +205,7 @@ export function attachSmall(scene, me, walls, hour) {
           models.set(d.id, m)
           scene.add(m)
         }
-        const k = 1 - Math.exp(-dt * 11)
-        m.position.x += (d.x - m.position.x) * k
-        m.position.z += (d.z - m.position.z) * k
-        m.position.y = d.up > 0 ? m.position.y + (d.y - m.position.y) * k : height(m.position.x, m.position.z)
+        m.position.set(d.x, d.up > 0 ? d.y : height(d.x, d.z), d.z)
         const turn = Math.atan2(Math.sin(d.yaw - m.rotation.y), Math.cos(d.yaw - m.rotation.y))
         m.rotation.y += clamp(turn, -1.5, 1.5) * (1 - Math.exp(-dt * 10))
         const far = Math.hypot(m.position.x - me.x, m.position.z - me.z)

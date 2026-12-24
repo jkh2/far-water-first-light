@@ -7,6 +7,7 @@ import { attachSmall } from './critters.js'
 import { attachDucks } from './flock.js'
 import { attachRadio } from './boombox.js'
 import { nameOf } from './radio.js'
+import { createClock, createTrack } from './glide.js'
 import { creditLine } from './credits.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
@@ -797,6 +798,7 @@ function hud() {
   resources()
 }
 // Local tabs share a trail. The optional host also shares it with connected clients.
+const roomClock = createClock()
 const peers = new Map(),
   bus = new BroadcastChannel('farwater1')
 let online = false,
@@ -811,11 +813,17 @@ function receive(data) {
     tag.append(document.createElement('b'), document.createElement('q'))
     $('labels').append(tag)
     scene.add(avatar, s)
-    item = { avatar, s, tag }
+    // People move as they please. A Home takes long steps, so show the walking.
+    item = { avatar, s, tag, clock: data.moved === undefined ? createClock() : roomClock, track: createTrack(14, data.kind === 'Agent' ? 5.6 : 14), walked: 0 }
     peers.set(data.id, item)
     avatar.position.set(data.x, 0, data.z)
   }
   item.data = data
+  const moved = data.moved ?? performance.now()
+  // In a room the host's own beat sets the clock. Someone sitting still says
+  // nothing new for minutes, and must not be mistaken for a slow connection.
+  if (data.moved === undefined) item.clock.hear(moved, performance.now())
+  item.track.push(moved, data)
   item.at = performance.now()
   const [title, speech] = item.tag.children
   title.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '') + (data.resting ? (data.following ? ' · lost in thought' : ' · resting') : '')
@@ -881,14 +889,15 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, small: little, snacks, ducks: flock, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
+    roomClock.hear(moved, performance.now())
     players.forEach(receive)
     bench.update(site)
-    herd.update(wildlife)
-    dogs.update(pack)
-    small.update(little, snacks)
-    ducks.update(flock)
+    herd.update(wildlife, moved)
+    dogs.update(pack, moved)
+    small.update(little, snacks, moved)
+    ducks.update(flock, moved)
     wild.update(picked)
     setFires(list)
     radio.update(tuned)
@@ -1080,18 +1089,21 @@ function move(dt) {
   cam.rotation.set(tilt, me.yaw, 0)
   cam.updateMatrixWorld()
   for (let p of peers.values()) {
-    let { avatar: o, data: d, tag } = p,
-      k = 1 - Math.exp(-dt * 10),
-      vel = Math.hypot(d.x - o.position.x, d.z - o.position.z)
-    o.position.x += (d.x - o.position.x) * k
-    o.position.z += (d.z - o.position.z) * k
+    const { avatar: o, tag } = p,
+      d = p.track.read(p.clock.then(performance.now())),
+      k = 1 - Math.exp(-dt * 14)
+    o.position.x = d.x
+    o.position.z = d.z
     const floor = height(o.position.x, o.position.z)
-    const targetY = Number.isFinite(d.y)
+    const targetY = Number.isFinite(p.data.y)
       ? Math.max(floor, d.y)
       : Math.max(-1.31, floor)
     o.position.y += (targetY - o.position.y) * k
-    o.rotation.y = Number.isFinite(d.sit) ? d.sit : d.yaw
-    o.stride(t * 9, Math.min(1, vel * 3), d, t)
+    const facing = Number.isFinite(d.sit) ? d.sit : d.yaw
+    o.rotation.y += Math.atan2(Math.sin(facing - o.rotation.y), Math.cos(facing - o.rotation.y)) * k
+    // Feet that keep time with the ground, as your own do.
+    p.walked += d.pace * dt * 2.56
+    o.stride(p.walked, Math.min(1, d.pace / 2.2), d, t)
     const pt = o.position.clone()
     pt.y += 2.13
     pt.project(cam)

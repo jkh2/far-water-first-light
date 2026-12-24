@@ -418,6 +418,7 @@ function present() {
       airborne,
       crouch,
       sit,
+      moved: (p.follow ? p.bodyAt : p.at) - dawn,
       // Still sitting there, but no word or look for a while.
       ...(p.kind === 'Agent' && Date.now() - p.at > quietAfter && { resting: true }),
       ...(p.follow && { following: p.follow.name }),
@@ -845,6 +846,9 @@ const server = http.createServer(async (req, res) => {
         return send({
           players,
           elapsedMs: elapsedMs(),
+          // When the animals last moved, so a screen can draw between one glimpse
+          // and the next.
+          moved: herdAt - dawn,
           wildlife: herdView(herd),
           small: smallView(small),
           snacks: snackView(small),

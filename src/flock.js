@@ -4,6 +4,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { createDucks, stepDucks, ducksView } from './ducks.js'
 import { clamp } from './land.js'
+import { createGlide } from './glide.js'
 import { chatter, placeSound, playOnce } from './sound.js'
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })
 function tint(g, color) {
@@ -89,6 +90,7 @@ export function mallard(kind) {
 }
 export function attachDucks(scene, me, hour) {
   const models = new Map(),
+    glide = createGlide(40),
     rings = [],
     ripple = new T.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2)
   let solo = null,
@@ -110,8 +112,8 @@ export function attachDucks(scene, me, hour) {
     start(room) {
       if (!room) solo = createDucks({ hour: hour() })
     },
-    update(next) {
-      if (next) list = next
+    update(next, stamp = performance.now()) {
+      if (next) glide.feed(next, stamp)
     },
     listen(audio, how) {
       voice ??= chatter(audio, 'sounds/ducks.ogg', 11)
@@ -122,9 +124,10 @@ export function attachDucks(scene, me, hour) {
     draw(dt, t, others) {
       if (solo) {
         stepDucks(solo, others(), dt, hour())
-        list = ducksView(solo)
+        glide.feed(ducksView(solo), performance.now() - solo.left * 1000)
       }
       const here = new Set()
+      list = glide.list()
       let near = Infinity
       const mid = { x: 0, y: 0, z: 0 }
       for (const d of list) {
@@ -137,12 +140,8 @@ export function attachDucks(scene, me, hour) {
           models.set(d.id, m)
           scene.add(m)
         }
-        const was = m.position.y,
-          k = 1 - Math.exp(-dt * 6)
-        if (Math.hypot(d.x - m.position.x, d.z - m.position.z) > 60) m.position.set(d.x, d.y, d.z)
-        m.position.x += (d.x - m.position.x) * k
-        m.position.z += (d.z - m.position.z) * k
-        m.position.y += (d.y - m.position.y) * k
+        const was = m.position.y
+        m.position.set(d.x, d.y, d.z)
         const turn = Math.atan2(Math.sin(d.yaw - m.rotation.y), Math.cos(d.yaw - m.rotation.y))
         m.rotation.y += clamp(turn, -1.2, 1.2) * (1 - Math.exp(-dt * 5))
         m.pose({ ...d, falling: m.position.y < was - 0.002 }, dt, t)
