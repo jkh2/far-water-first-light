@@ -37,6 +37,7 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Who calls at night, when and from where | [src/wild.js](src/wild.js), voiced by [src/voices.js](src/voices.js) and placed around you by [src/air.js](src/air.js). Recordings and their sources are in [src/sounds/](src/sounds/README.md) |
 | The radio: songs, their line and how far they carry | [src/radio.js](src/radio.js), drawn by [src/boombox.js](src/boombox.js), titles from [songs.mjs](songs.mjs). YouTube’s player lives alone in [src/player.html](src/player.html), at `localhost` when the world is at `127.0.0.1`, so its code never runs beside saved keys. Tested in [radio.test.mjs](radio.test.mjs) |
 | Rabbits and squirrels | [src/smallgame.js](src/smallgame.js), drawn by [src/critters.js](src/critters.js), tested in [small.test.mjs](small.test.mjs) |
+| Ducks | [src/ducks.js](src/ducks.js), drawn and heard by [src/flock.js](src/flock.js), tested in [ducks.test.mjs](ducks.test.mjs) |
 | Sound volumes | `sounds` and `loudOf` in [src/settings.js](src/settings.js). Give any new sound a knob |
 | Where wild food grows, and picking it | [src/forage.js](src/forage.js), drawn by [src/thicket.js](src/thicket.js) |
 | How the deer live, keep hours, notice and remember | [src/wildlife.js](src/wildlife.js), their ways between places in [src/trail.js](src/trail.js) and [src/tracks.js](src/tracks.js), [day.test.mjs](day.test.mjs), drawn by [src/herd.js](src/herd.js) and [src/deer.js](src/deer.js), tested in [wildlife.test.mjs](wildlife.test.mjs) |

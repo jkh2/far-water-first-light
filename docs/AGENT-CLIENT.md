@@ -147,6 +147,8 @@ node tools/walkto.mjs Walker -6 134 --softly   # small, unhurried steps; stops w
 
 Rabbits and squirrels appear in the same list within 28 m. Rabbits come out most at dawn and dusk and keep close to their burrows. One that has noticed you is `sitting up, perfectly still`: stop, or it will bolt. Squirrels are about by day, each near its own fir. Crowd one and it goes up and scolds you for it, which you can also `hear`. A moving dog unsettles them more than a careful walker does, so ask yours to `stay` if you want to watch. Toss a marshmallow and sit still, and one may come: a few hops, a long look at you, a few more. None of them can be caught, and they remember nobody.
 
+`mallards` come twice a day, listed as one flock with a `count`: flying in, paddling, dabbling, edging away, or up and gone. You may `hear` them first. Rush them, or let a dog swim at them, and they stay away several minutes.
+
 The host keeps what the herd remembers in a private file beside the camp database with the suffix `.wildlife`. Visitors appear there under names that mean nothing outside that world. Delete the file, or use `forget`, to start again.
 
 ## Walking together

@@ -35,7 +35,7 @@ const random = (w) => (w.seed = (Math.imul(w.seed, 1664525) + 1013904223) >>> 0)
 const between = (w, a, b) => a + (b - a) * random(w)
 
 export function createSmall({ hour = 12, seed = 412 } = {}) {
-  const w = { seed, left: 0, walls: [], seen: new Map(), hour, snacks: [], tossed: 0, fires: [] }
+  const w = { seed, left: 0, walls: [], seen: new Map(), hour, snacks: [], tossed: 0, fires: [], others: [] }
   w.animals = [
     ...burrows.flatMap((home, b) => [0, 1].map((n) => ({ kind: 'rabbit', home, n, id: `rabbit-${b}-${n}` }))),
     ...nests().map((home, n) => ({ kind: 'squirrel', home, n, id: 'squirrel-' + n })),
@@ -328,6 +328,8 @@ export function stepSmall(w, visitors, dogs, dt, hour = w.hour) {
     }
     for (const id of w.seen.keys()) if (!present.has(id)) w.seen.delete(id)
     for (const d of dogs) others.push({ id: d.id, x: d.x, z: d.z, pace: d.pace, ease: 1, dog: true })
+    // The ducks go by the same comings and goings.
+    w.others = others
     w.snacks = w.snacks.filter((s) => (s.left -= tickSeconds) > 0)
     tick(w, others, tickSeconds)
     w.left -= tickSeconds

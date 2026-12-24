@@ -8,14 +8,16 @@ Real animals, recorded by people who sat still for them. The files are unchanged
 | `wolves-fws.ogg` | A pack howling together | U.S. Fish and Wildlife Service | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Wolf_howls.ogg) |
 | `thrush-yosemite.ogg` | A hermit thrush in Yosemite, July 17, 2006 | National Park Service | [Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Hermit_Thrush_Yosemite_National_Park.ogg) |
 
-## Two pieces of our own
+## Pieces of our own
 
-James found the recordings these begin with. Each is combined with other sounds into something new by [tools/sound/mix.py](../../tools/sound/mix.py).
+James found the recordings these begin with. Each is combined with other sounds into something new by the scripts in [tools/sound/](../../tools/sound/).
 
 | File | Made from |
 | --- | --- |
 | `forest-day.ogg` | *Forest Ambience* by audiopapkin (Pixabay), under wind, falling needles and leaves made in code, with the Yosemite thrush far off |
 | `squirrel.ogg` | *Squirrel* by freesound_community (Pixabay), its phrases taken apart and told again as a longer rant, with claws on bark made in code |
+| `ducks.ogg` | *Multiple ducks quacking in pond* by alex_jauk and *Duck* by magiaz (both Pixabay), layered with drips and ripples made in code |
+| `ducks-away.ogg` | *Mallard duck quack, flying away* by freesound_community and *Duck* by magiaz (both Pixabay), with wings and splashing feet made in code |
 
 The Pixabay parts are used under the [Pixabay Content License](https://pixabay.com/service/license-summary/), not the AGPL that covers our code. Play them, change them and share them as part of Farwater. Please don't lift the original recordings out to pass on by themselves. If you made one of these and would like it changed or removed, open an issue and we will.
 

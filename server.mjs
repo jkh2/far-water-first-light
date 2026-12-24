@@ -25,6 +25,7 @@ import {
   forget,
 } from './src/wildlife.js'
 import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView } from './src/smallgame.js'
+import { createDucks, placeDucks, stepDucks, ducksView, ducksSeen } from './src/ducks.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
 // The one thing it asks the internet is the name of a song somebody puts on.
@@ -131,6 +132,7 @@ const herd = createHerd({ known: wild.known, hour: roomHour() })
 const trailId = (owner) =>
   createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
 const small = createSmall({ hour: roomHour() })
+const ducks = createDucks({ hour: roomHour() })
 let watchedAt = Date.now(),
   herdAt = Date.now(),
   memory = JSON.stringify(remembered(herd))
@@ -216,6 +218,9 @@ function runDogs(dt) {
         .filter((a) => a.far < 13)
         .sort((a, b) => a.far - b.far),
     )
+    // Ducks he can see out on the water are worth a long look.
+    const [duck] = ducksView(ducks)
+    if (duck && Math.hypot(duck.x - d.x, duck.z - d.z) < 45) around.push({ id: 'ducks', kind: 'duck', x: duck.x, z: duck.z })
     for (const c of lately(elapsedMs(), d.x, d.z, 12000))
       if (/wol/.test(c.heard)) {
         const a = compass(c.toward)
@@ -242,6 +247,7 @@ function settle() {
   if (now - watchedAt > 120000) {
     placeHerd(herd, roomHour())
     placeSmall(small, roomHour())
+    placeDucks(ducks, roomHour())
   }
   watchedAt = now
   herd.walls = walls
@@ -252,6 +258,7 @@ function settle() {
   stepHerd(herd, visitors, dt, roomHour())
   small.walls = walls
   stepSmall(small, visitors, [...pack].map(([owner, d]) => ({ id: 'dog-' + owner.slice(3, 11), x: d.x, z: d.z, pace: d.pace })), dt, roomHour())
+  stepDucks(ducks, small.others, dt, roomHour())
   runDogs(dt)
 }
 setInterval(settle, 250).unref()
@@ -340,7 +347,7 @@ function feel(x, z, y, now) {
     { now: song, next } = radioView(radio, now),
     under = y < -eye
   if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
-  if (!under) s.hear.push(...scolding(small, x, z))
+  if (!under) s.hear.push(...scolding(small, x, z), ...ducksSeen(ducks, x, z, y).hear)
   if (!under && s.sky === 'under firs' && birdsong(worldTime(elapsedMs()).hour) > 0.2) s.hear.push('birds singing in the firs')
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
@@ -745,7 +752,7 @@ function agent(d) {
     food: food(x, z)
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
-    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : smallSightings(small, id, x, z))].sort((a, b) => a.distance - b.distance),
+    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : [...smallSightings(small, id, x, z), ...ducksSeen(ducks, x, z, p.y).wildlife])].sort((a, b) => a.distance - b.distance),
     dogs: [...pack]
       .map(([owner, d]) => dogSeen(d, x, z, owner === mine))
       .filter((d) => d.distance < 60)
@@ -782,6 +789,8 @@ const files = {
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
   '/sounds/squirrel.ogg': 'sounds/squirrel.ogg',
+  '/sounds/ducks.ogg': 'sounds/ducks.ogg',
+  '/sounds/ducks-away.ogg': 'sounds/ducks-away.ogg',
   '/sounds/forest-day.ogg': 'sounds/forest-day.ogg',
   '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
   '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
@@ -839,6 +848,7 @@ const server = http.createServer(async (req, res) => {
           wildlife: herdView(herd),
           small: smallView(small),
           snacks: snackView(small),
+          ducks: ducksView(ducks),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),

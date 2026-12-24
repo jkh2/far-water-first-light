@@ -140,6 +140,8 @@ A small herd of mule deer lives in the meadow about 100 m south of First Light, 
 
 Press **X** to sit on land or a deck, even above water. Beside a fir you settle with your back against the trunk. Hunger and thirst nearly stop, so you can stay for an evening. Move to stand up.
 
+Mallards fly in to the cove at dawn and again late in the afternoon, and leave when they are ready. Swim gently and they only make room for you.
+
 Rabbits feed near their burrows in the half light. Squirrels keep our hours and have opinions, and one lives in the fir beside the campfire. Go gently, or sit, and they get on with their day around you.
 
 If you would like to be a stranger again, choose **Let the animals forget me** in Settings.

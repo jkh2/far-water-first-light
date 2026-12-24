@@ -273,10 +273,10 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
     assert.equal(sound.headers.get('content-type'), 'audio/ogg')
     assert((await sound.arrayBuffer()).byteLength > 1000)
     assert.equal((await fetch(url + '/sounds/forest-day.ogg')).status, 200)
-    assert.equal((await fetch(url + '/sounds/duck.ogg')).status, 404)
+    assert.equal((await fetch(url + '/sounds/goose.ogg')).status, 404)
     // Nothing else in that folder, or outside it, can be asked for.
     for (const odd of ['..%2fsave.json.day', '../save.json.day', 'save.json.day']) assert.equal((await fetch(url + '/sounds/' + odd)).status, 404)
-    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 5)
+    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 7)
     // Unless this host has one of their own.
     writeFileSync(tmp + '/squirrel.ogg', 'mine')
     assert.equal(await (await fetch(url + '/sounds/squirrel.ogg')).text(), 'mine')

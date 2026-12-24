@@ -176,6 +176,7 @@ export function attachSmall(scene, me, walls, hour) {
     },
     // Alone, the marshmallow is yours to toss. In a room, the host throws it.
     get solo() { return solo },
+    others: () => solo?.others ?? [],
     toss: () => toss(solo, me),
     listen(audio, how) {
       voice ??= chatter(audio)

@@ -53,12 +53,13 @@ export function crackle(audio) {
 // A squirrel giving somebody a piece of its mind: one recorded scolding, said
 // again and again with breaths between and never twice at quite the same pitch.
 // Until it has loaded, or if it can't, the squirrel only looks cross.
-export function chatter(audio, file = 'sounds/squirrel.ogg') {
+export function chatter(audio, file = 'sounds/squirrel.ogg', carries = 2.5) {
   const out = audio.createPanner(),
     gain = audio.createGain()
   out.panningModel = 'HRTF'
   out.distanceModel = 'inverse'
-  out.refDistance = 2.5
+  // Within this many metres it is as loud as it gets.
+  out.refDistance = carries
   out.rolloffFactor = 1.2
   gain.gain.value = 0
   gain.connect(out).connect(audio.destination)
@@ -98,6 +99,31 @@ export function scold(d, whole) {
       d[at + i] = (from[k] + (from[k + 1] - from[k]) * (p - k)) * edge
     }
     at += n + Math.floor(rest * own)
+  }
+}
+// Something that happens once, where it happened. Fetched the first time only.
+const once = new Map()
+export async function playOnce(audio, file, me, at, loud, carries = 6) {
+  try {
+    if (!once.has(file)) once.set(file, fetch(file).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status))).then((b) => audio.decodeAudioData(b)))
+    const src = audio.createBufferSource(),
+      gain = audio.createGain(),
+      out = audio.createPanner(),
+      p = toward(me, at)
+    src.buffer = await once.get(file)
+    out.panningModel = 'HRTF'
+    out.distanceModel = 'inverse'
+    out.refDistance = carries
+    out.rolloffFactor = 1.2
+    out.positionX.value = p.x
+    out.positionY.value = p.y
+    out.positionZ.value = p.z
+    gain.gain.value = loud
+    src.connect(gain).connect(out).connect(audio.destination)
+    src.onended = () => out.disconnect()
+    src.start()
+  } catch {
+    once.delete(file)
   }
 }
 export function placeSound({ out, gain, audio }, me, at, loud) {
