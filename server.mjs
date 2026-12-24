@@ -14,6 +14,7 @@ import { travel } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
+import { createOogles, stepOogles, oogleView, ooglesSeen, stolen } from './src/oogles.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
@@ -230,6 +231,9 @@ function runDogs(dt) {
         const a = compass(c.toward)
         around.unshift({ id: 'wolf', kind: 'wolf', x: d.x + Math.sin(a) * 50, z: d.z - Math.cos(a) * 50 })
       }
+    // He hates them. He won't leave your side while one is close.
+    const [goo] = oogles.list.filter((o) => Math.hypot(o.x - d.x, o.z - d.z) < 14)
+    if (goo) around.unshift({ id: 'oogles', kind: 'wolf', x: goo.x, z: goo.z })
     stepDog(d, friend, around, { walls, fires: rings, floor: surface }, dt)
   }
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
@@ -279,8 +283,21 @@ function settle() {
     dt,
     roomHour(),
   )
+  stepOogles(
+    oogles,
+    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, swimming: p.swimming || p.under })),
+    fireplaces(pieces)
+      .map((a) => ({ x: a.x, z: a.z, reach: reachOf(fires.get(a.id), now) }))
+      .filter((f) => f.reach > 0),
+    dt,
+    worldTime(elapsedMs()),
+    { pieces, walls },
+  )
+  // A person's own screen counts down their torch. A Home's is counted here.
+  for (const p of people.values()) if (p.lightUntil) p.lightUntil -= stolen(oogles.list, p, Math.min(dt, 2))
   runDogs(dt)
 }
+const oogles = createOogles({ seed: Date.now() >>> 0 })
 setInterval(settle, 250).unref()
 function keepMemory() {
   const next = JSON.stringify(remembered(herd))
@@ -377,12 +394,14 @@ function feel(x, z, y, now) {
     { now: song, next } = radioView(radio, now),
     under = y < -eye
   if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
-  if (!under) s.hear.push(...scolding(small, x, z), ...ducksSeen(ducks, x, z, y).hear)
+  const eyes = under ? { oogles: [], hear: [] } : ooglesSeen(oogles, x, z)
+  if (!under) s.hear.push(...scolding(small, x, z), ...ducksSeen(ducks, x, z, y).hear, ...eyes.hear)
   if (!under && s.sky === 'under firs' && birdsong(worldTime(elapsedMs()).hour) > 0.2) s.hear.push('birds singing in the firs')
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
   return {
     ...s,
+    ...(eyes.oogles.length && { oogles: eyes.oogles }),
     fires: seen,
     calls,
     ground: under ? [] : tracksAt(herd, x, z),
@@ -904,6 +923,7 @@ const server = http.createServer(async (req, res) => {
           snacks: snackView(small),
           ducks: ducksView(ducks),
           fish: fishView(fish),
+          oogles: oogleView(oogles),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),

@@ -7,7 +7,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.mjs",
-    "test": "node --test test.mjs wildlife.test.mjs voice.test.mjs company.test.mjs dog.test.mjs instep.test.mjs radio.test.mjs day.test.mjs small.test.mjs ducks.test.mjs glide.test.mjs fish.test.mjs door.test.mjs moon.test.mjs torch.test.mjs"
+    "test": "node --test test.mjs wildlife.test.mjs voice.test.mjs company.test.mjs dog.test.mjs instep.test.mjs radio.test.mjs day.test.mjs small.test.mjs ducks.test.mjs glide.test.mjs fish.test.mjs door.test.mjs moon.test.mjs torch.test.mjs oogle.test.mjs"
   },
   "name": "farwater",
   "version": "0.1.0"

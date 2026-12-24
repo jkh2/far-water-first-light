@@ -15,6 +15,8 @@ import { shelterAt, passing, edge as edgeOf } from './build.js'
 import { knock } from './latch.js'
 import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
+import { attachOogles } from './goo.js'
+import { stolen } from './oogles.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
@@ -274,6 +276,7 @@ const small = attachSmall(scene, me, () => bench.walls, () => clock.read().hour)
 const ducks = attachDucks(scene, me, () => clock.read().hour)
 const fish = attachFish(scene, me, () => clock.read().hour)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
+const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z))
 const radio = attachRadio(scene, me, {
   pieces: () => bench.pieces,
   box: $('player'),
@@ -631,6 +634,7 @@ $('sound').onclick = () => {
     blaze.listen(audio, () => loudOf(prefs, 'hearth'))
     small.listen(audio, () => loudOf(prefs, 'animals'))
     ducks.listen(audio, () => loudOf(prefs, 'animals'))
+    oogles.listen(audio, () => loudOf(prefs, 'animals'))
     outside = openAir(audio, (k) => loudOf(prefs, k))
     voice.listen(audio)
   }
@@ -921,7 +925,7 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     roomClock.hear(moved, performance.now())
     players.forEach(receive)
@@ -931,6 +935,7 @@ async function host() {
     small.update(little, snacks, moved)
     ducks.update(flock, moved)
     fish.update(shoal, moved)
+    oogles.update(eyes, moved)
     wild.update(picked)
     setFires(list)
     radio.update(tuned)
@@ -1034,7 +1039,9 @@ function move(dt) {
   ducks.draw(dt, t, small.others)
   fish.draw(dt, t)
   dogs.draw(dt, t)
+  oogles.draw(dt, t, pitch)
   greens.draw(me.x, me.z, wild.picked, Date.now())
+  if (me.light === 'torch') me.lightUntil -= stolen(oogles.list, me, dt)
   const out = mindLight(me, Date.now())
   if (out) toast(out, 3)
   me.look = pitch
@@ -1043,7 +1050,7 @@ function move(dt) {
     ...[...peers].map(([id, p]) => ({ id, x: p.avatar.position.x, y: p.avatar.position.y, z: p.avatar.position.z, yaw: p.avatar.rotation.y, sit: null, crouch: p.data.crouch, look: p.data.look, light: p.data.light })),
   ]
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t, carrying)
-  lamps.draw(carrying, me)
+  lamps.draw(carrying, me, oogles.hunger(), t)
   outside?.draw(me, clock.read())
   radio.draw(dt, t, sound)
   voice.draw(me)
@@ -1193,6 +1200,7 @@ function draw(now) {
     radio.stamp,
     greens.stamp,
     lamps.stamp,
+    oogles.stamp,
     flicker,
   ].join('|')
 

@@ -132,6 +132,8 @@ At Willow Run the creek is heard to the east. From First Light the lake lies abo
 
 `senses.moon` is the moon: which one belongs to `tonight`, whether it is `up` and `toward` which way, and how much `light` it gives (1 under a high full moon, 0 with none). It runs from full to new and back in eight nights.
 
+`senses.oogles` appears only on the night with no moon: the `distance`, `toward`, `eyes` and `doing` of each pair of eyes near you. A flashlight pointed at one freezes it. Fire and torches make it back off, and they never come indoors. Yellow eyes drink light; red ones run when nobody is looking. They harm nobody.
+
 `senses.fires` lists fires nearby, and lit ones you could see across the land after dark: `distance`, `toward`, position, how each `looks` (`burning bright`, `burning low`, `embers`, `cold`), and its `reach`: how many metres its light carries, more with every armful of wood. Close to a lit one, `hear` includes the crackling. `tend` lights or feeds a fire within 2.4 m, and `sit` beside one turns you to face it.
 
 ## Wild food
