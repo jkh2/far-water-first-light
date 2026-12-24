@@ -237,12 +237,13 @@ test('Comfort controls persist, scale motion, invert pitch, and reset without to
     invert: true,
     high: false,
   })
-  assert.deepEqual(settings.sound, { all: 100, wind: 0, streams: 100, animals: 150, hearth: 100, radio: 140, voices: 100 })
+  assert.deepEqual(settings.sound, { all: 100, wind: 0, streams: 25, animals: 150, hearth: 25, radio: 140, voices: 100 })
   assert.equal(loudOf(settings, 'wind'), 0)
-  assert.equal(loudOf(settings, 'streams'), 1)
+  assert.equal(loudOf(settings, 'voices'), 1)
+  assert.deepEqual(preferences().sound, { all: 100, wind: 25, streams: 25, animals: 100, hearth: 25, radio: 100, voices: 100 })
   for (const k of ['wind', 'streams', 'animals', 'hearth', 'radio', 'voices']) assert.equal(loudOf(preferences({ sound: { all: 0 } }), k), 0, 'one knob for everything')
   assert(loudOf(preferences({ sound: { wind: 50 } }), 'wind') < 0.5)
-  assert.deepEqual(preferences({ fov: 70 }).sound, preferences().sound, 'older saves start at full')
+  assert.deepEqual(preferences({ fov: 70 }).sound, preferences().sound, 'older saves start where new ones do')
   assert.deepEqual(preferences(JSON.parse(JSON.stringify(settings))), settings)
   assert.deepEqual(lookDelta(100, 100, settings), [-0.25, 0.2])
   assert.deepEqual(lookDelta(100, 100, preferences()), [-0.5, -0.4])
