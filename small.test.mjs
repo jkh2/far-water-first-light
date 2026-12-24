@@ -2,13 +2,14 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { height } from './src/land.js'
 import { trunkBeside } from './src/contact.js'
 import { elapsedAt } from './src/clock.js'
 import { models } from './src/critters.js'
 import { birdsong } from './src/birdsong.js'
+import { credits, creditLine } from './src/credits.js'
 import { scold, tirade } from './src/sound.js'
 import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView, nests, burrows } from './src/smallgame.js'
 const run = (w, seconds, hour, { visitors = [], dogs = [], each = () => {} } = {}) => {
@@ -203,6 +204,17 @@ test('Birds sing most at first light and not at all in the dark', () => {
   assert(birdsong(6.5) > birdsong(13) && birdsong(13) > 0.3)
   for (const h of [0, 3, 21, 23]) assert.equal(birdsong(h), 0)
 })
+test('Every recording we ship is credited, and a host’s own takes its place', () => {
+  const ours = JSON.parse(readFileSync(new URL('./src/sounds/credits.json', import.meta.url), 'utf8')),
+    shipped = readdirSync(new URL('./src/sounds/', import.meta.url)).filter((f) => /\.(mp3|ogg|wav)$/.test(f))
+  assert.deepEqual(ours.map((c) => c.file).sort(), shipped.sort())
+  for (const c of ours) assert(c.title && c.by && c.from)
+  const mine = { file: 'squirrel-chatter.wav', what: 'Squirrel', title: 'Mine', by: 'Me', from: 'here' },
+    all = credits(ours, [mine])
+  assert.equal(all.length, ours.length)
+  assert.equal(all.filter((c) => c.file === mine.file)[0], mine)
+  assert.equal(creditLine(mine), 'Squirrel: “Mine” by Me (here)')
+})
 test('No dog ever catches one, however fast he comes', () => {
   for (const id of ['rabbit-1-0', 'squirrel-0', 'squirrel-3'])
     for (let k = 0; k < 8; k++) {
@@ -263,6 +275,7 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
     assert.equal((await fetch(url + '/sounds/forest-day.ogg')).status, 404)
     // Nothing else in that folder, or outside it, can be asked for.
     for (const odd of ['..%2fsave.json.day', '../save.json.day', 'save.json.day']) assert.equal((await fetch(url + '/sounds/' + odd)).status, 404)
+    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 4)
     // Unless this host has one of their own.
     writeFileSync(tmp + '/squirrel-chatter.wav', 'mine')
     assert.equal(await (await fetch(url + '/sounds/squirrel-chatter.wav')).text(), 'mine')

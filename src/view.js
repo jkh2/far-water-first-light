@@ -6,6 +6,7 @@ import { drawTracks } from './tracks.js'
 import { attachSmall } from './critters.js'
 import { attachRadio } from './boombox.js'
 import { nameOf } from './radio.js'
+import { creditLine } from './credits.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing } from './build.js'
 import { workshop } from './workshop.js'
@@ -408,6 +409,17 @@ function interact() {
     me.thirst = 100
     toast('Fresh water · Thirst quenched', 2)
   } else toast('Look for berries, an orange flag or the water’s edge', 3)
+}
+$('thanks').ontoggle = async () => {
+  if (!$('thanks').open || $('creditList').children.length) return
+  try {
+    const list = await (await fetch('sounds/credits.json')).json()
+    $('creditList').append(
+      ...[...list.map(creditLine), 'Radio: whoever each song is by, through YouTube’s own player', 'Wind, water, owls and the fire: made in code for Farwater'].map((t) => Object.assign(document.createElement('li'), { textContent: t })),
+    )
+  } catch {
+    $('thanks').open = false
+  }
 }
 async function share() {
   // Looking right at a dog beside you, there is only one person it could be for.

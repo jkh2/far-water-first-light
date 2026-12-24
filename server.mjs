@@ -37,6 +37,7 @@ import { worldTime, sunlight } from './src/clock.js'
 import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
 import { birdsong } from './src/birdsong.js'
+import { credits } from './src/credits.js'
 import { senses, bearing, direction } from './src/senses.js'
 import { openVoices } from './voice.mjs'
 import { openSongs, tidy } from './songs.mjs'
@@ -918,6 +919,12 @@ const server = http.createServer(async (req, res) => {
       if (!clip) return send({}, 404)
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' })
       return res.end(clip)
+    }
+    // Whose sounds these are: the ones we ship, and any this host has added.
+    if (req.url === '/sounds/credits.json') {
+      const read = (f) => JSON.parse(readFileSync(f, 'utf8'))
+      const theirs = ownSounds && existsSync(ownSounds + '/credits.json') ? read(ownSounds + '/credits.json') : []
+      return send(credits(read(new URL('./dist/sounds/credits.json', import.meta.url)), theirs.filter((c) => hasOwn(c.file))))
     }
     const own = req.url.startsWith('/sounds/') && hasOwn(req.url.slice(8)) && req.url.slice(8)
     if (!own && !Object.hasOwn(files, req.url)) return send({}, 404)
