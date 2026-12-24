@@ -599,7 +599,7 @@ dialog.adjust::backdrop {
   bottom: 3.5vh;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, 96vw);
+  width: min(780px, 96vw);
   padding: 14px;
   background: linear-gradient(160deg, #112b2ff5, #132223ee);
   border: 1px solid #f5dcb477;

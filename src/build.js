@@ -12,6 +12,8 @@ export const parts = [
   'roof',
   'sign',
   'fire',
+  'door',
+  'glass',
 ]
 export const names = [
   'Cedar deck',
@@ -22,6 +24,8 @@ export const names = [
   'Gable roof',
   'Signpost',
   'Campfire',
+  'Timber door',
+  'Window glass',
 ]
 export const sides = ['North', 'East', 'South', 'West']
 export const offsets = [
@@ -91,20 +95,75 @@ export function edge(a) {
   const [u, v] = offsets[a.side]
   return [a.x + u * 1.5, a.z + v * 1.5]
 }
-const onEdge = (a) => !['deck', 'roof', 'sign', 'fire'].includes(a.kind)
+// A door hangs in a doorway and glass sits in a window. Neither stands alone.
+const frames = { door: 'doorway', glass: 'window' }
+const onEdge = (a) => !['deck', 'roof', 'sign', 'fire', 'door', 'glass'].includes(a.kind)
+// The same edge can be named from the square on either side of it.
+const sameEdge = (a, b) => {
+  const [x, z] = edge(a),
+    [u, v] = edge(b)
+  return x === u && z === v
+}
+const fitted = (list, frame) => list.find((b) => frames[b.kind] === frame.kind && sameEdge(b, frame))
+// The empty doorway or window a new door or pane would go in: the edge that was
+// asked for, or else whichever one is nearest to where this visitor is looking.
+function opening(list, a, p) {
+  const free = list.filter((b) => b.kind === frames[a.kind] && !fitted(list, b)),
+    asked = free.find((b) => sameEdge(a, b))
+  if (asked) return asked
+  const x = p.x - 1.2 * Math.sin(p.yaw || 0),
+    z = p.z - 1.2 * Math.cos(p.yaw || 0),
+    far = (b) => Math.hypot(edge(b)[0] - x, edge(b)[1] - z)
+  return free.filter((b) => far(b) < 3).sort((b, c) => far(b) - far(c))[0]
+}
+// The nearest door in arm's reach. Someone with a screen means the one they face.
+export const doorReach = 2.4
+export function doorNear(list, p, facing = false) {
+  let best = null,
+    near = doorReach
+  for (const a of list) {
+    if (a.kind !== 'door') continue
+    const [x, z] = edge(a),
+      d = Math.hypot(x - p.x, z - p.z),
+      ahead = ((p.x - x) * Math.sin(p.yaw) + (p.z - z) * Math.cos(p.yaw)) / (d || 1)
+    if (d > near || (facing && ahead < 0.55)) continue
+    best = a
+    near = d
+  }
+  return best
+}
+// Anyone may open a door; only people can. It swings away from whoever opens it,
+// and never shuts on anybody. `open` is 0 for latched, or the way it swung.
+export function swing(list, p, others = [], id) {
+  const a = id ? list.find((b) => b.kind === 'door' && b.id === id) : doorNear(list, p)
+  if (!a) return { error: 'No door in reach' }
+  const [x, z] = edge(a),
+    [u, v] = offsets[a.side]
+  // A little grace for a step taken while the message was on its way.
+  if (Math.hypot(x - p.x, z - p.z) > doorReach + 0.8) return { error: 'No door in reach' }
+  const shut = { ...a, open: 0 }
+  if (a.open) {
+    if (nearWall(shut, p)) return { error: 'Step clear of the door first' }
+    const inside = others.find((o) => nearWall(shut, o))
+    if (inside) return { error: `${inside.name || 'Someone'} is in the doorway` }
+  }
+  const outside = (p.x - x) * u + (p.z - z) * v > 0
+  const next = a.open ? shut : { ...a, open: outside ? 1 : -1 }
+  return { list: list.map((b) => (b === a ? next : b)), result: next.open ? 'Door open' : 'Door latched' }
+}
 export function barriers(list) {
   const result = [],
     radio = radioAt(list)
   if (radio) result.push({ x: radio.x, z: radio.z, w: 0.27, d: 0.27, bottom: radio.y, top: radio.y + 0.75 })
   for (const a of list) {
-    if (!onEdge(a)) continue
+    if (!onEdge(a) && (a.kind !== 'door' || a.open)) continue
     const [x, z] = edge(a)
     for (const [offset, half] of a.kind === 'doorway'
       ? [
           [-1.1, 0.4],
           [1.1, 0.4],
         ]
-      : [[0, 1.5]]) {
+      : [[0, a.kind === 'door' ? 0.7 : 1.5]]) {
       const horizontal = a.side % 2 === 0
       result.push({
         x: x + (horizontal ? offset : 0),
@@ -209,8 +268,19 @@ export function plan(list, request, p, visitors = []) {
     }
     if ([p, ...visitors].some((v) => Math.hypot(v.x - x, v.z - z) < 0.5))
       return fail('Move away from this spot')
+  } else if (frames[kind]) {
+    const frame = opening(list, a, p)
+    if (!frame)
+      return {
+        error: kind === 'door' ? 'A door hangs in a doorway · Stand by an empty one' : 'Glass goes in a window · Stand by an empty one',
+      }
+    Object.assign(a, { x: frame.x, z: frame.z, side: frame.side, y: frame.y })
+    if (kind === 'door') {
+      a.open = 0
+      if ([p, ...visitors].some((other) => nearWall(a, other))) return fail('Move away from this doorway')
+    }
   } else {
-    if (!deck) return fail('Place a deck here first')
+    if (!deck) return fail(`${kind === 'roof' ? 'A roof stands' : 'Walls stand'} on a deck · Press 1 and lay one here`)
     if (kind === 'roof') {
       if (list.some((b) => b.kind === 'roof' && at(b, x, z)))
         return fail('Roof already here')
@@ -234,6 +304,8 @@ export function change(list, cmd, p, visitors, owner) {
       return { error: 'Plans changed · check before undoing' }
     if (a.kind === 'deck' && list.some((b) => b !== a && at(b, a.x, a.z)))
       return { error: 'Another piece depends on this deck' }
+    const held = Object.values(frames).includes(a.kind) && fitted(list, a)
+    if (held) return { error: held.kind === 'door' ? 'A door hangs here' : 'There is glass in this window' }
     if (
       a.kind === 'deck' &&
       visitors.some(

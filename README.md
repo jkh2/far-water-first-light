@@ -83,7 +83,9 @@ Take the north path from First Light. You’ll pass a sign and come to the welco
 | Key | In build mode |
 | --- | --- |
 | B | Open or put away the tools. |
-| 1–8 | Cedar deck, timber wall, window frame, open doorway, lantern rail, gable roof, signpost, campfire. |
+| 1–9, 0 | Cedar deck, timber wall, window frame, open doorway, lantern rail, gable roof, signpost, campfire, timber door, window glass. |
+| 9 | Hang a door in an empty doorway. It finds the one you are looking at. Put your tools away, face it and press **E** to open or latch it. Anyone may open a door. Animals can’t, and it never shuts on a friend or a dog. |
+| 0 | Set glass in an empty window. |
 | 7, then F | Write a sign of up to 240 characters. Enter raises it on dry ground or a deck. Your name and the day stay with your words, and only you can take it down. |
 | Q | Switch between the square ahead and the one at your feet. |
 | R | Rotate a quarter turn. North, East, South and West select the edge for a wall or rail. |

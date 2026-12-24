@@ -13,6 +13,8 @@ import {
   sides,
   overlapsTent,
   maxPieces,
+  swing,
+  doorNear,
 } from './build.js'
 const $ = (id) => document.getElementById(id)
 const icons = [
@@ -24,8 +26,10 @@ const icons = [
   'M2 15 16 4 30 15M6 12v15M26 12v15M5 14h22M16 4v10M6 21l7-7M26 21l-7-7',
   'M4 5h24v12H4Z M16 17v11 M8 9h16 M8 13h10',
   'M16 4c1 6 7 8 7 14a7 7 0 0 1-14 0c0-4 3-5 4-9 2 2 2 4 2 6 2-2 2-7 1-11Z M5 28h22 M8 25l16 3 M24 25 8 28',
+  'M8 28V4h16v24M4 28h24M13 4v24M18.5 4v24M8 9h16M8 23h16M21 17v-2',
+  'M4 5h24v22H4Z M16 5v22M4 16h24M7 13l5-5M19 24l6-6',
 ]
-export function workshop(scene, me, profile, guests, toast) {
+export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
   const key = 'farwater.structures.1'
   const authKey = 'farwater.builder.1:' + profile
   let builder = localStorage.getItem(authKey)
@@ -63,7 +67,7 @@ export function workshop(scene, me, profile, guests, toast) {
         const m = timber(a)
         scene.add(m)
         built.set(a.id, m)
-      }
+      } else if (built.get(a.id).hang?.(a.open)) heard(a)
     stamp++
     signature = ''
   }
@@ -170,6 +174,34 @@ export function workshop(scene, me, profile, guests, toast) {
       draw()
     }
   }
+  // Open or latch the door in front of you. The host has the last word.
+  async function useDoor({ id }) {
+    try {
+      let result
+      if (mode === 'host') {
+        const response = await fetch('/trail/door', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ...me, builder, door: id }),
+        })
+        if (!response.ok) throw Error()
+        const reply = await response.json()
+        update(reply.site)
+        result = reply.result
+      } else {
+        const write = () => {
+          const next = swing(local(), me, guests(), id)
+          if (next.list) localStorage.setItem(key, JSON.stringify(onlySaved(next.list)))
+          reload()
+          return next.error ?? next.result
+        }
+        result = navigator.locks ? await navigator.locks.request(key, write) : write()
+      }
+      toast(result, 1.2)
+    } catch {
+      toast('Check the room connection and try again', 2)
+    }
+  }
   function keyDown(k) {
     if (k === 'b') {
       toggle()
@@ -188,7 +220,7 @@ export function workshop(scene, me, profile, guests, toast) {
       else apply()
     }
     else if (k === 'z') apply(true)
-    else if (/^[1-8]$/.test(k)) choice = Number(k) - 1
+    else if (/^[0-9]$/.test(k)) choice = (Number(k) + 9) % 10
     else return false
     draw()
     return true
@@ -205,18 +237,24 @@ export function workshop(scene, me, profile, guests, toast) {
     const b = document.createElement('button')
     b.innerHTML =
       '<b>' +
-      (i + 1) +
+      ((i + 1) % 10) +
       '</b><svg viewBox="0 0 32 32"><path d="' +
       icons[i] +
       '"/></svg>' +
       name
-    b.onclick = () => keyDown(String(i + 1))
+    b.onclick = () => keyDown(String((i + 1) % 10))
     $('cuts').append(b)
   })
   for (const b of $('workshop').querySelectorAll('[data-key]'))
     b.onclick = () => keyDown(b.dataset.key)
   return {
     draw,
+    useDoor,
+    door: () => doorNear(pieces, me, true),
+    // Doors take a moment to swing.
+    turn: (dt) => {
+      for (const m of built.values()) m.turn?.(dt)
+    },
     keyDown,
     close: () => toggle(false),
     builder,

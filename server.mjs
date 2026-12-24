@@ -8,6 +8,7 @@ import {
   findDeck,
   overlapsTent,
   signsNear,
+  swing,
 } from './src/build.js'
 import { travel } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
@@ -301,19 +302,29 @@ function version() {
 function site(owner) {
   return { revision: version(), pieces: publicPlan(pieces, owner) }
 }
+function raise(list) {
+  writeFileSync(buildFile + '.tmp', JSON.stringify(onlySaved(list)), {
+    mode: 0o600,
+  })
+  renameSync(buildFile + '.tmp', buildFile)
+  pieces = list
+  revision = randomUUID()
+  walls = barriers(pieces)
+}
+// Nobody shuts a door on a friend, or on a friend's dog.
+function useDoor(p, door) {
+  const others = [...present().filter((o) => o.id !== p.id), ...pack.values()]
+  const { list, result, error } = swing(pieces, p, others, door)
+  if (list) raise(list)
+  return error ?? result
+}
 function building(cmd, p, owner, preview = false) {
   const guests = present().filter((o) => o.id !== p.id)
   for (const t of camps.values()) if (t) guests.push({ tent: t })
   if (preview) return plan(pieces, cmd, p, guests)
   const update = change(pieces, cmd, p, guests, owner)
   if (update.error) return { error: update.error }
-  writeFileSync(buildFile + '.tmp', JSON.stringify(onlySaved(update.list)), {
-    mode: 0o600,
-  })
-  renameSync(buildFile + '.tmp', buildFile)
-  pieces = update.list
-  revision = randomUUID()
-  walls = barriers(pieces)
+  raise(update.list)
   return { result: update.result }
 }
 function validCamp(p) {
@@ -533,6 +544,9 @@ function agent(d) {
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
+      case 'door':
+        result = useDoor(p)
+        break
       case 'tend': {
         const fire = fireNear(pieces, p.x, p.z)
         result = fire ? tend(fires, fire.id, now) : 'No fire ring in reach'
@@ -913,6 +927,12 @@ const server = http.createServer(async (req, res) => {
         human(d)
         const plant = pick(picked, d.x, d.z, Date.now(), clean(d.plant, 60))
         return send({ plant: plant?.kind ?? null, picked: [...picked.keys()] })
+      }
+      if (req.url === '/trail/door') {
+        const who = claim(d)
+        human(d)
+        const visitor = { ...people.get(d.id), id: d.id }
+        return send({ result: useDoor(visitor, clean(d.door, 60)), site: site(who) })
       }
       if (req.url === '/trail/build') {
         const who = claim(d)

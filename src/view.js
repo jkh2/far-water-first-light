@@ -11,7 +11,8 @@ import { nameOf } from './radio.js'
 import { createClock, createTrack } from './glide.js'
 import { creditLine } from './credits.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
-import { shelterAt, passing } from './build.js'
+import { shelterAt, passing, edge as edgeOf } from './build.js'
+import { knock } from './latch.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
@@ -254,6 +255,15 @@ const bench = workshop(
   profile,
   () => Array.from(peers.values(), (item) => item.data),
   toast,
+  // Someone opened or latched a door. It carries about as far as a knock would.
+  (door) => {
+    if (!sound || !audio) return
+    const [x, z] = edgeOf(door),
+      d = Math.hypot(x - me.x, z - me.z)
+    if (d > 45) return
+    const across = ((x - me.x) * Math.cos(me.yaw) - (z - me.z) * Math.sin(me.yaw)) / Math.max(1.5, d)
+    knock(audio, door.open, { gain: (0.6 * (prefs.sound.all / 100) ** 1.6) / (1 + (d / 4) ** 2), side: 0.7 * across })
+  },
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read().hour)
 drawTracks(scene)
@@ -272,7 +282,8 @@ const radio = attachRadio(scene, me, {
 })
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
-let plant = null,
+let gate = null,
+  plant = null,
   ring = null,
   flicker = 0
 const fires = new Map(),
@@ -325,12 +336,15 @@ function resources() {
   for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
   plant = me.under || me.airborne ? null : ripeNear(wild.picked, me.x, me.z, arm, Date.now())[0]
   ring = me.under || me.airborne ? null : fireNear(bench.pieces, me.x, me.z)
+  gate = me.under || me.airborne ? null : bench.door()
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
   if (performance.now() > timer)
     show(
       'notice',
       me.under
         ? ''
+        : gate
+          ? 'E  ·  ' + (gate.open ? 'Close the door' : 'Open the door')
         : box
           ? 'E  ·  Eat provisions'
           : plant
@@ -396,7 +410,9 @@ async function gather({ id, kind }) {
 function interact() {
   if (me.under || me.airborne) return
   resources()
-  if (box) {
+  if (gate) {
+    bench.useDoor(gate)
+  } else if (box) {
     me.hunger = 100
     eaten[box.id] = Date.now()
     save()
@@ -998,6 +1014,7 @@ function move(dt) {
     }
   }
   bench.draw()
+  bench.turn(dt)
   herd.draw(dt, t)
   small.draw(dt, t)
   ducks.draw(dt, t, small.others)
