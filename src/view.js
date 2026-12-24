@@ -5,6 +5,7 @@ import { attachDogs } from './dogs.js'
 import { drawTracks } from './tracks.js'
 import { attachSmall } from './critters.js'
 import { attachDucks } from './flock.js'
+import { attachFish } from './shoal.js'
 import { attachRadio } from './boombox.js'
 import { nameOf } from './radio.js'
 import { createClock, createTrack } from './glide.js'
@@ -258,6 +259,7 @@ const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read(
 drawTracks(scene)
 const small = attachSmall(scene, me, () => bench.walls, () => clock.read().hour)
 const ducks = attachDucks(scene, me, () => clock.read().hour)
+const fish = attachFish(scene, me, () => clock.read().hour)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
 const radio = attachRadio(scene, me, {
   pieces: () => bench.pieces,
@@ -889,7 +891,7 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     roomClock.hear(moved, performance.now())
     players.forEach(receive)
@@ -898,6 +900,7 @@ async function host() {
     dogs.update(pack, moved)
     small.update(little, snacks, moved)
     ducks.update(flock, moved)
+    fish.update(shoal, moved)
     wild.update(picked)
     setFires(list)
     radio.update(tuned)
@@ -913,6 +916,7 @@ async function connect() {
   herd.start(room)
   small.start(room)
   ducks.start(room)
+  fish.start(room)
   wild.start(room)
   if (room) host()
 }
@@ -997,6 +1001,7 @@ function move(dt) {
   herd.draw(dt, t)
   small.draw(dt, t)
   ducks.draw(dt, t, small.others)
+  fish.draw(dt, t)
   dogs.draw(dt, t)
   greens.draw(me.x, me.z, wild.picked, Date.now())
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
@@ -1144,6 +1149,7 @@ function draw(now) {
     herd.stamp,
     small.stamp,
     ducks.stamp,
+    fish.stamp,
     dogs.stamp,
     radio.stamp,
     greens.stamp,

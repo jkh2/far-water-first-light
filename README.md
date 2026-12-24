@@ -142,6 +142,8 @@ Press **X** to sit on land or a deck, even above water. Beside a fir you settle 
 
 Mallards fly in to the cove at dawn and again late in the afternoon, and leave when they are ready. Swim gently and they only make room for you.
 
+Under the water off First Light there are fish: clouds of minnows, a company of bluegills, carp nosing along the bottom, catfish under a sunken log and two bass in the weeds who think well of themselves. Dive with **C**, then stop moving for a few seconds. The bluegills are curious. From shore, toward evening, watch for rings.
+
 Rabbits feed near their burrows in the half light. Squirrels keep our hours and have opinions, and one lives in the fir beside the campfire. Go gently, or sit, and they get on with their day around you.
 
 If you would like to be a stranger again, choose **Let the animals forget me** in Settings.

@@ -196,3 +196,40 @@ void main(){
     'wp=position+vec3(cameraPosition.x,0.,cameraPosition.z)',
   ),
 )
+// Fish, and the log they lie under. Bent along its length by its own swimming.
+export const fishSkin = shader(
+  `
+varying vec3 norm,tint;
+void main(){
+ vec3 n=normalize(norm);if(!gl_FrontFacing)n=-n;
+ vec3 l=normalize(vec3(sun.x*.6,.93,sun.z*.6)),v=normalize(cameraPosition-wp);
+ float lit=.5+.5*dot(n,l);
+ float sheen=pow(max(0.,dot(reflect(-l,n),v)),14.);
+ vec3 c=tint*(vec3(.5,.58,.62)+vec3(1.,.95,.82)*lit*lit)+sheen*.28;
+ gl_FragColor=vec4(mist(c,wp),1.);
+}`,
+  `attribute vec3 tone;attribute vec2 swim;varying vec3 wp,norm,tint;void main(){
+ vec3 p=position,n=normal;mat4 m=modelMatrix;
+ #ifdef USE_INSTANCING
+ float back=clamp(p.z+.5,0.,1.);
+ float bend=swim.y*(.12+back*back*1.5);
+ float wave=swim.x-p.z*4.6;
+ p.x+=sin(wave)*bend;
+ n.z+=n.x*cos(wave)*4.6*bend;
+ m=modelMatrix*instanceMatrix;
+ #endif
+ tint=tone;norm=mat3(m)*n;
+ vec4 w=m*vec4(p,1.);wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+)
+export const pondweed = shader(
+  `
+varying vec3 tint;varying float up;
+void main(){gl_FragColor=vec4(mist(tint*(.75+.75*up),wp),1.);}`,
+  `uniform float time;attribute vec3 tone;varying vec3 wp,tint;varying float up;void main(){
+ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
+ up=position.y;tint=tone;
+ float reach=up*up*length(instanceMatrix[1].xyz)*.16;
+ w.x+=reach*(sin(time*.7+w.x*.5+w.z*.3+up*1.4)+.6);
+ w.z+=reach*cos(time*.55+w.z*.6+up);
+ wp=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
+)

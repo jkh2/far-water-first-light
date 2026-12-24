@@ -149,6 +149,8 @@ Rabbits and squirrels appear in the same list within 28 m. Rabbits come out most
 
 `mallards` come twice a day, listed as one flock with a `count`: flying in, paddling, dabbling, edging away, or up and gone. You may `hear` them first. Rush them, or let a dog swim at them, and they stay away several minutes.
 
+Beneath the surface, within 16 m: `minnows`, `bluegills` (one company, with a `count`), `largemouth bass`, `carp` and `catfish`, each with how far `below` your eyes it is. Fish mind how fast you come. `dive`, then `look` for a few seconds without moving, and the bluegills come to you. Catfish lie under a sunken log about 45 m north of First Light by day and prowl at night. From above you may see only a `fish` rising: a ring on the water.
+
 The host keeps what the herd remembers in a private file beside the camp database with the suffix `.wildlife`. Visitors appear there under names that mean nothing outside that world. Delete the file, or use `forget`, to start again.
 
 ## Walking together

@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { createDucks, stepDucks, ducksView } from './ducks.js'
 import { clamp } from './land.js'
 import { createGlide } from './glide.js'
+import { createRings } from './ripple.js'
 import { chatter, placeSound, playOnce } from './sound.js'
 const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 })
 function tint(g, color) {
@@ -91,8 +92,7 @@ export function mallard(kind) {
 export function attachDucks(scene, me, hour) {
   const models = new Map(),
     glide = createGlide(40),
-    rings = [],
-    ripple = new T.RingGeometry(0.85, 1, 40).rotateX(-Math.PI / 2)
+    rings = createRings(scene)
   let solo = null,
     list = [],
     stamp = 0,
@@ -100,14 +100,7 @@ export function attachDucks(scene, me, hour) {
     ears = null,
     loud = () => 1,
     up = false
-  function ring(x, z, size, life) {
-    const m = new T.Mesh(ripple, new T.MeshBasicMaterial({ color: 0xe8f6f4, transparent: true, opacity: 0.5, depthWrite: false }))
-    m.position.set(x, 0.03, z)
-    m.renderOrder = 2
-    m.layers.set(1)
-    scene.add(m)
-    rings.push({ m, age: 0, size, life })
-  }
+  const ring = rings.add
   return {
     start(room) {
       if (!room) solo = createDucks({ hour: hour() })
@@ -160,18 +153,7 @@ export function attachDucks(scene, me, hour) {
           m.traverse((o) => o.geometry?.dispose())
           models.delete(id)
         }
-      for (let i = rings.length - 1; i >= 0; i--) {
-        const r = rings[i],
-          k = (r.age += dt) / r.life
-        if (k >= 1) {
-          scene.remove(r.m)
-          r.m.material.dispose()
-          rings.splice(i, 1)
-        } else {
-          r.m.scale.setScalar(0.15 + r.size * k)
-          r.m.material.opacity = 0.42 * (1 - k)
-        }
-      }
+      rings.draw(dt)
       // Going up all at once, they say so.
       const rising = list.filter((d) => d.mood === 'flying').length > 2 && mid.y < 3 && list.some((d) => d.mood !== 'landing' && d.y < 1.5 && d.pace > 2)
       if (rising && !up && models.size && ears?.state === 'running' && list.every((d) => d.mood === 'flying')) playOnce(ears, 'sounds/ducks-away.ogg', me, mid, 0.9 * loud(), 14)

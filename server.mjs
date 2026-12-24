@@ -26,6 +26,7 @@ import {
 } from './src/wildlife.js'
 import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView } from './src/smallgame.js'
 import { createDucks, placeDucks, stepDucks, ducksView, ducksSeen } from './src/ducks.js'
+import { createFish, placeFish, stepFish, fishView, fishSeen } from './src/fish.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
 // The one thing it asks the internet is the name of a song somebody puts on.
@@ -133,6 +134,7 @@ const trailId = (owner) =>
   createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
 const small = createSmall({ hour: roomHour() })
 const ducks = createDucks({ hour: roomHour() })
+const fish = createFish({ hour: roomHour() })
 let watchedAt = Date.now(),
   herdAt = Date.now(),
   memory = JSON.stringify(remembered(herd))
@@ -248,6 +250,7 @@ function settle() {
     placeHerd(herd, roomHour())
     placeSmall(small, roomHour())
     placeDucks(ducks, roomHour())
+    placeFish(fish, roomHour())
   }
   watchedAt = now
   herd.walls = walls
@@ -259,6 +262,15 @@ function settle() {
   small.walls = walls
   stepSmall(small, visitors, [...pack].map(([owner, d]) => ({ id: 'dog-' + owner.slice(3, 11), x: d.x, z: d.z, pace: d.pace })), dt, roomHour())
   stepDucks(ducks, small.others, dt, roomHour())
+  stepFish(
+    fish,
+    [
+      ...[...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: Number.isFinite(p.y) ? p.y : Math.max(-1.31, height(p.x, p.z)) })),
+      ...[...pack].map(([owner, d]) => ({ id: 'dog-' + owner.slice(3, 11), x: d.x, z: d.z, y: 0, dog: true })),
+    ],
+    dt,
+    roomHour(),
+  )
   runDogs(dt)
 }
 setInterval(settle, 250).unref()
@@ -753,7 +765,7 @@ function agent(d) {
     food: food(x, z)
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
-    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : [...smallSightings(small, id, x, z), ...ducksSeen(ducks, x, z, p.y).wildlife])].sort((a, b) => a.distance - b.distance),
+    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : [...smallSightings(small, id, x, z), ...ducksSeen(ducks, x, z, p.y).wildlife]), ...fishSeen(fish, x, z, p.y)].sort((a, b) => a.distance - b.distance),
     dogs: [...pack]
       .map(([owner, d]) => dogSeen(d, x, z, owner === mine))
       .filter((d) => d.distance < 60)
@@ -853,6 +865,7 @@ const server = http.createServer(async (req, res) => {
           small: smallView(small),
           snacks: snackView(small),
           ducks: ducksView(ducks),
+          fish: fishView(fish),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),
