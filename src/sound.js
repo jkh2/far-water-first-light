@@ -50,6 +50,38 @@ export function crackle(audio) {
   gain.connect(out).connect(audio.destination)
   return { out, gain, audio }
 }
+// A squirrel giving somebody a piece of its mind.
+export function chatter(audio) {
+  const out = audio.createPanner(),
+    gain = audio.createGain(),
+    src = audio.createBufferSource()
+  out.panningModel = 'HRTF'
+  out.distanceModel = 'inverse'
+  out.refDistance = 2.5
+  out.rolloffFactor = 1.2
+  gain.gain.value = 0
+  src.buffer = noiseBuffer(audio, 8, (d, rate) => {
+    let at = 0.1
+    while (at < 7.6) {
+      const n = 4 + Math.floor(Math.random() * 9)
+      for (let k = 0; k < n && at < 7.8; k++) {
+        const o = Math.floor(at * rate),
+          long = rate * 0.045,
+          pitch = 2900 - 60 * k + 240 * Math.random()
+        for (let i = 0; i < long; i++) {
+          const f = i / long
+          d[o + i] += 0.3 * Math.sin(Math.PI * f) ** 0.7 * (0.55 * Math.sin((2 * Math.PI * pitch * (1 - 0.45 * f) * i) / rate) + 0.45 * (Math.random() * 2 - 1))
+        }
+        at += 0.085 + 0.02 * Math.random()
+      }
+      at += 0.35 + 0.9 * Math.random()
+    }
+  })
+  src.loop = true
+  src.connect(gain).connect(out).connect(audio.destination)
+  src.start()
+  return { out, gain, audio }
+}
 export function placeSound({ out, gain, audio }, me, at, loud) {
   const now = audio.currentTime
   gain.gain.setTargetAtTime(at ? loud * (me.under ? 0.12 : 0.9) : 0, now, 0.25)

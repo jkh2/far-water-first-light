@@ -66,7 +66,7 @@ export async function awake(read, { limit = 4000, every = 40, enough = 3, sleep 
   }
   return false
 }
-export function attachVoice({ say, toast, mark }) {
+export function attachVoice({ say, toast, mark, loud = () => 1 }) {
   const speaking = new Map(),
     queue = new Map()
   let audio, me
@@ -106,7 +106,7 @@ export function attachVoice({ say, toast, mark }) {
       v = toward(me, at),
       n = Math.hypot(v.x, v.y, v.z) || 1,
       now = audio.currentTime
-    gain.gain.setTargetAtTime(1.1 * earshot(n) * (me.under ? 0.25 : 1), now, ease)
+    gain.gain.setTargetAtTime(1.1 * loud() * earshot(n) * (me.under ? 0.25 : 1), now, ease)
     side.positionX.setTargetAtTime(v.x / n, now, ease)
     side.positionY.setTargetAtTime(v.y / n, now, ease)
     side.positionZ.setTargetAtTime(v.z / n, now, ease)

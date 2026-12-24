@@ -24,6 +24,7 @@ import {
   herdView,
   forget,
 } from './src/wildlife.js'
+import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding } from './src/smallgame.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
 // The one thing it asks the internet is the name of a song somebody puts on.
@@ -127,6 +128,7 @@ const roomHour = () => worldTime(elapsedMs()).hour
 const herd = createHerd({ known: wild.known, hour: roomHour() })
 const trailId = (owner) =>
   createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
+const small = createSmall({ hour: roomHour() })
 let watchedAt = Date.now(),
   herdAt = Date.now(),
   memory = JSON.stringify(remembered(herd))
@@ -205,6 +207,13 @@ function runDogs(dt) {
       .filter((a) => a.far < 60 && inView(d.x, d.z, a.x, a.z))
       .sort((a, b) => a.far - b.far)
       .slice(0, 1)
+    // Something small and close matters more to him than any number of deer.
+    around.unshift(
+      ...smallView(small)
+        .map((a) => ({ id: a.id, kind: a.kind, x: a.x, z: a.z, far: Math.hypot(a.x - d.x, a.z - d.z) }))
+        .filter((a) => a.far < 13)
+        .sort((a, b) => a.far - b.far),
+    )
     for (const c of lately(elapsedMs(), d.x, d.z, 12000))
       if (/wol/.test(c.heard)) {
         const a = compass(c.toward)
@@ -228,7 +237,10 @@ function settle() {
   settleRadio(radio, now)
   if (!people.size) return
   // Nobody saw them go, so they are simply where the hour would have them.
-  if (now - watchedAt > 120000) placeHerd(herd, roomHour())
+  if (now - watchedAt > 120000) {
+    placeHerd(herd, roomHour())
+    placeSmall(small, roomHour())
+  }
   watchedAt = now
   herd.walls = walls
   const visitors = []
@@ -236,6 +248,8 @@ function settle() {
     if (p.trail)
       visitors.push({ id, key: p.trail, x: p.x, z: p.z, under: p.under, seated: Number.isFinite(p.sit) })
   stepHerd(herd, visitors, dt, roomHour())
+  small.walls = walls
+  stepSmall(small, visitors, [...pack].map(([owner, d]) => ({ id: 'dog-' + owner.slice(3, 11), x: d.x, z: d.z, pace: d.pace })), dt, roomHour())
   runDogs(dt)
 }
 setInterval(settle, 250).unref()
@@ -324,6 +338,7 @@ function feel(x, z, y, now) {
     { now: song, next } = radioView(radio, now),
     under = y < -eye
   if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
+  if (!under) s.hear.push(...scolding(small, x, z))
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
   return {
@@ -723,7 +738,7 @@ function agent(d) {
     food: food(x, z)
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
-    wildlife: sightings(herd, p.trail, x, z),
+    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : smallSightings(small, id, x, z))].sort((a, b) => a.distance - b.distance),
     dogs: [...pack]
       .map(([owner, d]) => dogSeen(d, x, z, owner === mine))
       .filter((d) => d.distance < 60)
@@ -809,6 +824,7 @@ const server = http.createServer(async (req, res) => {
           players,
           elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
+          small: smallView(small),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),

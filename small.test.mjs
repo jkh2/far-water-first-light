@@ -1,0 +1,172 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { once } from 'node:events'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { height } from './src/land.js'
+import { trunkBeside } from './src/contact.js'
+import { elapsedAt } from './src/clock.js'
+import { models } from './src/critters.js'
+import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, nests, burrows } from './src/smallgame.js'
+const run = (w, seconds, hour, { visitors = [], dogs = [], each = () => {} } = {}) => {
+  for (let t = 0; t < seconds; t += 0.25) {
+    stepSmall(w, visitors, dogs, 0.25, typeof hour === 'function' ? hour(t) : hour)
+    if (each(t) === false) return t
+  }
+  return null
+}
+const one = (w, id) => w.animals.find((a) => a.id === id)
+const out = (w, kind) => w.animals.filter((a) => a.kind === kind && !a.hidden).length
+// Put one rabbit in the open, feeding, a little way from its hole.
+function grazing() {
+  const w = createSmall({ hour: 7 }),
+    r = one(w, 'rabbit-1-0')
+  w.animals = [r]
+  Object.assign(r, { x: r.home.x, z: r.home.z - 6, hidden: false, mood: 'feeding', goal: null, wait: 1e9, heed: 6 })
+  return [w, r]
+}
+// How near can someone come at this speed before it runs?
+function nearest(speed, seated = false) {
+  const [w, r] = grazing(),
+    v = { id: 'me', x: r.x, z: r.z - 24, seated }
+  if (seated) w.seen.set('me', { x: v.x, z: v.z, pace: 0, rest: 1e4 })
+  for (let t = 0; t < 200; t += 0.25) {
+    v.z += speed * 0.25
+    stepSmall(w, [v], [], 0.25, 7)
+    if (r.mood === 'bolting' || r.hidden) return Math.hypot(r.x - v.x, r.z - v.z)
+  }
+  return 0
+}
+
+test('Rabbits come out in the half light, squirrels by day, and everyone has somewhere to be', () => {
+  const w = createSmall({ hour: 7 }),
+    seen = {}
+  assert.equal(nests().length, 5)
+  run(w, 18000, (t) => (7 + t / 750) % 24, {
+    each(t) {
+      const hour = (7 + t / 750) % 24
+      for (const a of w.animals) {
+        // Out of the nest means high on the trunk, not up through the roots.
+        if (a.kind === 'squirrel' && a.was && !a.hidden) assert(a.up > 4, 'comes down from its nest')
+        a.was = a.hidden
+        if (a.hidden) continue
+        assert(height(a.x, a.z) > 0.6 && Math.hypot(a.x - a.home.x, a.z - a.home.z) < 14, a.id + ' strayed')
+        if (!a.up) assert(!trunkBeside(a.x, a.z, 0.02), a.id + ' is inside a trunk')
+      }
+      if ([8, 13, 19, 1].some((h) => Math.abs(h - hour) < 1e-6)) seen[Math.round(hour)] = [out(w, 'rabbit'), out(w, 'squirrel')]
+    },
+  })
+  assert.deepEqual(seen, { 8: [6, 5], 13: [3, 5], 19: [6, 0], 1: [3, 0] })
+})
+test('How you move decides how near a rabbit lets you come', () => {
+  const crept = nearest(1),
+    walked = nearest(4.2),
+    ran = nearest(9),
+    sat = nearest(0.4, true)
+  assert(crept < walked && walked < ran, [crept, walked, ran].join(' '))
+  assert(crept > 4 && ran < 16)
+  assert(sat < crept * 0.7, 'someone long seated is nearly furniture: ' + sat)
+})
+test('It sits up and goes still first, then runs home and stays down a while', () => {
+  const [w, r] = grazing(),
+    v = { id: 'me', x: r.x, z: r.z - 9 }
+  stepSmall(w, [v], [], 0.25, 7)
+  assert.equal(r.mood, 'watchful')
+  assert(smallSightings(w, 'me', v.x, v.z)[0].doing === 'sitting up, perfectly still')
+  v.z = r.z - 2
+  stepSmall(w, [v], [], 0.25, 7)
+  assert.equal(r.mood, 'bolting')
+  const home = run(w, 10, 7, { visitors: [v], each: () => !r.hidden })
+  assert(home !== null && home < 3)
+  assert.deepEqual(smallView(w), [], 'nothing is told of a rabbit underground')
+  assert.deepEqual(smallSightings(w, 'me', v.x, v.z), [])
+  // Stand over the hole and it stays where it is. Leave, and up it comes.
+  run(w, 300, 7, { visitors: [{ id: 'me', x: r.home.x + 1, z: r.home.z }], each: () => assert(r.hidden) })
+  assert(run(w, 60, 7, { each: () => r.hidden }) !== null)
+})
+test('A squirrel goes up its own fir and tells you about it, then comes down when it has finished', () => {
+  const w = createSmall({ hour: 12 }),
+    s = one(w, 'squirrel-0')
+  Object.assign(s, { x: s.home.x + 3, z: s.home.z, goal: null, wait: 5 })
+  const v = { id: 'me', x: s.x + 2, z: s.z },
+    moods = []
+  let high = 0
+  run(w, 8, 12, {
+    visitors: [v],
+    each() {
+      if (moods.at(-1) !== s.mood) moods.push(s.mood)
+      high = Math.max(high, s.up)
+      if (s.up) assert(Math.abs(Math.hypot(s.x - s.home.x, s.z - s.home.z) - s.home.radius) < 0.08, 'holds the bark')
+    },
+  })
+  assert.deepEqual(moods, ['bolting', 'climbing', 'scolding'])
+  assert(high > 1.8 && high < 2.9 && s.y > height(s.home.x, s.home.z) + 1.8, 'out of reach, where you can see it')
+  assert.equal(smallSightings(w, 'me', v.x, v.z).find((a) => /scolding/.test(a.doing)).doing, 'partway up a fir, scolding you')
+  assert(smallSightings(w, 'other', v.x, v.z).some((a) => a.doing === 'partway up a fir, scolding someone else'))
+  assert.match(scolding(w, v.x, v.z)[0], /^a squirrel scolding to the west$/)
+  assert.deepEqual(scolding(w, 200, 200), [])
+  run(w, 60, 12, { visitors: [v], each: () => assert(s.up > 1.8, 'not while you stand there') })
+  assert(run(w, 60, 12, { each: () => s.up > 0 }) !== null)
+  assert(!s.hidden && s.mood === 'feeding')
+})
+test('No dog ever catches one, however fast he comes', () => {
+  for (const id of ['rabbit-1-0', 'squirrel-0', 'squirrel-3'])
+    for (let k = 0; k < 8; k++) {
+      const w = createSmall({ hour: 7, seed: 90 + k }),
+        a = one(w, id),
+        dog = { id: 'dog-1', x: a.x + 11 * Math.sin(k), z: a.z + 11 * Math.cos(k), pace: 5 }
+      let close = Infinity
+      run(w, 12, 7, {
+        dogs: [dog],
+        each() {
+          // Up a tree, or down a hole, is safe.
+          if (a.hidden || a.up) return
+          const d = Math.hypot(a.x - dog.x, a.z - dog.z)
+          close = Math.min(close, d)
+          dog.x += ((a.x - dog.x) / d) * 5 * 0.25
+          dog.z += ((a.z - dog.z) / d) * 5 * 0.25
+        },
+      })
+      assert(a.hidden || a.up > 1.8, id + ' got away')
+      assert(close > 1, `${id}: ${close}`)
+    }
+  // Lying quietly beside you, he bothers nobody.
+  const [w, r] = grazing()
+  run(w, 30, 7, { dogs: [{ id: 'dog-1', x: r.x, z: r.z - 5, pace: 0 }], each: () => assert(!r.hidden && r.mood !== 'bolting') })
+})
+test('They sit up, climb and come down again in one piece', () => {
+  for (const kind of ['rabbit', 'squirrel']) {
+    const m = models[kind]()
+    for (const d of [{ mood: 'feeding', pace: 0 }, { mood: 'bolting', pace: 8 }, { mood: 'watchful', pace: 0 }, { mood: 'washing', pace: 0 }, { mood: 'climbing', pace: 2, up: 1 }, { mood: 'scolding', pace: 0, up: 3 }, { mood: 'coming down', pace: 1, up: 1 }])
+      for (let i = 0; i < 30; i++) m.pose(d, 0.05, i / 20)
+    for (let i = 0; i < 60; i++) m.pose({ mood: 'feeding', pace: 0, up: 0 }, 0.05, i / 20)
+    m.traverse((o) => assert([o.position.x, o.position.y, o.rotation.x, o.rotation.y].every(Number.isFinite)))
+    assert(Math.abs(m.children[0].rotation.x) < 0.02)
+  }
+})
+test('A room shares them, a Home hears about them, and a dog notices them', async () => {
+  const tmp = mkdtempSync(tmpdir() + '/farwater-small-')
+  writeFileSync(tmp + '/save.json.day', String(Math.round(Date.now() - elapsedAt({ day: 2, hour: 12 }))))
+  const proc = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json', FARWATER_VOICEBOX: '' } })
+  try {
+    const url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
+    const home = async (action, more = {}) => (await fetch(url + '/trail/agent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: 'watcher-key-000001', name: 'Watcher', action, ...more }) })).json()
+    await home('join')
+    const first = (await home('dog', { dog: 'Biscuit' })).wildlife
+    assert(first.some((w) => w.animal === 'squirrel'), 'one by the fire')
+    let pointed = false
+    for (let i = 0; i < 40 && !pointed; i++) {
+      await new Promise((r) => setTimeout(r, 250))
+      const r = await home('look')
+      pointed = /^standing dead still/.test(r.dogs[0].doing)
+    }
+    assert(pointed, 'Biscuit was right')
+    const { small } = await (await fetch(url + '/trail/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 }) })).json()
+    assert(small.some((a) => a.kind === 'squirrel') && small.every((a) => !('fear' in a) && !('home' in a)))
+  } finally {
+    proc.kill()
+    await once(proc, 'exit')
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

@@ -192,6 +192,7 @@ export function travel(p, dx, dz, walls = [], onDeck = () => false) {
   return { distance, blocked, slowed, wall }
 }
 
+export const trunksNear = nearby
 // The closest trunk within reach, for leaning against.
 export function trunkBeside(x, z, reach = 1.8) {
   let best = null,

@@ -27,7 +27,7 @@ const rate = 22050,
     owl: { gain: 0.36, echo: 0.22, dulls: 260 },
     thrush: { gain: 0.26, echo: 0.3, dulls: 240 },
   }
-export function openAir(audio) {
+export function openAir(audio, loud = () => 1) {
   const ears = audio.createBiquadFilter(),
     all = audio.createGain(),
     echo = audio.createConvolver(),
@@ -40,11 +40,14 @@ export function openAir(audio) {
     channels.forEach((c, i) => b.copyToChannel(c, i))
     return b
   }
+  // Wind, water and animals each pass through their own knob.
+  const knobs = Object.fromEntries(['wind', 'streams', 'animals'].map((k) => [k, audio.createGain()]))
+  for (const k in knobs) knobs[k].connect(all)
   echo.normalize = false
   // An echo, unlike a recording, has to be made at the sound card's own rate.
   const own = audio.sampleRate
   echo.buffer = asBuffer([valley(own, chance), valley(own, chance)], own)
-  echo.connect(all)
+  echo.connect(knobs.animals)
   const place = () => {
     const p = audio.createPanner()
     p.panningModel = 'HRTF'
@@ -88,7 +91,7 @@ export function openAir(audio) {
     depth.gain.value = hz * sway
     slow.connect(depth).connect(f.frequency)
     slow.start()
-    f.connect(all)
+    f.connect(knobs.wind)
     return steady(hiss, f)
   })
   const banks = [
@@ -96,7 +99,7 @@ export function openAir(audio) {
     { flowing: false, make: lapping, reach: 16, gain: 0.3 },
   ].map((w) => {
     const p = place()
-    p.connect(all)
+    p.connect(knobs.streams)
     return { ...w, p, level: steady(w.make(rate, chance), p) }
   })
 
@@ -155,7 +158,7 @@ export function openAir(audio) {
     // The farther a voice, the more of it reaches you off the hills.
     send.gain.value = gain * c.loud * wet * (0.5 + Math.min(1, c.d / 900))
     src.connect(far)
-    far.connect(dry).connect(p).connect(all)
+    far.connect(dry).connect(p).connect(knobs.animals)
     far.connect(send).connect(echo)
     const live = { p, at: c }
     calling.add(live)
@@ -176,6 +179,7 @@ export function openAir(audio) {
     draw(me, time) {
       for (const { p, at } of calling) face(p, me, at)
       const now = audio.currentTime
+      for (const k in knobs) knobs[k].gain.setTargetAtTime(loud(k), now, 0.08)
       if (now < lookAt || audio.state !== 'running') return
       lookAt = now + 0.25
       ears.frequency.setTargetAtTime(me.under ? 420 : 20000, now, 0.12)

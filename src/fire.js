@@ -69,7 +69,8 @@ export function hearths(scene) {
       scene.add(l)
       return l
     })
-  let voice = null
+  let voice = null,
+    loud = () => 1
   function make(a) {
     const heat = { value: 0 },
       group = new T.Group()
@@ -103,8 +104,9 @@ export function hearths(scene) {
     lit.delete(id)
   }
   return {
-    listen(audio) {
+    listen(audio, how = () => 1) {
       voice ??= crackle(audio)
+      loud = how
     },
     draw(pieces, fires, me, now, t) {
       const here = new Set()
@@ -135,7 +137,7 @@ export function hearths(scene) {
         if (f) l.position.set(f.a.x, f.a.y + 0.85, f.a.z)
       })
       const n = near[0]
-      if (voice) placeSound(voice, me, n && { x: n.a.x, y: n.a.y, z: n.a.z }, n ? Math.min(1, n.heat.value * 1.2) : 0)
+      if (voice) placeSound(voice, me, n && { x: n.a.x, y: n.a.y, z: n.a.z }, n ? Math.min(1, n.heat.value * 1.2) * loud() : 0)
       return near.length ? Math.floor(t * 12) : 0
     },
   }

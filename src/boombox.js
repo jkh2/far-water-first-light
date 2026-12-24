@@ -61,7 +61,7 @@ function notes(parent) {
 export const playerAt = ({ protocol, hostname, host, port }) =>
   protocol + '//' + (hostname === '127.0.0.1' ? 'localhost' + (port && ':' + port) : host)
 
-export function attachRadio(scene, me, { pieces, box, tube, label, finished, toast }) {
+export function attachRadio(scene, me, { pieces, box, tube, label, finished, toast, loud = () => 1 }) {
   const { g, dial } = model(),
     air = notes(g)
   g.visible = false
@@ -148,9 +148,9 @@ export function attachRadio(scene, me, { pieces, box, tube, label, finished, toa
       const listen = wanted({ song: song(), sound, away, far })
       if (listen && loaded !== song().id) load(song())
       else if (!listen && loaded) quiet()
-      const loud = listen ? Math.round(75 * loudness(far) * (me.under ? 0.15 : 1)) : -1
-      if (listen && loud !== volume) send({ volume: loud })
-      volume = opened ? loud : -1
+      const level = listen ? Math.min(100, Math.round(75 * loud() * loudness(far) * (me.under ? 0.15 : 1))) : -1
+      if (listen && level !== volume) send({ volume: level })
+      volume = opened ? level : -1
       box.hidden = !listen
       const line = playing ? `${nameOf(song())} · from ${song().by}${song().words ? ' · “' + song().words + '”' : ''}` : ''
       if (label.textContent !== line) label.textContent = line

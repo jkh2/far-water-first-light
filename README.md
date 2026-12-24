@@ -69,7 +69,7 @@ On touchscreens, drag the scenery to look and use the left stick to move. Push i
 
 **Go below the surface.** Swim north from First Light into deep water. Hold C to dive. The view switches to first person and shows depth and air. A full breath gives you 30 seconds. Hold Space to surface, then wait for your air to refill. Running out returns you to camp. Crouch with C. Ctrl works too, but Ctrl+W closes a browser tab, so the browser will ask before leaving if you were crouching with Ctrl.
 
-**Make the view comfortable.** Press O or open **? → Settings**. High supports up to 2560 × 1440 on a hardware-accelerated desktop. The working performance target is a desktop RTX 3060 at 1080p. We still need measurements on that card. Try a wider field of view, a slower turn or inverted vertical look. For a lighter workload, select Light and lower render scale. Reset defaults restores the original controls and graphics without moving camp.
+**Make the view comfortable.** Press O or open **? → Settings**. High supports up to 2560 × 1440 on a hardware-accelerated desktop. The working performance target is a desktop RTX 3060 at 1080p. We still need measurements on that card. Try a wider field of view, a slower turn or inverted vertical look. For a lighter workload, select Light and lower render scale. Under **Sound**, one slider turns everything up or down, and wind, water, animals, the fire, the radio and friends’ voices each have their own volume. Reset defaults restores the original controls, sound and graphics without moving camp.
 
 **Your tent is your save point.** The last successful pitch determines where you rejoin and where you respawn if either the blue water meter or the gold food meter empties. Before you pitch, that place is First Light. Travel never moves a tent. Supply drops return after about two minutes. Needs pause while a panel is open.
 
@@ -138,6 +138,8 @@ What you pick is gone for everyone in the room, and grows back in about 40 minut
 A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They keep hours, too, and wear trails between the places they use. Learn their day and you can be sitting quietly when they come. They notice how you behave, and they remember it. The rest is for you to find out.
 
 Press **X** to sit on land or a deck, even above water. Beside a fir you settle with your back against the trunk. Hunger and thirst nearly stop, so you can stay for an evening. Move to stand up.
+
+Rabbits feed near their burrows in the half light. Squirrels keep our hours and have opinions, and one lives in the fir beside the campfire. Go gently, or sit, and they get on with their day around you.
 
 If you would like to be a stranger again, choose **Let the animals forget me** in Settings.
 

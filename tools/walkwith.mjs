@@ -35,7 +35,7 @@ while (Date.now() < until) {
   if (d > 3.6) {
     still = 0
     // Near animals a quick step reads as a charge, so go gently.
-    const soft = r.wildlife.some((w) => w.distance < 60)
+    const soft = r.wildlife.some((w) => w.distance < 60 && ['doe', 'buck', 'fawn'].includes(w.animal))
     r = stepToward(name, r.self, (dx / d) * (d - 2.2), (dz / d) * (d - 2.2), side, soft ? 0.7 : d > 25 ? 9 : 4)
     if (/in path|Wall/.test(r.result) || r.moved?.covered < 0.1) {
       side = -side

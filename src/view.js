@@ -3,6 +3,7 @@ import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
 import { attachDogs } from './dogs.js'
 import { drawTracks } from './tracks.js'
+import { attachSmall } from './critters.js'
 import { attachRadio } from './boombox.js'
 import { nameOf } from './radio.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
@@ -14,7 +15,7 @@ import { kinds, ripeNear, pick, reach as arm } from './forage.js'
 import { hearths } from './fire.js'
 import { fireNear, heatOf, tend } from './hearth.js'
 import { travel, cameraLimit } from './contact.js'
-import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
+import { settingsKey, preferences, lookDelta, renderRatio, sounds, loudOf } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
 import { spawn, campSite, seat, drinkable, tick } from './shared.js'
@@ -105,10 +106,25 @@ try {
   prefs = preferences(JSON.parse(storage.getItem(settingsKey)), defaultHigh)
 } catch {}
 let high = prefs.high
+for (const k in sounds) {
+  const label = document.createElement('label'),
+    out = document.createElement('output'),
+    knob = document.createElement('input')
+  out.id = 'vol-' + k + '-value'
+  Object.assign(knob, { id: 'vol-' + k, type: 'range', min: 0, max: 150, step: 5 })
+  label.htmlFor = knob.id
+  label.append(sounds[k] + ' ', out)
+  knob.oninput = () => applyPreferences({ ...prefs, sound: { ...prefs.sound, [k]: Number(knob.value) } })
+  $('volumes').append(label, knob)
+}
 function reflectPreferences() {
   for (let key of ['fov', 'sensitivity', 'resolution']) {
     $(key).value = prefs[key]
     $(key + 'Value').textContent = prefs[key] + (key === 'fov' ? '°' : '%')
+  }
+  for (const k in sounds) {
+    $('vol-' + k).value = prefs.sound[k]
+    $('vol-' + k + '-value').textContent = prefs.sound[k] ? prefs.sound[k] + '%' : 'Off'
   }
   $('invert').checked = prefs.invert
   $('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Light')
@@ -237,6 +253,7 @@ const bench = workshop(
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read().hour)
 drawTracks(scene)
+const small = attachSmall(scene, me, () => bench.walls, () => clock.read().hour)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
 const radio = attachRadio(scene, me, {
   pieces: () => bench.pieces,
@@ -245,6 +262,7 @@ const radio = attachRadio(scene, me, {
   label: $('songLine'),
   finished: (id) => tuneRadio({ ended: id }),
   toast,
+  loud: () => loudOf(prefs, 'radio'),
 })
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
@@ -551,8 +569,9 @@ let audio, outside
 $('sound').onclick = () => {
   if (!audio) {
     audio = new AudioContext()
-    blaze.listen(audio)
-    outside = openAir(audio)
+    blaze.listen(audio, () => loudOf(prefs, 'hearth'))
+    small.listen(audio, () => loudOf(prefs, 'animals'))
+    outside = openAir(audio, (k) => loudOf(prefs, k))
     voice.listen(audio)
   }
   sound = !sound
@@ -808,7 +827,7 @@ const talk = attachTalk({
   say: speak,
 })
 $('speak').onclick = () => talk.open()
-const voice = attachVoice({ say: speak, toast, mark: (v) => show('mic', v) })
+const voice = attachVoice({ say: speak, toast, mark: (v) => show('mic', v), loud: () => loudOf(prefs, 'voices') })
 function speak(text) {
   me.say = {
     text,
@@ -833,12 +852,13 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, small: little, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife)
     dogs.update(pack)
+    small.update(little)
     wild.update(picked)
     setFires(list)
     radio.update(tuned)
@@ -852,6 +872,7 @@ async function connect() {
   const room = await detectRoom(location.protocol, clock)
   bench.start(room)
   herd.start(room)
+  small.start(room)
   wild.start(room)
   if (room) host()
 }
@@ -934,6 +955,7 @@ function move(dt) {
   }
   bench.draw()
   herd.draw(dt, t)
+  small.draw(dt, t)
   dogs.draw(dt, t)
   greens.draw(me.x, me.z, wild.picked, Date.now())
   flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
@@ -1076,6 +1098,7 @@ function draw(now) {
     crates.size,
     bench.stamp,
     herd.stamp,
+    small.stamp,
     dogs.stamp,
     radio.stamp,
     greens.stamp,
