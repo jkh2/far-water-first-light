@@ -14,6 +14,7 @@ export const parts = [
   'fire',
   'door',
   'glass',
+  'gable',
 ]
 export const names = [
   'Cedar deck',
@@ -26,6 +27,7 @@ export const names = [
   'Campfire',
   'Timber door',
   'Window glass',
+  'Gable end',
 ]
 export const sides = ['North', 'East', 'South', 'West']
 export const offsets = [
@@ -97,7 +99,7 @@ export function edge(a) {
 }
 // A door hangs in a doorway and glass sits in a window. Neither stands alone.
 const frames = { door: 'doorway', glass: 'window' }
-const onEdge = (a) => !['deck', 'roof', 'sign', 'fire', 'door', 'glass'].includes(a.kind)
+const onEdge = (a) => !['deck', 'roof', 'sign', 'fire', 'door', 'glass', 'gable'].includes(a.kind)
 // The same edge can be named from the square on either side of it.
 const sameEdge = (a, b) => {
   const [x, z] = edge(a),
@@ -105,10 +107,24 @@ const sameEdge = (a, b) => {
   return x === u && z === v
 }
 const fitted = (list, frame) => list.find((b) => frames[b.kind] === frame.kind && sameEdge(b, frame))
-// The empty doorway or window a new door or pane would go in: the edge that was
-// asked for, or else whichever one is nearest to where this visitor is looking.
+// A roof is open at both ends of its ridge. Boards go up there, except where
+// the next roof carries straight on.
+function roofEnds(list) {
+  const roofs = list.filter((b) => b.kind === 'roof')
+  return roofs
+    .flatMap((b) => [b.side, (b.side + 2) % 4].map((side) => ({ kind: 'end', x: b.x, z: b.z, y: b.y, side })))
+    .filter((e) => {
+      const [u, v] = offsets[e.side]
+      return (
+        !list.some((b) => b.kind === 'gable' && sameEdge(b, e)) &&
+        !roofs.some((b) => at(b, e.x + 3 * u, e.z + 3 * v) && b.y === e.y && (b.side - e.side) % 2 === 0)
+      )
+    })
+}
+// The empty doorway, window or roof end a new piece would go in: the edge that
+// was asked for, or else whichever is nearest to where this visitor is looking.
 function opening(list, a, p) {
-  const free = list.filter((b) => b.kind === frames[a.kind] && !fitted(list, b)),
+  const free = a.kind === 'gable' ? roofEnds(list) : list.filter((b) => b.kind === frames[a.kind] && !fitted(list, b)),
     asked = free.find((b) => sameEdge(a, b))
   if (asked) return asked
   const x = p.x - 1.2 * Math.sin(p.yaw || 0),
@@ -129,6 +145,27 @@ export function doorNear(list, p, facing = false) {
     if (d > near || (facing && ahead < 0.55)) continue
     best = a
     near = d
+  }
+  return best
+}
+// How high up each piece the eye settles when somebody means that one.
+const middle = { deck: 0, wall: 1.4, window: 0.45, doorway: 2.55, rail: 0.6, roof: 3.4, sign: 1.4, fire: 0.2, door: 1.1, glass: 1.6, gable: 3.05 }
+// Whichever of your own pieces you are looking at. Pitch is up from level.
+export function aim(list, p, pitch = 0) {
+  let best = null,
+    straight = 0.9
+  for (const a of list) {
+    if (!a.mine) continue
+    const [x, z] = ['deck', 'roof', 'sign', 'fire'].includes(a.kind) ? [a.x, a.z] : edge(a),
+      dx = x - p.x,
+      dy = a.y + middle[a.kind] - ((p.y ?? height(p.x, p.z)) + 1.62),
+      dz = z - p.z,
+      d = Math.hypot(dx, dy, dz)
+    if (d > 7 || d < 0.01) continue
+    const along = (-dx * Math.sin(p.yaw) * Math.cos(pitch) + dy * Math.sin(pitch) - dz * Math.cos(p.yaw) * Math.cos(pitch)) / d
+    if (along <= straight) continue
+    straight = along
+    best = a
   }
   return best
 }
@@ -268,11 +305,15 @@ export function plan(list, request, p, visitors = []) {
     }
     if ([p, ...visitors].some((v) => Math.hypot(v.x - x, v.z - z) < 0.5))
       return fail('Move away from this spot')
-  } else if (frames[kind]) {
+  } else if (frames[kind] || kind === 'gable') {
     const frame = opening(list, a, p)
     if (!frame)
       return {
-        error: kind === 'door' ? 'A door hangs in a doorway · Stand by an empty one' : 'Glass goes in a window · Stand by an empty one',
+        error: {
+          door: 'A door hangs in a doorway · Stand by an empty one',
+          glass: 'Glass goes in a window · Stand by an empty one',
+          gable: 'A gable closes the open end of a roof · Stand near one',
+        }[kind],
       }
     Object.assign(a, { x: frame.x, z: frame.z, side: frame.side, y: frame.y })
     if (kind === 'door') {
@@ -295,13 +336,18 @@ export function plan(list, request, p, visitors = []) {
   return { piece: a }
 }
 export function change(list, cmd, p, visitors, owner) {
-  if (cmd.undo === true) {
-    if (!cmd.undoId) return { error: 'Say which piece: undo needs your undoId' }
-    const i = list.findLastIndex((a) => a.owner === owner)
-    if (i < 0) return { error: 'Nothing of yours to undo' }
-    const a = list[i]
-    if (a.id !== cmd.undoId)
+  // Undo takes back your newest piece. Remove takes down any one of yours.
+  if (cmd.undo === true || cmd.remove) {
+    if (!cmd.remove && !cmd.undoId) return { error: 'Say which piece: undo needs your undoId' }
+    const a = cmd.remove
+      ? list.find((b) => b.id === cmd.remove && b.owner === owner)
+      : list.findLast((b) => b.owner === owner)
+    if (!a) return { error: cmd.remove ? 'Only the one who built it can take it down' : 'Nothing of yours to undo' }
+    if (!cmd.remove && a.id !== cmd.undoId)
       return { error: 'Plans changed · check before undoing' }
+    if (cmd.remove && Math.hypot(a.x - p.x, a.z - p.z) > 8.5) return { error: 'Come closer to take it down' }
+    if (a.kind === 'roof' && list.some((b) => b.kind === 'gable' && at(b, a.x, a.z)))
+      return { error: 'A gable rests on this roof' }
     if (a.kind === 'deck' && list.some((b) => b !== a && at(b, a.x, a.z)))
       return { error: 'Another piece depends on this deck' }
     const held = Object.values(frames).includes(a.kind) && fitted(list, a)
@@ -313,7 +359,7 @@ export function change(list, cmd, p, visitors, owner) {
       )
     )
       return { error: 'Someone is standing on this deck' }
-    return { list: list.filter((b) => b !== a), result: 'Undid ' + a.kind }
+    return { list: list.filter((b) => b !== a), result: (cmd.remove ? 'Took down the ' : 'Undid ') + a.kind }
   }
   const { piece, error } = plan(list, cmd, p, visitors)
   if (error) return { error }

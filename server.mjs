@@ -538,8 +538,9 @@ function agent(d) {
         break
       case 'build':
       case 'preview':
+      case 'remove':
       case 'undo': {
-        const cmd = { ...d.piece, undo: d.action === 'undo', undoId: d.undoId }
+        const cmd = { ...d.piece, undo: d.action === 'undo', undoId: d.undoId, remove: d.action === 'remove' ? clean(d.remove, 60) || 'nothing' : undefined }
         const reply = building(cmd, p, mine, d.action === 'preview')
         result = reply.error ?? reply.result ?? 'Ready to build'
         break

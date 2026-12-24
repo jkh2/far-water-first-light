@@ -644,6 +644,7 @@ dialog.adjust::backdrop {
   font: 11px system-ui;
 }
 #cuts button[aria-pressed='true'],
+#takeDown[aria-pressed='true'],
 #workshop button:hover {
   background: #f3daae;
   color: #192c2e;
@@ -662,7 +663,8 @@ dialog.adjust::backdrop {
 #carpentry b {
   color: #ffdda3;
 }
-#carpentry button:hover b {
+#carpentry button:hover b,
+#takeDown[aria-pressed='true'] b {
   color: inherit;
 }
 #buildHint {

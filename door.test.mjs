@@ -169,3 +169,64 @@ test('A Home hangs a door, a friend opens it, and it is still open tomorrow', as
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+// Gables, and taking down any one piece. Both were James's asks an hour later.
+import { aim } from './src/build.js'
+const roof = (x, z, side) => piece('roof', x, z, side)
+const north = { id: 'a', name: 'James', x: 885, z: -3162, y, yaw: 0 }
+const gable = (list, p = north, side = 0) => change(list, { kind: 'gable', x: 885, z: -3162, side }, p, [], 'home-j')
+test('A gable closes the open end of a roof, and only an open one', () => {
+  assert.match(gable([piece('deck', 885, -3162, 0)]).error, /open end of a roof/)
+  const one = gable([roof(885, -3162, 0)])
+  assert.equal(one.result, 'Gable end placed')
+  assert.deepEqual([one.list[1].x, one.list[1].z, one.list[1].side, one.list[1].y], [885, -3162, 0, y])
+  // The other end is behind him: turn round and it is that one.
+  const both = gable(one.list, { ...north, yaw: Math.PI })
+  assert.equal(both.list[2].side, 2)
+  assert.match(gable(both.list).error, /open end/)
+  // The ridge runs the other way here, so asking for the north side gets an end.
+  assert.equal(gable([roof(885, -3162, 3)], { ...north, yaw: Math.PI / 2 }).list[1].side, 3)
+  // Two roofs in a row have two ends, not four.
+  const row = [roof(885, -3162, 3), roof(888, -3162, 3)]
+  const west = gable(row, { ...north, yaw: Math.PI / 2 }, 1).list
+  assert.deepEqual([west[2].x, west[2].side], [885, 3])
+  assert.match(gable(west, { ...north, x: 885.5, yaw: -Math.PI / 2 }, 1).list.at(-1).side + '', /1/)
+  assert.equal(gable(west, { ...north, x: 885.5, yaw: -Math.PI / 2 }, 1).list.at(-1).x, 888)
+  // Side by side they don't join, so each keeps its own.
+  const beside = [roof(885, -3162, 3), roof(885, -3165, 3)]
+  assert.equal(gable(beside, { ...north, yaw: Math.PI / 2 }, 3).list.at(-1).z, -3162)
+  // Nor does a roof turned the other way, even right at the end of the ridge.
+  assert.equal(gable([roof(885, -3162, 3), roof(882, -3162, 0)], { ...north, yaw: Math.PI / 2 }, 3).list?.at(-1).side, 3)
+  // It is over your head. It never stops anyone walking.
+  assert.equal(barriers(one.list).length, 0)
+})
+test('You can take down any one piece of yours, and only yours', () => {
+  const list = [...room(), piece('wall', 885, -3162, 3), piece('wall', 885, -3162, 2, { owner: 'home-w' })]
+  const take = (l, id, p = north, owner = 'home-j') => change(l, { remove: id }, p, [], owner)
+  const out = take(list, 'window885-31621')
+  assert.equal(out.result, 'Took down the window')
+  assert.deepEqual(out.list.map((a) => a.id), list.map((a) => a.id).filter((id) => id !== 'window885-31621'))
+  assert.match(take(list, 'wall885-31622').error, /Only the one who built it/)
+  assert.match(take(list, 'nothing').error, /Only the one who built it/)
+  assert.equal(take(list, 'window885-31621', { ...north, x: 895 }).error, 'Come closer to take it down')
+  assert.equal(take(list, 'deck885-31620').error, 'Another piece depends on this deck')
+  const hung = add(list, 'door').list
+  assert.equal(take(hung, 'doorway885-31620').error, 'A door hangs here')
+  assert.equal(take(hung, only(hung).id).result, 'Took down the door')
+  const topped = gable([roof(885, -3162, 0)]).list
+  assert.equal(take(topped, topped[0].id).error, 'A gable rests on this roof')
+  assert.equal(take(topped, topped[1].id).result, 'Took down the gable')
+  // Undo still means the newest, and says so if the plans moved on.
+  assert.equal(change(list, { undo: true, undoId: 'window885-31621' }, north, [], 'home-j').error, 'Plans changed · check before undoing')
+})
+test('It means the piece you are looking at', () => {
+  const list = [...add(add(room(), 'door').list, 'glass', inside, 1).list, roof(885, -3162, 0), piece('wall', 885, -3162, 2, { mine: false })].map((a) => ({ mine: true, ...a }))
+  const seen = (yaw, pitch = 0) => aim(list, north, pitch)?.kind
+  assert.equal(seen(0, -0.3), 'door')
+  assert.equal(seen(0, 0.55), 'doorway', 'over the door is its frame')
+  assert.equal(aim(list, { ...north, yaw: -Math.PI / 2 }, 0)?.kind, 'glass')
+  assert.equal(aim(list, { ...north, yaw: -Math.PI / 2 }, -0.65)?.kind, 'window', 'the sill is the window frame')
+  assert.equal(seen(0, 1.17), 'roof')
+  assert.equal(aim(list, { ...north, yaw: Math.PI }, 0), null, 'never a friend’s wall')
+  assert.equal(aim(list, { ...north, z: -3150 }, 0), null, 'nor from across the clearing')
+})

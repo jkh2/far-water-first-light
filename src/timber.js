@@ -142,6 +142,18 @@ export function timber(a, ghost = false, ok = true) {
       beam(1.49 * s, 2.83, 0, 0.115, 0.18, 3, edge)
     }
     beam(0, 3.698, 0, 0.18, 0.12, 3, iron)
+  } else if (a.kind === 'gable') {
+    // Upright boards, each cut to run up under the slope of the roof.
+    for (let i = 0; i < 12; i++) {
+      const x = (i - 5.5) * 0.2367,
+        top = 3.163 - (Math.abs(x) - 0.75) * 0.5463 + 0.07
+      beam(x, (2.76 + top) / 2, -1.5, 0.232, top - 2.76, 0.07, board())
+    }
+    beam(0, 2.86, -1.5, 2.84, 0.1, 0.12, trim)
+    beam(0, 3.2, -1.5, 0.12, 0.62, 0.12, trim)
+    // Bargeboards along the slope hide the stepped tops.
+    for (const s of [-1, 1]) beam(0.752 * s, 3.232, -1.55, 1.73, 0.2, 0.07, edge, -0.5 * s)
+    beam(0, 3.6, -1.56, 0.2, 0.24, 0.08, bark)
   } else if (a.kind === 'door') {
     // Measured from the hinge: five boards, two rails, a brace, iron straps.
     for (let i = 0; i < 5; i++) beam(0.142 + i * 0.274, 1.115, 0, 0.268, 2.19, 0.058, board())

@@ -15,8 +15,11 @@ import {
   maxPieces,
   swing,
   doorNear,
+  aim,
 } from './build.js'
 const $ = (id) => document.getElementById(id)
+// The number row, left to right.
+const keys = '1234567890-'
 const icons = [
   'M2 15 13 9 30 15 19 22Z M2 15v4l17 7 11-7v-4M7 12l17 7M13 10l16 6',
   'M4 5h24v22H4Z M4 11h24M4 16h24M4 21h24M8 5v22M24 5v22',
@@ -28,8 +31,9 @@ const icons = [
   'M16 4c1 6 7 8 7 14a7 7 0 0 1-14 0c0-4 3-5 4-9 2 2 2 4 2 6 2-2 2-7 1-11Z M5 28h22 M8 25l16 3 M24 25 8 28',
   'M8 28V4h16v24M4 28h24M13 4v24M18.5 4v24M8 9h16M8 23h16M21 17v-2',
   'M4 5h24v22H4Z M16 5v22M4 16h24M7 13l5-5M19 24l6-6',
+  'M3 23 16 8 29 23Z M9 16v7M13 12v11M19 12v11M23 16v7M3 27h26',
 ]
-export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
+export function workshop(scene, me, profile, guests, toast, heard = () => {}, pitch = () => 0) {
   const key = 'farwater.structures.1'
   const authKey = 'farwater.builder.1:' + profile
   let builder = localStorage.getItem(authKey)
@@ -46,6 +50,7 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
     choice = 0,
     side = 0,
     here = false,
+    taking = false,
     ghost,
     signature = '',
     stamp = 0
@@ -92,7 +97,8 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
   }
   function draw() {
     if (!active) return
-    const { piece, error } = plan(pieces, request(), me, guests())
+    const mine = taking && aim(pieces, me, pitch())
+    const { piece, error } = taking ? { piece: mine, error: 'x' } : plan(pieces, request(), me, guests())
     const sig = [
       piece?.x,
       piece?.z,
@@ -102,6 +108,7 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
       here,
       busy,
       mode,
+      taking && (mine?.id ?? 'none'),
     ].join(':')
     if (signature === sig) return
     clear()
@@ -110,7 +117,13 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
       ghost = timber(piece, true, !error)
       scene.add(ghost)
     }
-    $('buildHint').textContent = busy ? 'Saving…' : error || 'Ready to place'
+    $('buildHint').textContent = busy
+      ? 'Saving…'
+      : taking
+        ? mine
+          ? 'F takes down this ' + names[parts.indexOf(mine.kind)].toLowerCase()
+          : 'Look at something you built'
+        : error || 'Ready to place'
     $('buildHint').classList.toggle('blocked', !!error)
     $('buildInfo').textContent =
       (here ? 'At feet' : 'Ahead') +
@@ -120,15 +133,17 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
       pieces.length +
       ' of ' +
       maxPieces
-    $('words').hidden = parts[choice] !== 'sign'
+    $('words').hidden = taking || parts[choice] !== 'sign'
+    $('takeDown').setAttribute('aria-pressed', taking)
     for (const [i, b] of Array.from($('cuts').children).entries())
-      b.setAttribute('aria-pressed', i === choice)
+      b.setAttribute('aria-pressed', !taking && i === choice)
   }
   function toggle(open = !active) {
     active = open
     $('ui').hidden = false
     $('ui').classList.toggle('building', active)
     $('workshop').hidden = !active
+    taking = false
     if (!active) clear()
     else draw()
   }
@@ -137,7 +152,10 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
     if (mode === 'loading') return toast('Connecting to the world…', 2)
     const cmd = undo
       ? { undo: true, undoId: pieces.findLast((a) => a.mine)?.id }
-      : request()
+      : taking
+        ? { remove: aim(pieces, me, pitch())?.id }
+        : request()
+    if (taking && !undo && !cmd.remove) return
     busy = true
     try {
       let result
@@ -162,7 +180,7 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
           : write()
       }
       toast(result.error || result.result, 1.6)
-      if (!undo && !result.error) $('words').value = ''
+      if (!undo && !taking && !result.error) $('words').value = ''
     } catch {
       toast(
         mode === 'host'
@@ -212,16 +230,19 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
       toggle(false)
       return false
     }
-    if (k === 'r') side = (side + 1) % 4
+    if (k === 'x') taking = !taking
+    else if (k === 'r') side = (side + 1) % 4
     else if (k === 'q') here = !here
     else if (k === 'f') {
       // A sign is written before it is raised.
-      if (parts[choice] === 'sign' && !$('words').value?.trim()) $('words').focus?.()
+      if (!taking && parts[choice] === 'sign' && !$('words').value?.trim()) $('words').focus?.()
       else apply()
     }
     else if (k === 'z') apply(true)
-    else if (/^[0-9]$/.test(k)) choice = (Number(k) + 9) % 10
-    else return false
+    else if (keys.includes(k)) {
+      choice = keys.indexOf(k)
+      taking = false
+    } else return false
     draw()
     return true
   }
@@ -237,12 +258,12 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}) {
     const b = document.createElement('button')
     b.innerHTML =
       '<b>' +
-      ((i + 1) % 10) +
+      keys[i] +
       '</b><svg viewBox="0 0 32 32"><path d="' +
       icons[i] +
       '"/></svg>' +
       name
-    b.onclick = () => keyDown(String((i + 1) % 10))
+    b.onclick = () => keyDown(keys[i])
     $('cuts').append(b)
   })
   for (const b of $('workshop').querySelectorAll('[data-key]'))

@@ -264,6 +264,7 @@ const bench = workshop(
     const across = ((x - me.x) * Math.cos(me.yaw) - (z - me.z) * Math.sin(me.yaw)) / Math.max(1.5, d)
     knock(audio, door.open, { gain: (0.6 * (prefs.sound.all / 100) ** 1.6) / (1 + (d / 4) ** 2), side: 0.7 * across })
   },
+  () => pitch,
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read().hour)
 drawTracks(scene)
