@@ -209,7 +209,7 @@ test('Every recording we ship is credited, and a host’s own takes its place', 
     shipped = readdirSync(new URL('./src/sounds/', import.meta.url)).filter((f) => /\.(mp3|ogg|wav)$/.test(f))
   assert.deepEqual(ours.map((c) => c.file).sort(), shipped.sort())
   for (const c of ours) assert(c.title && c.by && c.from)
-  const mine = { file: 'squirrel-chatter.wav', what: 'Squirrel', title: 'Mine', by: 'Me', from: 'here' },
+  const mine = { file: 'squirrel.ogg', what: 'Squirrel', title: 'Mine', by: 'Me', from: 'here' },
     all = credits(ours, [mine])
   assert.equal(all.length, ours.length)
   assert.equal(all.filter((c) => c.file === mine.file)[0], mine)
@@ -269,16 +269,17 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
     assert(pointed, 'Biscuit was right')
     assert.match((await home('toss')).result, /^You toss/)
     const { small } = await (await fetch(url + '/trail/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 }) })).json()
-    const sound = await fetch(url + '/sounds/squirrel-chatter.wav')
-    assert.equal(sound.headers.get('content-type'), 'audio/wav')
+    const sound = await fetch(url + '/sounds/squirrel.ogg')
+    assert.equal(sound.headers.get('content-type'), 'audio/ogg')
     assert((await sound.arrayBuffer()).byteLength > 1000)
-    assert.equal((await fetch(url + '/sounds/forest-day.ogg')).status, 404)
+    assert.equal((await fetch(url + '/sounds/forest-day.ogg')).status, 200)
+    assert.equal((await fetch(url + '/sounds/duck.ogg')).status, 404)
     // Nothing else in that folder, or outside it, can be asked for.
     for (const odd of ['..%2fsave.json.day', '../save.json.day', 'save.json.day']) assert.equal((await fetch(url + '/sounds/' + odd)).status, 404)
-    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 4)
+    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 5)
     // Unless this host has one of their own.
-    writeFileSync(tmp + '/squirrel-chatter.wav', 'mine')
-    assert.equal(await (await fetch(url + '/sounds/squirrel-chatter.wav')).text(), 'mine')
+    writeFileSync(tmp + '/squirrel.ogg', 'mine')
+    assert.equal(await (await fetch(url + '/sounds/squirrel.ogg')).text(), 'mine')
     const at = await home('look')
     const fed = await (await fetch(url + '/trail/snack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: at.self.x, z: at.self.z, yaw: 0 }) })).json()
     assert.match(fed.result, /^Biscuit (takes|has never|carries)/, 'a person can share with a dog')

@@ -53,7 +53,7 @@ export function crackle(audio) {
 // A squirrel giving somebody a piece of its mind: one recorded scolding, said
 // again and again with breaths between and never twice at quite the same pitch.
 // Until it has loaded, or if it can't, the squirrel only looks cross.
-export function chatter(audio, file = 'sounds/squirrel-chatter.wav') {
+export function chatter(audio, file = 'sounds/squirrel.ogg') {
   const out = audio.createPanner(),
     gain = audio.createGain()
   out.panningModel = 'HRTF'

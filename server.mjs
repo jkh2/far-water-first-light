@@ -341,8 +341,7 @@ function feel(x, z, y, now) {
     under = y < -eye
   if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
   if (!under) s.hear.push(...scolding(small, x, z))
-  // Only where people in this room can hear them too.
-  if (!under && s.sky === 'under firs' && hasOwn('forest-day.ogg') && birdsong(worldTime(elapsedMs()).hour) > 0.2) s.hear.push('birds singing in the firs')
+  if (!under && s.sky === 'under firs' && birdsong(worldTime(elapsedMs()).hour) > 0.2) s.hear.push('birds singing in the firs')
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
   return {
@@ -782,7 +781,8 @@ const files = {
   '/farwater.js': 'farwater.js',
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
-  '/sounds/squirrel-chatter.wav': 'sounds/squirrel-chatter.wav',
+  '/sounds/squirrel.ogg': 'sounds/squirrel.ogg',
+  '/sounds/forest-day.ogg': 'sounds/forest-day.ogg',
   '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
   '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
 }

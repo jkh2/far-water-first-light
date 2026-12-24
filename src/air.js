@@ -104,7 +104,7 @@ export function openAir(audio, loud = () => 1) {
     return { ...w, p, level: steady(w.make(rate, chance), p) }
   })
 
-  // Birds in the trees by day, on a shore whose host has a recording of them.
+  // Birds in the trees by day.
   let birds = null
   fetch('sounds/forest-day.ogg')
     .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
