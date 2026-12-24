@@ -4,7 +4,7 @@ import { createHerd, stepHerd, herdView, remembered, forget as startOver } from 
 import { height, clamp } from './land.js'
 import { deer } from './deer.js'
 
-export function attachHerd(scene, me, profile, walls) {
+export function attachHerd(scene, me, profile, walls, hour) {
   const key = 'farwater.wildlife.1:' + profile,
     models = new Map()
   let solo = null,
@@ -20,7 +20,7 @@ export function attachHerd(scene, me, profile, walls) {
     try {
       known = JSON.parse(localStorage.getItem(key)) || []
     } catch {}
-    solo = createHerd({ known })
+    solo = createHerd({ known, hour: hour() })
   }
   // Let a visitor be a stranger again, here or in the shared room.
   async function forget(builder) {
@@ -43,7 +43,7 @@ export function attachHerd(scene, me, profile, walls) {
   function draw(dt, t) {
     if (solo) {
       solo.walls = walls()
-      stepHerd(solo, [{ key: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], dt)
+      stepHerd(solo, [{ key: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], dt, hour())
       list = herdView(solo)
       if (t - saved > 5) {
         saved = t

@@ -135,7 +135,7 @@ What you pick is gone for everyone in the room, and grows back in about 40 minut
 
 ## The meadow
 
-A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They notice how you behave, and they remember it. The rest is for you to find out.
+A small herd of mule deer lives in the meadow about 100 m south of First Light, beyond the firs. They graze, drink at the creek and keep an eye on their fawn whether or not anyone is there. They keep hours, too, and wear trails between the places they use. Learn their day and you can be sitting quietly when they come. They notice how you behave, and they remember it. The rest is for you to find out.
 
 Press **X** to sit on land or a deck, even above water. Beside a fir you settle with your back against the trunk. Hunger and thirst nearly stop, so you can stay for an evening. Move to stand up.
 

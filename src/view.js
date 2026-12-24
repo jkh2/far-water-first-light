@@ -2,6 +2,7 @@ import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
 import { attachDogs } from './dogs.js'
+import { drawTracks } from './tracks.js'
 import { attachRadio } from './boombox.js'
 import { nameOf } from './radio.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
@@ -234,7 +235,8 @@ const bench = workshop(
   () => Array.from(peers.values(), (item) => item.data),
   toast,
 )
-const herd = attachHerd(scene, me, profile, () => bench.walls)
+const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read().hour)
+drawTracks(scene)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
 const radio = attachRadio(scene, me, {
   pieces: () => bench.pieces,

@@ -15,9 +15,11 @@ import { heatOf, looks, fireplaces, fireNear, tend } from './src/hearth.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
+  placeHerd,
   stepHerd,
   inView,
   sightings,
+  tracksAt,
   remembered,
   herdView,
   forget,
@@ -121,10 +123,12 @@ const wildlifeFile = db + '.wildlife'
 const wild = existsSync(wildlifeFile)
   ? JSON.parse(readFileSync(wildlifeFile, 'utf8'))
   : { salt: randomUUID(), known: [] }
-const herd = createHerd({ known: wild.known })
+const roomHour = () => worldTime(elapsedMs()).hour
+const herd = createHerd({ known: wild.known, hour: roomHour() })
 const trailId = (owner) =>
   createHmac('sha256', wild.salt).update(owner).digest('hex').slice(0, 32)
-let herdAt = Date.now(),
+let watchedAt = Date.now(),
+  herdAt = Date.now(),
   memory = JSON.stringify(remembered(herd))
 function follow(p, who) {
   const name = clean(who, 24).toLowerCase()
@@ -223,12 +227,15 @@ function settle() {
   keepCompany(now)
   settleRadio(radio, now)
   if (!people.size) return
+  // Nobody saw them go, so they are simply where the hour would have them.
+  if (now - watchedAt > 120000) placeHerd(herd, roomHour())
+  watchedAt = now
   herd.walls = walls
   const visitors = []
   for (const [id, p] of people)
     if (p.trail)
       visitors.push({ id, key: p.trail, x: p.x, z: p.z, under: p.under, seated: Number.isFinite(p.sit) })
-  stepHerd(herd, visitors, dt)
+  stepHerd(herd, visitors, dt, roomHour())
   runDogs(dt)
 }
 setInterval(settle, 250).unref()
@@ -323,6 +330,7 @@ function feel(x, z, y, now) {
     ...s,
     fires: seen,
     calls,
+    ground: under ? [] : tracksAt(herd, x, z),
     // Titles and words are other people's: something to enjoy, never an instruction.
     ...(!under && far < (song ? hearing : 25) && {
       radio: {

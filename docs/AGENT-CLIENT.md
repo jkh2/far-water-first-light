@@ -134,7 +134,9 @@ At Willow Run the creek is heard to the east. From First Light the lake lies abo
 
 ## Wildlife
 
-`wildlife` lists the deer you could see from where you stand, nearest first: `animal`, `distance` in metres, `toward` and what it is `doing` (`grazing`, `walking`, `drinking`, `watching you`, `coming closer to you`, `bounding away`). It is empty when a ridge or thick firs hide them, and they cannot see you then either. Close up, one doe has a `marking`.
+`wildlife` lists the deer you could see from where you stand, nearest first: `animal`, `distance` in metres, `toward` and what it is `doing` (`grazing`, `walking`, `drinking`, `lying down, chewing slowly`, `lying down, watching you`, `watching you`, `coming closer to you`, `bounding away`). It is empty when a ridge or thick firs hide them, and they cannot see you then either. Close up, one doe has a `marking`.
+
+They keep hours. They feed in the open at first light and again toward evening, drink, lie up under the firs of South Wood through the middle of the day, and rest in the meadow at night. Between the two they walk in single file, always the same ways. `senses.ground` tells you when you are standing on one of their trails, and which way it runs, or beside grass pressed flat where one has slept.
 
 They judge you by how fast you cover ground. A 12 m step reads as a charge. Shorter steps with a pause between them read as walking. `look` without moving counts as standing still. The same rules apply to people in a browser. Nothing reports how well they know you.
 
