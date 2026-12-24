@@ -35,7 +35,7 @@ const random = (w) => (w.seed = (Math.imul(w.seed, 1664525) + 1013904223) >>> 0)
 const between = (w, a, b) => a + (b - a) * random(w)
 
 export function createSmall({ hour = 12, seed = 412 } = {}) {
-  const w = { seed, left: 0, walls: [], seen: new Map(), hour }
+  const w = { seed, left: 0, walls: [], seen: new Map(), hour, snacks: [], tossed: 0 }
   w.animals = [
     ...burrows.flatMap((home, b) => [0, 1].map((n) => ({ kind: 'rabbit', home, n, id: `rabbit-${b}-${n}` }))),
     ...nests().map((home, n) => ({ kind: 'squirrel', home, n, id: 'squirrel-' + n })),
@@ -45,7 +45,7 @@ export function createSmall({ hour = 12, seed = 412 } = {}) {
 export function placeSmall(w, hour) {
   w.hour = hour
   for (const a of w.animals) {
-    Object.assign(a, { ...(clearSpot(w, a) || a.home), yaw: between(w, 0, 6), pace: 0, up: 0, mood: 'feeding', goal: null, wait: between(w, 0, 8), heed: 0, fear: null })
+    Object.assign(a, { ...(clearSpot(w, a) || a.home), yaw: between(w, 0, 6), pace: 0, up: 0, mood: 'feeding', goal: null, wait: between(w, 0, 8), heed: 0, fear: null, after: null, treat: 0 })
     a.hidden = !abroad(a.kind, hour, a.n)
     if (a.hidden) goHome(a)
     a.y = height(a.x, a.z)
@@ -66,6 +66,39 @@ function clearSpot(w, a) {
   return null
 }
 
+// A marshmallow, tossed a little way ahead of you. James's idea. Anyone who
+// keeps still may see who comes for it.
+const keeps = 300,
+  mostSnacks = 12
+export function toss(w, from) {
+  if (from.under || from.swimming || from.airborne) return 'Find your feet first'
+  if (w.snacks.length >= mostSnacks) return 'There are plenty on the ground already'
+  const a = from.yaw + between(w, -0.3, 0.3),
+    r = between(w, 2.2, 3)
+  let x = from.x - Math.sin(a) * r,
+    z = from.z - Math.cos(a) * r
+  if (!dry(x, z)) return 'It would only float away. Turn toward dry ground'
+  const t = trunkBeside(x, z, 0.35)
+  if (t) {
+    x = from.x - Math.sin(a) * 1.4
+    z = from.z - Math.cos(a) * 1.4
+  }
+  w.snacks.push({ id: 'snack-' + ++w.tossed, x, z, left: keeps })
+  return 'You toss a marshmallow. Now keep still'
+}
+// Worth the risk? Only while everybody near it is quiet.
+function tempted(w, a, others) {
+  let best = null
+  for (const s of w.snacks) {
+    const d = Math.hypot(s.x - a.x, s.z - a.z)
+    if (d > 13 || (best && d >= best.d)) continue
+    if (others.some((o) => o.pace > 0.5 && Math.hypot(o.x - s.x, o.z - s.z) < 9)) continue
+    if (w.animals.some((o) => o !== a && o.after === s.id)) continue
+    best = { s, d }
+  }
+  return best?.s ?? null
+}
+
 // Who is near enough to matter, and by how much: below zero, it is time to go.
 function nerves(a, others) {
   let worst = null
@@ -73,7 +106,8 @@ function nerves(a, others) {
     const d = Math.hypot(o.x - a.x, o.z - a.z)
     if (d > 26) continue
     const rabbit = a.kind === 'rabbit',
-      room = o.dog ? (o.pace > 0.4 ? 7.5 : 3) : ((rabbit ? 4.4 : 3.2) + 1.05 * Math.min(9, o.pace)) * o.ease,
+      // With its mind on a marshmallow, it will pass quite close to anyone still.
+      room = a.after && o.pace < 0.5 ? 0.9 : o.dog ? (o.pace > 0.4 ? 7.5 : 3) : ((rabbit ? 4.4 : 3.2) + 1.05 * Math.min(9, o.pace)) * o.ease,
       margin = d - room
     if (!worst || margin < worst.margin) worst = { ...o, d, margin }
   }
@@ -111,13 +145,13 @@ function tick(w, others, dt) {
       continue
     }
     if (a.kind === 'squirrel' && a.up > 0) {
-      up(w, a, near, dt, out)
+      up(w, a, near, dt)
       continue
     }
     if (a.mood !== 'bolting' && ((near && near.margin < 0) || !out)) {
       a.fear = near && near.margin < 0 ? near.id : null
       a.mood = a.fear ? 'bolting' : 'going home'
-      a.goal = null
+      a.goal = a.after = null
       a.den = a.fear && a.kind === 'squirrel' ? refuge(a, near) : a.home
     }
     if (a.mood === 'bolting' || a.mood === 'going home') {
@@ -148,7 +182,7 @@ function tick(w, others, dt) {
           a.z = a.den.z + Math.cos(t) * (base + 0.05)
           a.yaw = t
           a.up = 0.1
-          a.top = a.fear ? between(w, 1.9, 2.8) : 6
+          a.top = a.fear || a.treat > 0 ? between(w, 1.9, 2.8) : 6
           a.wait = between(w, 12, 26)
           a.mood = 'climbing'
         } else {
@@ -158,6 +192,39 @@ function tick(w, others, dt) {
         }
         if (a.kind === 'rabbit') a.fear = null
       }
+      continue
+    }
+    const snack = tempted(w, a, others)
+    a.after = snack?.id ?? null
+    if (snack) {
+      // A few hops, then stop and look at everyone. A few more.
+      const far = Math.hypot(snack.x - a.x, snack.z - a.z)
+      a.nerve = (a.nerve ?? 0) - dt
+      if (far < 0.3) {
+        w.snacks = w.snacks.filter((s) => s !== snack)
+        a.after = a.goal = null
+        a.treat = between(w, 9, 16)
+        if (a.kind === 'squirrel') {
+          a.mood = 'going home'
+          a.den = a.home
+          continue
+        }
+      } else if (a.nerve > 0) {
+        a.mood = 'creeping'
+        hop(w, a, snack, 1.7, dt)
+        a.y = height(a.x, a.z)
+        continue
+      } else {
+        a.mood = 'wondering'
+        if (near) a.yaw = Math.atan2(a.x - near.x, a.z - near.z)
+        // The closer it gets to you, the longer it thinks about it.
+        if (a.nerve < -between(w, 0.5, near && near.d < 4 ? 3 : 1.6)) a.nerve = between(w, 0.4, 0.9)
+        continue
+      }
+    }
+    if (a.treat > 0) {
+      a.treat -= dt
+      a.mood = 'eating'
       continue
     }
     // Something is there, but not too near. Sit up, stop chewing, wait and see.
@@ -206,16 +273,19 @@ function refuge(a, from) {
   return best
 }
 // Up the trunk, and then a piece of its mind.
-function up(w, a, near, dt, out) {
+function up(w, a, near, dt) {
   const ground = height(a.den.x, a.den.z)
   if (a.mood === 'climbing') {
     a.up = Math.min(a.top, a.up + 2.4 * dt)
     a.pace = 2.4
     if (a.up >= a.top) {
       a.pace = 0
+      if (a.treat > 0) return (a.mood = 'eating')
       if (!a.fear) return Object.assign(a, { hidden: true, wait: between(w, 20, 60) }, { x: a.home.x, z: a.home.z, up: 0 })
       a.mood = 'scolding'
     }
+  } else if (a.mood === 'eating') {
+    if ((a.treat -= dt) <= 0) a.mood = 'coming down'
   } else if (a.mood === 'scolding') {
     // It stops when it has made its point and they have backed off.
     if ((a.wait -= dt) < 0 && !(near && near.margin < 2)) a.mood = 'coming down'
@@ -258,17 +328,19 @@ export function stepSmall(w, visitors, dogs, dt, hour = w.hour) {
     }
     for (const id of w.seen.keys()) if (!present.has(id)) w.seen.delete(id)
     for (const d of dogs) others.push({ id: d.id, x: d.x, z: d.z, pace: d.pace, ease: 1, dog: true })
+    w.snacks = w.snacks.filter((s) => (s.left -= tickSeconds) > 0)
     tick(w, others, tickSeconds)
     w.left -= tickSeconds
   }
 }
 
 export const smallView = (w) =>
-  w.animals.filter((a) => !a.hidden).map(({ id, kind, x, z, y, yaw, pace, mood, up }) => ({ id, kind, x, z, y, yaw, pace, mood, up }))
+  w.animals.filter((a) => !a.hidden).map(({ id, kind, x, z, y, yaw, pace, mood, up, treat }) => ({ id, kind, x, z, y, yaw, pace, mood, up, ...(treat > 0 && { treat: true }) }))
+export const snackView = (w) => w.snacks.map(({ id, x, z }) => ({ id, x, z }))
 
 const doing = {
-  rabbit: { feeding: 'nibbling grass', washing: 'washing its face with both paws', watchful: 'sitting up, perfectly still', bolting: 'bolting for its burrow, white tail flashing', 'going home': 'heading for its burrow' },
-  squirrel: { feeding: 'gathering cones', washing: 'combing its tail', watchful: 'up on its hind legs, one paw on its chest', bolting: 'racing for its tree', climbing: 'going up a fir', 'coming down': 'coming down headfirst', 'going home': 'heading for its tree' },
+  rabbit: { creeping: 'creeping toward a marshmallow', wondering: 'stopped halfway to a marshmallow, looking around', eating: 'eating a marshmallow, whiskers going', feeding: 'nibbling grass', washing: 'washing its face with both paws', watchful: 'sitting up, perfectly still', bolting: 'bolting for its burrow, white tail flashing', 'going home': 'heading for its burrow' },
+  squirrel: { creeping: 'creeping toward a marshmallow', wondering: 'stopped halfway to a marshmallow, tail twitching', eating: 'sitting in a fir, eating a marshmallow with both hands', feeding: 'gathering cones', washing: 'combing its tail', watchful: 'up on its hind legs, one paw on its chest', bolting: 'racing for its tree', climbing: 'going up a fir', 'coming down': 'coming down headfirst', 'going home': 'heading for its tree' },
 }
 export function smallSightings(w, id, x, z) {
   return w.animals

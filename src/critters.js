@@ -2,7 +2,7 @@
 // room. Exploring alone, this browser runs the same rules.
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { createSmall, stepSmall, smallView, burrows } from './smallgame.js'
+import { createSmall, stepSmall, smallView, snackView, toss, burrows } from './smallgame.js'
 import { height, clamp } from './land.js'
 import { chatter, placeSound } from './sound.js'
 
@@ -49,6 +49,7 @@ function rabbit() {
   const paws = at(body, 0, 0.0, -0.15)
   mesh(paws, [ball(fur, -0.027, -0.02, 0, 0.014, 0.036, 0.016), ball(fur, 0.027, -0.02, 0, 0.014, 0.036, 0.016)])
   const head = at(body, 0, 0.1, -0.17)
+  head.name = 'head'
   mesh(head, [
     ball(fur, 0, 0.012, -0.01, 0.044, 0.046, 0.058),
     ball(white, 0, -0.012, -0.045, 0.026, 0.02, 0.024),
@@ -67,7 +68,7 @@ function rabbit() {
       ease = 1 - Math.exp(-dt * 9)
     gait += dt * (d.pace > 0.2 ? (fast ? 17 : 11) : 0)
     const air = d.pace > 0.2 ? Math.abs(Math.sin(gait / 2)) : 0
-    rise += ((d.mood === 'watchful' || d.mood === 'washing' ? 0.95 : 0) - rise) * ease
+    rise += ((['watchful', 'washing', 'wondering', 'eating'].includes(d.mood) ? 0.95 : 0) - rise) * ease
     lay += ((fast ? 1.25 : d.mood === 'watchful' ? -0.1 : 0.45) - lay) * ease
     body.position.y = 0.05 + air * (fast ? 0.15 : 0.07)
     body.rotation.x = rise + (air ? 0.3 * Math.cos(gait / 2) : 0)
@@ -87,6 +88,7 @@ function squirrel() {
     ...[-1, 1].flatMap((s) => [ball(rust, s * 0.034, 0, 0.01, 0.014, 0.022, 0.03), ball(rust, s * 0.026, -0.008, -0.09, 0.009, 0.024, 0.011)]),
   ])
   const head = at(body, 0, 0.066, -0.115)
+  head.name = 'head'
   mesh(head, [
     ball(rust, 0, 0, -0.005, 0.028, 0.027, 0.036),
     ball(cream, 0, -0.012, -0.026, 0.015, 0.012, 0.015),
@@ -115,11 +117,11 @@ function squirrel() {
     const air = d.pace > 0.2 && !bark ? Math.abs(Math.sin(gait / 2)) : 0
     // On the trunk, head up to climb and scold, head down to come back.
     climb += ((bark ? (d.mood === 'coming down' ? -Math.PI / 2 : Math.PI / 2) : 0) - climb) * ease
-    rise += ((!bark && ['watchful', 'washing'].includes(d.mood) ? 1.05 : 0) - rise) * ease
+    rise += ((!bark && ['watchful', 'washing', 'wondering'].includes(d.mood) ? 1.05 : 0) - rise) * ease
     p.rotation.x = 0
     body.position.y = 0.035 + air * 0.05
     body.rotation.x = climb + rise + (air ? 0.35 * Math.cos(gait / 2) : 0)
-    head.rotation.x = -rise * 0.9 + (d.mood === 'feeding' && !d.pace ? -0.4 + 0.06 * Math.sin(t * 15) : 0) + (d.mood === 'scolding' ? 0.35 : 0)
+    head.rotation.x = -rise * 0.9 + (d.mood === 'feeding' && !d.pace ? -0.4 + 0.06 * Math.sin(t * 15) : 0) + (d.mood === 'scolding' ? 0.35 : 0) + (d.mood === 'eating' ? 0.25 + 0.09 * Math.sin(t * 18) : 0)
     head.rotation.y = d.mood === 'scolding' ? 0.9 * Math.sin(t * 0.9) : 0
     // Every word of it comes with a flick.
     const cross = d.mood === 'scolding' ? Math.max(0, Math.sin(t * 9)) ** 3 * (Math.sin(t * 1.3) > -0.5 ? 1 : 0) : 0
@@ -146,8 +148,18 @@ function burrow({ x, z }) {
   return g
 }
 
+// One marshmallow, a little squashed.
+const puff = new T.CylinderGeometry(0.026, 0.028, 0.042, 12),
+  sugar = new T.MeshStandardMaterial({ color: 0xfff6ee, roughness: 1 })
+function marshmallow() {
+  const m = new T.Mesh(puff, sugar)
+  m.layers.set(1)
+  return m
+}
 export function attachSmall(scene, me, walls, hour) {
-  const models = new Map()
+  const models = new Map(),
+    treats = new Map()
+  let snacks = []
   let solo = null,
     list = [],
     stamp = 0,
@@ -158,9 +170,13 @@ export function attachSmall(scene, me, walls, hour) {
     start(room) {
       if (!room) solo = createSmall({ hour: hour() })
     },
-    update(next) {
+    update(next, fallen) {
       if (next) list = next
+      if (fallen) snacks = fallen
     },
+    // Alone, the marshmallow is yours to toss. In a room, the host throws it.
+    get solo() { return solo },
+    toss: () => toss(solo, me),
     listen(audio, how) {
       voice ??= chatter(audio)
       loud = how
@@ -171,6 +187,7 @@ export function attachSmall(scene, me, walls, hour) {
         solo.walls = walls()
         stepSmall(solo, [{ id: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], [], dt, hour())
         list = smallView(solo)
+        snacks = snackView(solo)
       }
       const here = new Set()
       let close = false
@@ -194,7 +211,35 @@ export function attachSmall(scene, me, walls, hour) {
         m.visible = far < 75
         close ||= far < 40
         if (m.visible) m.pose(d, dt, t)
+        if (!m.held) {
+          m.held = marshmallow()
+          m.held.scale.setScalar(0.7)
+          m.held.rotation.z = Math.PI / 2
+          m.held.position.set(0, d.kind === 'rabbit' ? -0.035 : -0.03, d.kind === 'rabbit' ? -0.075 : -0.05)
+          m.children[0].children.find((c) => c.name === 'head').add(m.held)
+        }
+        m.held.visible = !!d.treat
       }
+      const lying = new Set(snacks.map((s) => s.id))
+      for (const s of snacks) {
+        let m = treats.get(s.id)
+        if (!m) {
+          treats.set(s.id, (m = marshmallow()))
+          m.rotation.y = s.x * 7
+          m.rotation.z = s.z % 2 > 1 ? Math.PI / 2 : 0
+          m.fall = 1
+          scene.add(m)
+        }
+        // It drops in from the hand, with one small bounce.
+        m.fall = Math.max(0, m.fall - dt * 2.4)
+        const f = 1 - m.fall
+        m.position.set(s.x, height(s.x, s.z) + 0.03 + (f < 0.6 ? 1.1 * (1 - (f / 0.6) ** 2) : 0.12 * Math.sin(((f - 0.6) / 0.4) * Math.PI)), s.z)
+      }
+      for (const [id, m] of treats)
+        if (!lying.has(id)) {
+          scene.remove(m)
+          treats.delete(id)
+        }
       for (const [id, m] of models)
         if (!here.has(id)) {
           scene.remove(m)

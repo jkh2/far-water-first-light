@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 const [name, action = 'look', ...values] = process.argv.slice(2)
 if (!name)
   throw Error(
-    'Usage: node explore.mjs NAME join|look|walk|sit|stand|crouch|jump|dive|surface|camp|preview|build|undo|say|voice|follow|dog|pet|snack|send|drink|eat|tend|radio|forget|leave [arguments]',
+    'Usage: node explore.mjs NAME join|look|walk|sit|stand|crouch|jump|dive|surface|camp|preview|build|undo|say|voice|follow|dog|pet|toss|snack|send|drink|eat|tend|radio|forget|leave [arguments]',
   )
 const file =
   process.env.FARWATER_PROFILE ||

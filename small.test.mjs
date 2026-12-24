@@ -8,7 +8,7 @@ import { height } from './src/land.js'
 import { trunkBeside } from './src/contact.js'
 import { elapsedAt } from './src/clock.js'
 import { models } from './src/critters.js'
-import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, nests, burrows } from './src/smallgame.js'
+import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView, nests, burrows } from './src/smallgame.js'
 const run = (w, seconds, hour, { visitors = [], dogs = [], each = () => {} } = {}) => {
   for (let t = 0; t < seconds; t += 0.25) {
     stepSmall(w, visitors, dogs, 0.25, typeof hour === 'function' ? hour(t) : hour)
@@ -110,6 +110,62 @@ test('A squirrel goes up its own fir and tells you about it, then comes down whe
   assert(run(w, 60, 12, { each: () => s.up > 0 }) !== null)
   assert(!s.hidden && s.mood === 'feeding')
 })
+test('Toss a marshmallow and keep still: it comes a little at a time, takes it, and eats it up its tree', () => {
+  const w = createSmall({ hour: 12 }),
+    s = one(w, 'squirrel-0'),
+    v = { id: 'me', x: -2.2, z: -7.3, yaw: 1.2, seated: true },
+    dog = { id: 'dog-1', x: -1.2, z: -7, pace: 0 },
+    moods = []
+  w.animals = [s]
+  Object.assign(s, { x: s.home.x, z: s.home.z + 3, up: 0, hidden: false })
+  assert.equal(toss(w, v), 'You toss a marshmallow. Now keep still')
+  assert.equal(snackView(w).length, 1)
+  let closest = Infinity,
+    said = new Set()
+  run(w, 90, 12, {
+    visitors: [v],
+    dogs: [dog],
+    each() {
+      if (moods.at(-1) !== s.mood) moods.push(s.mood)
+      closest = Math.min(closest, Math.hypot(s.x - v.x, s.z - v.z))
+      for (const a of smallSightings(w, 'me', v.x, v.z)) said.add(a.doing)
+      if (s.mood === 'eating') assert(s.up > 1.5 && smallView(w)[0].treat)
+      return !(s.mood === 'feeding' && moods.includes('eating'))
+    },
+  })
+  assert(moods.filter((m) => m === 'wondering').length >= 3, 'stops to think: ' + moods.join(' '))
+  assert(moods.includes('eating') && snackView(w).length === 0)
+  assert(closest < 3.4, 'nearer than it would ever come otherwise: ' + closest)
+  assert(said.has('sitting in a fir, eating a marshmallow with both hands') && said.has('creeping toward a marshmallow'))
+  assert(!smallView(w)[0].treat, 'all gone')
+})
+test('Move about and nobody comes. One marshmallow goes to one animal, and an old one is gone by itself', () => {
+  const w = createSmall({ hour: 12 }),
+    v = { id: 'me', x: -2.2, z: -7.3, yaw: 1.2 }
+  toss(w, v)
+  run(w, 60, 12, { visitors: [v], each: (t) => { v.x = -2.2 + Math.sin(t * 1.2) * 1.2; assert(w.animals.every((a) => !a.after || t < 1.5)) } })
+  assert.equal(snackView(w).length, 1)
+  const q = createSmall({ hour: 7 }),
+    pair = q.animals.filter((a) => a.id.startsWith('rabbit-1'))
+  q.animals = pair
+  toss(q, { x: burrows[1].x, z: burrows[1].z - 5, yaw: Math.PI })
+  let both = 0
+  run(q, 20, 7, { each: () => { if (pair.every((a) => a.after)) both++ } })
+  assert.equal(both, 0)
+  const far = createSmall({ hour: 12 })
+  toss(far, { x: 40, z: 40, yaw: 0 })
+  run(far, 299, 12)
+  assert.equal(snackView(far).length, 1)
+  run(far, 3, 12)
+  assert.equal(snackView(far).length, 0)
+})
+test('Marshmallows are not for the lake, and a heap of them is enough', () => {
+  const w = createSmall({ hour: 12 })
+  assert.match(toss(w, { x: 0, z: -13, yaw: 0 }), /only float away/)
+  assert.match(toss(w, { x: 0, z: 20, yaw: 0, swimming: true }), /feet first/)
+  for (let i = 0; i < 12; i++) assert.match(toss(w, { x: 60, z: 160, yaw: i }), /^You toss/)
+  assert.match(toss(w, { x: 60, z: 160, yaw: 0 }), /plenty/)
+})
 test('No dog ever catches one, however fast he comes', () => {
   for (const id of ['rabbit-1-0', 'squirrel-0', 'squirrel-3'])
     for (let k = 0; k < 8; k++) {
@@ -162,7 +218,11 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
       pointed = /^standing dead still/.test(r.dogs[0].doing)
     }
     assert(pointed, 'Biscuit was right')
+    assert.match((await home('toss')).result, /^(You toss|It would only float)/)
     const { small } = await (await fetch(url + '/trail/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 }) })).json()
+    const at = await home('look')
+    const fed = await (await fetch(url + '/trail/snack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: at.self.x, z: at.self.z, yaw: 0 }) })).json()
+    assert.match(fed.result, /^Biscuit (takes|has never|carries)/, 'a person can share with a dog')
     assert(small.some((a) => a.kind === 'squirrel') && small.every((a) => !('fear' in a) && !('home' in a)))
   } finally {
     proc.kill()

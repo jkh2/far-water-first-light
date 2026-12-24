@@ -24,7 +24,7 @@ import {
   herdView,
   forget,
 } from './src/wildlife.js'
-import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding } from './src/smallgame.js'
+import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView } from './src/smallgame.js'
 import { resetMotion, stepMotion, eye } from './src/motion.js'
 // A small single-process, trusted local world. No external AI service is called.
 // The one thing it asks the internet is the name of a song somebody puts on.
@@ -648,6 +648,9 @@ function agent(d) {
         p.owner = mine
         result = callDog(mine, p, d.dog)
         break
+      case 'toss':
+        result = toss(small, p)
+        break
       case 'pet':
         result = petDog(p)
         break
@@ -825,6 +828,7 @@ const server = http.createServer(async (req, res) => {
           elapsedMs: elapsedMs(),
           wildlife: herdView(herd),
           small: smallView(small),
+          snacks: snackView(small),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),
@@ -852,6 +856,16 @@ const server = http.createServer(async (req, res) => {
         claim(d)
         human(d)
         return send({ result: petDog(d) })
+      }
+      if (req.url === '/trail/snack') {
+        claim(d)
+        human(d)
+        return send({ result: petDog(d, treat) })
+      }
+      if (req.url === '/trail/toss') {
+        claim(d)
+        human(d)
+        return send({ result: toss(small, d), snacks: snackView(small) })
       }
       if (req.url === '/trail/pick') {
         claim(d)

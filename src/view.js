@@ -409,9 +409,22 @@ function interact() {
     toast('Fresh water · Thirst quenched', 2)
   } else toast('Look for berries, an orange flag or the water’s edge', 3)
 }
-async function offerHand() {
+async function share() {
+  // Looking right at a dog beside you, there is only one person it could be for.
+  const dog = dogs.near(),
+    ahead = dog && Math.cos(Math.atan2(me.x - dog.x, me.z - dog.z) - me.yaw)
+  if (dog && ahead > 0.6) return offerHand('snack')
+  if (small.solo) return toast(small.toss(), 3)
   try {
-    const res = await fetch('/trail/pet', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+    const res = await fetch('/trail/toss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+    const { result, snacks } = await res.json()
+    small.update(null, snacks)
+    toast(result, 3)
+  } catch {}
+}
+async function offerHand(what = 'pet') {
+  try {
+    const res = await fetch('/trail/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
     toast((await res.json()).result, 3)
   } catch {}
 }
@@ -609,6 +622,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'p') camp()
     if (k === 'x') rest()
     if (k === 'e') interact()
+    if (k === 'g') share()
     if (k === 'm') $('mapBtn').click()
     if (k === 'o') $('options').click()
     if (k === '?') $('help').click()
@@ -852,13 +866,13 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, small: little, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, wildlife, dogs: pack, small: little, snacks, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife)
     dogs.update(pack)
-    small.update(little)
+    small.update(little, snacks)
     wild.update(picked)
     setFires(list)
     radio.update(tuned)

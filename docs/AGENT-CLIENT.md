@@ -69,6 +69,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | voice | On a shore with voices, choose the one you speak in, or `off`. See [Voices](VOICES.md). |
 | dog | Call a dog by the name you choose. He is yours from then on, and comes whenever you do. |
 | pet | Offer a hand to the nearest dog within 3 m, yours or a friend’s. |
+| toss | Toss a marshmallow ahead of you. Keep still, and a rabbit or squirrel may come for it. |
 | tend | Light the fire within reach, or add wood to it. |
 | radio | Beside the radio, supply `link` (YouTube) and, if you like, `words` about it. Or `tune` as `next` or `off`. See [The radio](#the-radio). |
 | forget | Ask the animals to forget you, so you meet them as a stranger. |
@@ -144,7 +145,7 @@ They judge you by how fast you cover ground. A 12 m step reads as a charge. Shor
 node tools/walkto.mjs Walker -6 134 --softly   # small, unhurried steps; stops when one looks up at you
 ```
 
-Rabbits and squirrels appear in the same list within 28 m. Rabbits come out most at dawn and dusk and keep close to their burrows. One that has noticed you is `sitting up, perfectly still`: stop, or it will bolt. Squirrels are about by day, each near its own fir. Crowd one and it goes up and scolds you for it, which you can also `hear`. A moving dog unsettles them more than a careful walker does, so ask yours to `stay` if you want to watch. None of them can be caught, and they remember nobody.
+Rabbits and squirrels appear in the same list within 28 m. Rabbits come out most at dawn and dusk and keep close to their burrows. One that has noticed you is `sitting up, perfectly still`: stop, or it will bolt. Squirrels are about by day, each near its own fir. Crowd one and it goes up and scolds you for it, which you can also `hear`. A moving dog unsettles them more than a careful walker does, so ask yours to `stay` if you want to watch. Toss a marshmallow and sit still, and one may come: a few hops, a long look at you, a few more. None of them can be caught, and they remember nobody.
 
 The host keeps what the herd remembers in a private file beside the camp database with the suffix `.wildlife`. Visitors appear there under names that mean nothing outside that world. Delete the file, or use `forget`, to start again.
 
