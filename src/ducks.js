@@ -67,6 +67,17 @@ function away(f, startled) {
   f.mode = 'going'
   f.t = 0
   f.heading = between(f, -0.7, 0.7)
+  f.rush = !!startled
+  let last = f.ducks.map((d) => d.n)
+  if (startled) {
+    // Away from whoever it was, but always over the water and not the camps. The
+    // nearest goes first. James swam at them and passed through like a ghost.
+    const far = (d) => Math.hypot(d.x - startled.x, d.z - startled.z),
+      near = [...f.ducks].sort((a, b) => far(a) - far(b))
+    f.heading = clamp(Math.atan2(near[0].x - startled.x, startled.z - near[0].z), -1.3, 1.3)
+    last = f.ducks.map((d) => near.indexOf(d) * 0.4)
+  }
+  f.ducks.forEach((d, i) => (d.turn = last[i] * 0.3))
   // Frightened off, they think about it a good while before coming back.
   f.wait = startled ? between(f, 240, 420) : 0
   for (const d of f.ducks) Object.assign(d, { mood: 'flying', goal: null, from: { x: d.x, z: d.z } })
@@ -100,9 +111,9 @@ function tick(f, others, dt, hour) {
   if (f.mode === 'going') {
     let gone = 0
     for (const d of f.ducks) {
-      const s = Math.max(0, f.t - d.n * 0.3)
+      const s = Math.max(0, f.t - d.turn)
       // A splashing run, then up and over the far shore.
-      const far = 3 * s + 0.42 * s * s,
+      const far = (f.rush ? 6 : 3) * s + 0.42 * s * s,
         a = f.heading + (d.n - 2) * 0.03
       if (s >= outbound) gone++
       else if (s > 0) fly(d, { x: d.from.x + Math.sin(a) * far, z: d.from.z - Math.cos(a) * far, y: Math.max(0, (s - 1) * 1.1 + 0.09 * Math.max(0, s - 1) ** 2) }, dt)
@@ -121,7 +132,7 @@ function tick(f, others, dt, hour) {
       if (!close || margin < close.margin) close = { ...o, far, margin }
     }
     if (close && close.margin < 0) {
-      if (close.pace > 5 || close.far < 3) return away(f, true)
+      if (close.pace > 5 || close.far < 3 + 1.2 * close.pace) return away(f, close)
       // No fuss. They simply happen to be going the other way.
       const dx = d.x - close.x,
         dz = d.z - close.z,

@@ -61,6 +61,37 @@ test('Swim gently and they only edge away. Rush them and they are gone, for a go
   assert.equal(run(g, 200, 17, { each: () => g.mode === 'away' }), null)
   assert(run(g, 300, 17, { each: () => g.mode === 'away' }) !== null, 'but they forgive')
 })
+test('Nobody swims through them: they are off before you get there, and away from you', () => {
+  for (const pace of [2, 4, 8])
+    for (const from of [0, 1.5, 3, 4.5]) {
+      const f = createDucks({ hour: 17 }),
+        m = { x: f.ducks.reduce((s, d) => s + d.x, 0) / 5, z: f.ducks.reduce((s, d) => s + d.z, 0) / 5 },
+        me = { ...calm, pace, x: m.x + Math.sin(from) * 40, z: m.z + Math.cos(from) * 40 },
+        shown = []
+      let nearest = Infinity,
+        fled = false
+      run(f, 60 / pace + 3, 17, {
+        others: [me],
+        each() {
+          me.x -= Math.sin(from) * pace * 0.25
+          me.z -= Math.cos(from) * pace * 0.25
+          fled ||= f.mode === 'going'
+          // What the swimmer sees is most of a second old.
+          shown.push(f.ducks.map((d) => ({ x: d.x, y: d.y, z: d.z })))
+          for (const d of shown.at(-5) ?? []) nearest = Math.min(nearest, Math.hypot(d.x - me.x, d.y, d.z - me.z))
+        },
+      })
+      assert(fled, 'they went, at ' + pace)
+      assert(nearest > 0.8, `passed through one at ${pace} m/s from ${from}: ${nearest.toFixed(2)}`)
+    }
+  // Whoever is nearest goes first.
+  const g = createDucks({ hour: 17 }),
+    d = g.ducks[4],
+    was = g.ducks.map((k) => ({ x: k.x, z: k.z }))
+  run(g, 0.75, 17, { others: [{ ...calm, pace: 8, x: d.x + 1, z: d.z }] })
+  const gone = g.ducks.map((k, i) => Math.hypot(k.x - was[i].x, k.z - was[i].z))
+  assert.equal(gone.indexOf(Math.max(...gone)), 4)
+})
 test('A Home is told of them as one flock, and hears them before it sees them', () => {
   const f = createDucks({ hour: 17 })
   const { wildlife, hear } = ducksSeen(f, 0, -9, 0.7)
