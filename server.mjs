@@ -649,6 +649,7 @@ function agent(d) {
         result = callDog(mine, p, d.dog)
         break
       case 'toss':
+        small.fires = fireplaces(pieces)
         result = toss(small, p)
         break
       case 'pet':
@@ -865,6 +866,7 @@ const server = http.createServer(async (req, res) => {
       if (req.url === '/trail/toss') {
         claim(d)
         human(d)
+        small.fires = fireplaces(pieces)
         return send({ result: toss(small, d), snacks: snackView(small) })
       }
       if (req.url === '/trail/pick') {

@@ -161,7 +161,18 @@ test('Move about and nobody comes. One marshmallow goes to one animal, and an ol
 })
 test('Marshmallows are not for the lake, and a heap of them is enough', () => {
   const w = createSmall({ hour: 12 })
-  assert.match(toss(w, { x: 0, z: -13, yaw: 0 }), /only float away/)
+  assert.match(toss(w, { x: 0, z: -30, yaw: 0 }), /only float away/)
+  // By the fire, whichever way you face, it lands beside you and not in the flames or the lake.
+  const fire = { x: -3, z: -9 }
+  for (let a = 0; a < 6.2; a += 0.3) {
+    const q = createSmall({ hour: 12 }),
+      me = { x: fire.x + 1.9 * Math.sin(a), z: fire.z + 1.9 * Math.cos(a), yaw: a }
+    if (height(me.x, me.z) < 0.4) continue
+    q.fires = [fire]
+    assert.match(toss(q, me), /^You toss/, 'facing the fire from ' + a.toFixed(1))
+    const [s] = snackView(q)
+    assert(height(s.x, s.z) >= 0.3 && Math.hypot(s.x - fire.x, s.z - fire.z) >= 1.5)
+  }
   assert.match(toss(w, { x: 0, z: 20, yaw: 0, swimming: true }), /feet first/)
   for (let i = 0; i < 12; i++) assert.match(toss(w, { x: 60, z: 160, yaw: i }), /^You toss/)
   assert.match(toss(w, { x: 60, z: 160, yaw: 0 }), /plenty/)
@@ -218,7 +229,7 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
       pointed = /^standing dead still/.test(r.dogs[0].doing)
     }
     assert(pointed, 'Biscuit was right')
-    assert.match((await home('toss')).result, /^(You toss|It would only float)/)
+    assert.match((await home('toss')).result, /^You toss/)
     const { small } = await (await fetch(url + '/trail/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 }) })).json()
     const at = await home('look')
     const fed = await (await fetch(url + '/trail/snack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: at.self.x, z: at.self.z, yaw: 0 }) })).json()

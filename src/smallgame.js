@@ -35,7 +35,7 @@ const random = (w) => (w.seed = (Math.imul(w.seed, 1664525) + 1013904223) >>> 0)
 const between = (w, a, b) => a + (b - a) * random(w)
 
 export function createSmall({ hour = 12, seed = 412 } = {}) {
-  const w = { seed, left: 0, walls: [], seen: new Map(), hour, snacks: [], tossed: 0 }
+  const w = { seed, left: 0, walls: [], seen: new Map(), hour, snacks: [], tossed: 0, fires: [] }
   w.animals = [
     ...burrows.flatMap((home, b) => [0, 1].map((n) => ({ kind: 'rabbit', home, n, id: `rabbit-${b}-${n}` }))),
     ...nests().map((home, n) => ({ kind: 'squirrel', home, n, id: 'squirrel-' + n })),
@@ -73,18 +73,18 @@ const keeps = 300,
 export function toss(w, from) {
   if (from.under || from.swimming || from.airborne) return 'Find your feet first'
   if (w.snacks.length >= mostSnacks) return 'There are plenty on the ground already'
-  const a = from.yaw + between(w, -0.3, 0.3),
-    r = between(w, 2.2, 3)
-  let x = from.x - Math.sin(a) * r,
-    z = from.z - Math.cos(a) * r
-  if (!dry(x, z)) return 'It would only float away. Turn toward dry ground'
-  const t = trunkBeside(x, z, 0.35)
-  if (t) {
-    x = from.x - Math.sin(a) * 1.4
-    z = from.z - Math.cos(a) * 1.4
+  const r = between(w, 2.2, 3),
+    lean = between(w, -0.2, 0.2)
+  // Ahead if you can. Facing the fire or the lake, it goes off to one side.
+  for (const turn of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, 2.6, -2.6, Math.PI]) {
+    const a = from.yaw + lean + turn,
+      x = from.x - Math.sin(a) * r,
+      z = from.z - Math.cos(a) * r
+    if (height(x, z) < 0.3 || trunkBeside(x, z, 0.35) || w.fires.some((f) => Math.hypot(f.x - x, f.z - z) < 1.5)) continue
+    w.snacks.push({ id: 'snack-' + ++w.tossed, x, z, left: keeps })
+    return 'You toss a marshmallow. Now keep still'
   }
-  w.snacks.push({ id: 'snack-' + ++w.tossed, x, z, left: keeps })
-  return 'You toss a marshmallow. Now keep still'
+  return 'It would only float away. Find some dry ground'
 }
 // Worth the risk? Only while everybody near it is quiet.
 function tempted(w, a, others) {
