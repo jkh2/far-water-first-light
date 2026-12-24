@@ -36,6 +36,7 @@ import { campSite, spawn, seat, drinkable, tick } from './src/shared.js'
 import { worldTime, sunlight } from './src/clock.js'
 import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
+import { birdsong } from './src/birdsong.js'
 import { senses, bearing, direction } from './src/senses.js'
 import { openVoices } from './voice.mjs'
 import { openSongs, tidy } from './songs.mjs'
@@ -339,6 +340,8 @@ function feel(x, z, y, now) {
     under = y < -eye
   if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
   if (!under) s.hear.push(...scolding(small, x, z))
+  // Only where people in this room can hear them too.
+  if (!under && s.sky === 'under firs' && hasOwn('forest-day.ogg') && birdsong(worldTime(elapsedMs()).hour) > 0.2) s.hear.push('birds singing in the firs')
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)
   return {
@@ -782,6 +785,10 @@ const files = {
   '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
   '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
 }
+// A host may bring recordings of their own: any file of the same name in this
+// folder is played instead. Handy for one you may use but not pass on.
+const ownSounds = process.env.FARWATER_SOUNDS
+const hasOwn = (name) => !!ownSounds && /^[a-z0-9-]+\.(wav|mp3|ogg)$/.test(name) && existsSync(ownSounds + '/' + name)
 const nearby = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
 const server = http.createServer(async (req, res) => {
   req.url = req.url.split('?')[0]
@@ -912,8 +919,9 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'audio/wav', 'Cache-Control': 'no-store' })
       return res.end(clip)
     }
-    if (!Object.hasOwn(files, req.url)) return send({}, 404)
-    const f = files[req.url]
+    const own = req.url.startsWith('/sounds/') && hasOwn(req.url.slice(8)) && req.url.slice(8)
+    if (!own && !Object.hasOwn(files, req.url)) return send({}, 404)
+    const f = own ? 'sounds/' + own : files[req.url]
     res.writeHead(200, {
       'Content-Type':
         {
@@ -926,7 +934,7 @@ const server = http.createServer(async (req, res) => {
           wav: 'audio/wav',
         }[f.split('.')[1]],
     })
-    res.end(readFileSync(new URL('./dist/' + f, import.meta.url)))
+    res.end(readFileSync(own ? ownSounds + '/' + own : new URL('./dist/' + f, import.meta.url)))
   } catch (e) {
     send({ error: e.message }, 400)
   }

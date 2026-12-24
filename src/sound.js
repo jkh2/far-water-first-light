@@ -81,12 +81,14 @@ const says = [
   { rate: 0.96, rest: 2.2 },
   { rate: 1.02, rest: 1.6 },
 ]
-const tirade = (long) => says.reduce((t, { rate, rest }) => t + long / rate + rest, 0)
+// A long recording already has its own pauses, and needs no help from us.
+const parts = (long) => (long > 8 ? [{ rate: 1, rest: 0.8 }] : says)
+export const tirade = (long) => parts(long).reduce((t, { rate, rest }) => t + long / rate + rest, 0)
 export function scold(d, whole) {
   let at = 0
   const from = whole.getChannelData(0),
     own = whole.sampleRate
-  for (const { rate, rest } of says) {
+  for (const { rate, rest } of parts(from.length / own)) {
     const n = Math.floor((from.length - 1) / rate),
       soft = own * 0.03
     for (let i = 0; i < n && at + i < d.length; i++) {

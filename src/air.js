@@ -6,6 +6,7 @@ import { nearestWater } from './senses.js'
 import { elapsedAt } from './clock.js'
 import { callsBetween } from './wild.js'
 import { toward } from './sound.js'
+import { birdsong } from './birdsong.js'
 import { wolf, owl, thrush, creek, lapping, valley, level } from './voices.js'
 
 const rate = 22050,
@@ -103,6 +104,22 @@ export function openAir(audio, loud = () => 1) {
     return { ...w, p, level: steady(w.make(rate, chance), p) }
   })
 
+  // Birds in the trees by day, on a shore whose host has a recording of them.
+  let birds = null
+  fetch('sounds/forest-day.ogg')
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((bytes) => audio.decodeAudioData(bytes))
+    .then((whole) => {
+      const src = audio.createBufferSource()
+      birds = audio.createGain()
+      birds.gain.value = 0
+      src.buffer = whole
+      src.loop = true
+      src.connect(birds).connect(knobs.animals)
+      src.start(0, chance() * whole.duration)
+    })
+    .catch(() => {})
+
   // A few takes of each voice, made one at a time so nothing stutters.
   const takes = { wolf: [], owl: [], thrush: [], pack: [] }
   const toMake = [1, 2, 3].flatMap(() => Object.keys(singers))
@@ -189,6 +206,7 @@ export function openAir(audio, loud = () => 1) {
         high = ramp(30, 130, h)
       wind[0].gain.setTargetAtTime(0.12 + 0.2 * high, now, 1.5)
       wind[1].gain.setTargetAtTime(0.012 + 0.075 * trees + 0.06 * high, now, 1.5)
+      birds?.gain.setTargetAtTime(0.75 * birdsong(time.hour) * (0.12 + 0.88 * trees) * (1 - high), now, 2)
       const w = nearestWater(me.x, me.z)
       for (const b of banks) {
         const near = w && w.flowing === b.flowing ? Math.max(0, 1 - w.distance / b.reach) : 0

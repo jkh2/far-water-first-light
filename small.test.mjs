@@ -8,7 +8,8 @@ import { height } from './src/land.js'
 import { trunkBeside } from './src/contact.js'
 import { elapsedAt } from './src/clock.js'
 import { models } from './src/critters.js'
-import { scold } from './src/sound.js'
+import { birdsong } from './src/birdsong.js'
+import { scold, tirade } from './src/sound.js'
 import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView, nests, burrows } from './src/smallgame.js'
 const run = (w, seconds, hour, { visitors = [], dogs = [], each = () => {} } = {}) => {
   for (let t = 0; t < seconds; t += 0.25) {
@@ -192,6 +193,15 @@ test('The scolding is said four ways with breaths between, and never clicks', ()
   assert.equal(lengths.length, 4)
   assert.equal(new Set(lengths).size, 4)
   for (let i = 1; i < d.length; i++) assert(Math.abs(d[i] - d[i - 1]) < 0.05, 'soft edges')
+  // A long recording is played once through, as it was.
+  assert.equal(tirade(21.5), 22.3)
+  const long = new Float32Array(23000)
+  scold(long, { sampleRate: rate, getChannelData: () => new Float32Array(21500).fill(0.5) })
+  assert(long[10000] === 0.5 && long[21000] === 0.5 && long[22000] === 0)
+})
+test('Birds sing most at first light and not at all in the dark', () => {
+  assert(birdsong(6.5) > birdsong(13) && birdsong(13) > 0.3)
+  for (const h of [0, 3, 21, 23]) assert.equal(birdsong(h), 0)
 })
 test('No dog ever catches one, however fast he comes', () => {
   for (const id of ['rabbit-1-0', 'squirrel-0', 'squirrel-3'])
@@ -231,7 +241,7 @@ test('They sit up, climb and come down again in one piece', () => {
 test('A room shares them, a Home hears about them, and a dog notices them', async () => {
   const tmp = mkdtempSync(tmpdir() + '/farwater-small-')
   writeFileSync(tmp + '/save.json.day', String(Math.round(Date.now() - elapsedAt({ day: 2, hour: 12 }))))
-  const proc = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json', FARWATER_VOICEBOX: '' } })
+  const proc = spawn(process.execPath, ['server.mjs'], { env: { ...process.env, PORT: '0', CAMP_FILE: tmp + '/save.json', FARWATER_VOICEBOX: '', FARWATER_SOUNDS: tmp } })
   try {
     const url = (await once(proc.stdout, 'data'))[0].toString().trim().split(' ').at(-1)
     const home = async (action, more = {}) => (await fetch(url + '/trail/agent', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ key: 'watcher-key-000001', name: 'Watcher', action, ...more }) })).json()
@@ -249,6 +259,13 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
     const { small } = await (await fetch(url + '/trail/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 }) })).json()
     const sound = await fetch(url + '/sounds/squirrel-chatter.wav')
     assert.equal(sound.headers.get('content-type'), 'audio/wav')
+    assert((await sound.arrayBuffer()).byteLength > 1000)
+    assert.equal((await fetch(url + '/sounds/forest-day.ogg')).status, 404)
+    // Nothing else in that folder, or outside it, can be asked for.
+    for (const odd of ['..%2fsave.json.day', '../save.json.day', 'save.json.day']) assert.equal((await fetch(url + '/sounds/' + odd)).status, 404)
+    // Unless this host has one of their own.
+    writeFileSync(tmp + '/squirrel-chatter.wav', 'mine')
+    assert.equal(await (await fetch(url + '/sounds/squirrel-chatter.wav')).text(), 'mine')
     const at = await home('look')
     const fed = await (await fetch(url + '/trail/snack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: at.self.x, z: at.self.z, yaw: 0 }) })).json()
     assert.match(fed.result, /^Biscuit (takes|has never|carries)/, 'a person can share with a dog')
