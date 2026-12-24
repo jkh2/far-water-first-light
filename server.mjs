@@ -36,7 +36,7 @@ import { readFileSync, writeFileSync, existsSync, renameSync } from 'node:fs'
 import { randomUUID, createHmac } from 'node:crypto'
 import { biome, height, food, clamp, points } from './src/land.js'
 import { campSite, spawn, seat, drinkable, tick } from './src/shared.js'
-import { worldTime, sunlight } from './src/clock.js'
+import { worldTime, sunlight, moonAt, moonTonight } from './src/clock.js'
 import { overGround } from './src/sight.js'
 import { lately } from './src/wild.js'
 import { birdsong } from './src/birdsong.js'
@@ -232,6 +232,12 @@ function runDogs(dt) {
     stepDog(d, friend, around, { walls, fires: rings, floor: surface }, dt)
   }
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
+}
+// What anyone could tell by looking up: which moon, where, and how much it helps.
+function moonNow() {
+  const time = worldTime(elapsedMs()),
+    { x, y, z, light } = moonAt(time)
+  return { tonight: moonTonight(time), up: y > 0, ...(y > 0 && { toward: direction(bearing(x, z)) }), light: Math.round(light * 100) / 100 }
 }
 const compass = (word) => (['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'].indexOf(word) * Math.PI) / 4
 function petDog(p, how = pet) {
@@ -756,6 +762,7 @@ function agent(d) {
     senses: {
       ...feel(x, z, p.y, now),
       time: worldTime(elapsedMs()),
+      moon: moonNow(),
       shelter: shelterAt(pieces, x, z)
         ? 'under a gable roof'
         : findDeck(pieces, x, z)

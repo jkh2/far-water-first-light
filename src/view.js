@@ -586,7 +586,7 @@ const warm = new T.Color(0xffdfaa), gold = new T.Color(0xffa568),
   daySky = new T.Color(0xfff8f2), nightSky = new T.Color(0x98baff)
 function updateSky() {
   const time = clock.read()
-  const { x, y, z, night, dusk, drift } = skyView(time, preview)
+  const { x, y, z, night, dusk, drift, moon: high } = skyView(time, preview)
   U.cloudDrift.value = drift
   U.sun.value.set(x, y, z).normalize()
   U.night.value = night
@@ -594,10 +594,13 @@ function updateSky() {
   light.position.copy(U.sun.value)
   light.color.copy(warm).lerp(gold, dusk)
   light.intensity = (2.1 - 1.15 * dusk) * (1 - night)
-  moon.position.copy(U.sun.value).negate()
-  moon.intensity = .48 * night
+  U.moon.value.set(high.x, high.y, high.z).normalize()
+  U.moonAge.value = high.age
+  U.moonlight.value = high.light
+  moon.position.copy(U.moon.value)
+  moon.intensity = .52 * night * high.light
   ambient.color.copy(daySky).lerp(nightSky, night)
-  ambient.intensity = 1.62 - 1.18 * night - .23 * dusk
+  ambient.intensity = 1.62 - (1.18 + .37 * (1 - high.light)) * night - .23 * dusk
   lightLanterns({ night, dusk })
   const label = clockLabel(time) + ['', ' · Evening preview', ' · Morning preview'][preview]
   if (label !== lastLabel) {

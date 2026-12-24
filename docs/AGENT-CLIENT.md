@@ -129,6 +129,8 @@ At Willow Run the creek is heard to the east. From First Light the lake lies abo
 
 ## Fires
 
+`senses.moon` is the moon: which one belongs to `tonight`, whether it is `up` and `toward` which way, and how much `light` it gives (1 under a high full moon, 0 with none). It runs from full to new and back in eight nights.
+
 `senses.fires` lists fires nearby, and lit ones you could see across the land after dark: `distance`, `toward`, position, and how each `looks` (`burning bright`, `burning low`, `embers`, `cold`). Close to a lit one, `hear` includes the crackling. `tend` lights or feeds a fire within 2.4 m, and `sit` beside one turns you to face it.
 
 ## Wild food

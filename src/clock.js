@@ -29,8 +29,12 @@ export const elapsedAt = ({ day, hour }) => (((day - 1) * 24 + hour - startHour)
 
 export function clockLabel({ day, hour, phase }) {
   const minutes = Math.floor(hour * 60 + 1e-8) % 1440
-  const two = (n) => String(n).padStart(2, '0')
-  return `Day ${day} · ${two(Math.floor(minutes / 60))}:${two(minutes % 60)} · ${phase}`
+  const two = (n) => String(n).padStart(2, '0'),
+    moon = moonTonight({ day, hour }),
+    dark = hour < 5 || hour >= 19
+  // By day, only a night worth getting ready for is mentioned.
+  const sky = dark ? ` · ${moon}` : /^(full|new)/.test(moon) ? ` · ${moon} tonight` : ''
+  return `Day ${day} · ${two(Math.floor(minutes / 60))}:${two(minutes % 60)} · ${phase}${sky}`
 }
 
 // The host sends elapsed time, so neither the visitor's timezone nor the
@@ -57,8 +61,27 @@ export function skyClock(
   }
 }
 
+// The moon goes from full to dark and back in eight Farwater nights, forty real
+// hours. James's idea, for the Neighbor (full) and the Oogles (none). The first
+// one he saw was full on the night of day 10, Christmas Eve 2026, the same night
+// a real full moon rose over his valley.
+export const moonCycle = 8
+const firstFull = 10
+export const moonNames = ['full moon', 'waning gibbous', 'last quarter', 'waning crescent', 'new moon', 'waxing crescent', 'first quarter', 'waxing gibbous']
+const wrap = (a, n) => ((a % n) + n) % n
+// Which moon belongs to this night, or to the night ahead if it is day.
+export const moonTonight = ({ day, hour }) => moonNames[wrap((hour < 5 ? day - 1 : day) - firstFull, moonCycle)]
+export function moonAt({ day, hour }) {
+  // 0 is full, a half is dark. It rises later every night, as it really does.
+  const age = wrap(day - 1 + hour / 24 - firstFull, moonCycle) / moonCycle,
+    path = sunlight(wrap(hour - 24 * age, 24)),
+    lit = (1 + Math.cos(2 * Math.PI * age)) / 2,
+    rise = Math.min(1, Math.max(0, (0.06 - path.y) / 0.26))
+  return { x: -path.x, y: -path.y, z: -path.z, age, lit, light: lit * rise * rise * (3 - 2 * rise) }
+}
+
 // The sun crosses the lake from east to west. These input vectors are
-// normalized by the renderer. The moon follows the opposite arc.
+// normalized by the renderer. A full moon follows the opposite arc.
 export function sunlight(hour) {
   const angle = ((hour - 6) * Math.PI) / 12
   const y = Math.sin(angle)
@@ -85,5 +108,5 @@ export function cloudOffset({ day, hour }) {
 
 export function skyView(time, preview = 0) {
   const hour = preview === 1 ? 17.5 : preview === 2 ? startHour : time.hour
-  return { ...sunlight(hour), drift: cloudOffset(time) }
+  return { ...sunlight(hour), drift: cloudOffset(time), moon: moonAt({ day: time.day, hour }) }
 }

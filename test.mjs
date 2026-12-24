@@ -717,10 +717,10 @@ import { writeFileSync, readFileSync } from 'node:fs'
 test('A new basin opens in morning light and crosses midnight exactly once', () => {
   assert.equal(clockLabel(worldTime(0)), 'Day 1 · 07:15 · morning')
   assert.deepEqual(worldTime(-100), worldTime(0))
-  assert.equal(clockLabel(worldTime(dayMs)), 'Day 2 · 07:15 · morning')
+  assert.equal(clockLabel(worldTime(dayMs)), 'Day 2 · 07:15 · morning · full moon tonight')
   const at = hour => worldTime((hour - 7.25) * dayMs / 24)
-  assert.equal(clockLabel(at(24)), 'Day 2 · 00:00 · night')
-  assert.equal(clockLabel(at(24 - 1/3600)), 'Day 1 · 23:59 · night')
+  assert.equal(clockLabel(at(24)), 'Day 2 · 00:00 · night · waxing gibbous')
+  assert.equal(clockLabel(at(24 - 1/3600)), 'Day 1 · 23:59 · night · waxing gibbous')
   assert.deepEqual([11,14,17,19,29,31].map(h=>at(h).phase),
     ['midday','afternoon','dusk','night','dawn','morning'])
   assert(sunlight(7).x > 0 && sunlight(17).x < 0)
