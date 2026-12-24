@@ -45,21 +45,34 @@ export const uniforms = {
   moonlight: { value: 1 },
   dusk: { value: 0 },
   under: { value: 0 },
-  // The three nearest fires: where, and how brightly each burns right now.
-  fires: { value: [0, 1, 2].map(() => new T.Vector4(0, -999, 0, 0)) },
+  // The nearest flames, fires and torches alike: where, how brightly each burns
+  // right now, and how far its light carries.
+  fires: { value: [0, 1, 2, 3, 4].map(() => new T.Vector4(0, -999, 0, 0)) },
+  reaches: { value: [1, 1, 1, 1, 1] },
+  // The two nearest flashlights, and which way each points.
+  beams: { value: [0, 1].map(() => new T.Vector4(0, -999, 0, 0)) },
+  beamsTo: { value: [0, 1].map(() => new T.Vector3(0, 0, -1)) },
 }
 export const common = `
 uniform sampler2D grain;
 uniform float time,dusk,night,under,moonAge,moonlight;
 uniform vec3 sun,moon;
-uniform vec4 fires[3];
+uniform vec4 fires[5],beams[2];
+uniform vec3 beamsTo[2];
+uniform float reaches[5];
 vec3 firelight(vec3 c,vec3 p){
  vec3 s=vec3(0.);
- for(int i=0;i<3;i++){
+ for(int i=0;i<5;i++){
   float d=distance(p,fires[i].xyz);
-  s+=fires[i].w*(3.6/(1.+.24*d*d)+.42)*smoothstep(19.,2.,d);
+  s+=fires[i].w*(3.6/(1.+.24*d*d)+.42)*smoothstep(reaches[i],reaches[i]*.1,d);
  }
- return c*s*vec3(1.55,.72,.27);
+ s*=vec3(1.55,.72,.27);
+ for(int i=0;i<2;i++){
+  vec3 v=p-beams[i].xyz; float d=length(v);
+  float edge=smoothstep(.945,.982,dot(v/max(d,.001),beamsTo[i]));
+  s+=vec3(1.,.95,.84)*beams[i].w*edge*(2.1/(1.+.011*d*d))*smoothstep(46.,8.,d);
+ }
+ return c*s;
 }
 float cloud(vec2 p){return texture2D(grain,p).r;}
 float grit(vec2 p){return texture2D(grain,p).g;}

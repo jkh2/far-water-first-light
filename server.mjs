@@ -12,7 +12,8 @@ import {
 } from './src/build.js'
 import { travel } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
-import { heatOf, looks, fireplaces, fireNear, tend } from './src/hearth.js'
+import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
+import { takeLight, mindLight, lights } from './src/carry.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
   createHerd,
@@ -367,7 +368,7 @@ function feel(x, z, y, now) {
     .map((a) => ({ a, h: heatOf(fires.get(a.id), now), d: Math.hypot(a.x - x, a.z - z) }))
     .filter(({ a, h, d }) => d < 25 || (h > 0.13 && dark && d < 700 && overGround({ x, y: y + eye, z }, { x: a.x, y: a.y + 2, z: a.z })))
     .sort((p, q) => p.d - q.d)
-    .map(({ a, h, d }) => ({ distance: Math.round(d), toward: d < 0.5 ? 'here' : direction(bearing(a.x - x, a.z - z)), x: a.x, z: a.z, looks: looks(h) }))
+    .map(({ a, h, d }) => ({ distance: Math.round(d), toward: d < 0.5 ? 'here' : direction(bearing(a.x - x, a.z - z)), x: a.x, z: a.z, looks: looks(h), ...(h > 0 && { reach: Math.round(reachOf(fires.get(a.id), now)) }) }))
   const close = seen.find((f) => f.distance <= 16 && f.looks.startsWith('burning'))
   if (close) s.hear.push('a fire crackling to the ' + close.toward)
   const box = radioAt(pieces),
@@ -431,6 +432,8 @@ function present() {
       airborne,
       crouch,
       sit,
+      light,
+      look,
     } = p
     a.push({
       x,
@@ -447,6 +450,7 @@ function present() {
       airborne,
       crouch,
       sit,
+      ...(light && { light, look: look || 0 }),
       moved: (p.follow ? p.bodyAt : p.at) - dawn,
       // Still sitting there, but no word or look for a while.
       ...(p.kind === 'Agent' && Date.now() - p.at > quietAfter && { resting: true }),
@@ -473,6 +477,8 @@ function human(d) {
     airborne: !!d.airborne,
     crouch: clamp(Number(d.crouch) || 0),
     sit: Number.isFinite(d.sit) ? d.sit : null,
+    light: lights.includes(d.light) ? d.light : null,
+    look: Number.isFinite(d.look) ? clamp(d.look, -1.6, 1.6) : 0,
     x: d.x,
     z: d.z,
     yaw: d.yaw,
@@ -525,6 +531,8 @@ function agent(d) {
   p.at = p.bodyAt = now
   // Looking up from the grass is not standing up.
   const airOut = stepMotion(p, surface(p.x, p.z), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
+  const gone = mindLight(p, now)
+  if (gone) result = gone
   if (airOut) p.thirst = 0
   if (tick(p, dt, d.action === 'walk')) {
     resetMotion(p, surface(p.x, p.z))
@@ -551,6 +559,9 @@ function agent(d) {
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
+      case 'light':
+        result = takeLight(p, clean(d.light, 20), pieces, fires, now)
+        break
       case 'door':
         result = useDoor(p)
         break
@@ -748,6 +759,8 @@ function agent(d) {
       swimming: p.swimming,
       airborne: p.airborne,
       seated: Number.isFinite(p.sit),
+      ...(p.light && { carrying: p.light }),
+      ...(p.lightUntil && { torchMinutes: Math.max(0, Math.round((p.lightUntil - now) / 6000) / 10) }),
       crouched: p.crouch > 0.5,
       ...(p.follow && { following: p.follow.name }),
       // Said once, when a friend was lost or a camp was reached.

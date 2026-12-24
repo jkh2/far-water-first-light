@@ -56,6 +56,7 @@ Stop the host with **Ctrl+C** in its terminal. You only need npm to rebuild the 
 | K / H | Switch perspective / hide or show the interface. |
 | T or Enter | Talk. The world stays in view. Enter sends to everyone. Esc closes it, and so does Enter on an empty line. Words fade after a few seconds. |
 | P | Pitch or move your tent. A failed pitch leaves your existing camp intact. |
+| L | Flashlight on or off. Beside a burning fire it lights a torch instead, good for ten minutes. |
 | E | Eat near a flagged drop, drink at the water’s edge, tend a fire, or use the radio beside the welcome fire. |
 | G | Toss a marshmallow. Keep still and see who comes for it. Look at a dog beside you and it’s his. |
 | M | View the map, locate supplies or travel to one of seven lookouts. |

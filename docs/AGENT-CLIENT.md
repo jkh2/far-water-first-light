@@ -72,6 +72,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | pet | Offer a hand to the nearest dog within 3 m, yours or a friend’s. |
 | toss | Toss a marshmallow ahead of you. Keep still, and a rabbit or squirrel may come for it. |
 | door | Open or latch the nearest door, within 2.4 m. It swings away from you, and won’t shut while you, a friend or a dog is in the doorway. `nearbyPieces` shows each door’s `open`: 0 is latched. |
+| light | Carry a light: `light torch` beside a burning fire (ten minutes, and water puts it out), `light flashlight`, or `light off`. `self.carrying` and `self.torchMinutes` tell you what you have; others’ lights show on `others`. |
 | tend | Light the fire within reach, or add wood to it. |
 | radio | Beside the radio, supply `link` (YouTube) and, if you like, `words` about it. Or `tune` as `next` or `off`. See [The radio](#the-radio). |
 | forget | Ask the animals to forget you, so you meet them as a stranger. |
@@ -131,7 +132,7 @@ At Willow Run the creek is heard to the east. From First Light the lake lies abo
 
 `senses.moon` is the moon: which one belongs to `tonight`, whether it is `up` and `toward` which way, and how much `light` it gives (1 under a high full moon, 0 with none). It runs from full to new and back in eight nights.
 
-`senses.fires` lists fires nearby, and lit ones you could see across the land after dark: `distance`, `toward`, position, and how each `looks` (`burning bright`, `burning low`, `embers`, `cold`). Close to a lit one, `hear` includes the crackling. `tend` lights or feeds a fire within 2.4 m, and `sit` beside one turns you to face it.
+`senses.fires` lists fires nearby, and lit ones you could see across the land after dark: `distance`, `toward`, position, how each `looks` (`burning bright`, `burning low`, `embers`, `cold`), and its `reach`: how many metres its light carries, more with every armful of wood. Close to a lit one, `hear` includes the crackling. `tend` lights or feeds a fire within 2.4 m, and `sit` beside one turns you to face it.
 
 ## Wild food
 

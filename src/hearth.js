@@ -15,6 +15,14 @@ export function heatOf(until, now) {
   if (left > 0) return 0.3 + (0.7 * left) / (6 * minute)
   return left > -emberMs ? 0.12 * (1 + left / emberMs) : 0
 }
+// How far its light carries: wider with every armful of wood, and closing in as
+// the wood burns down. In metres.
+export function reachOf(until, now) {
+  const h = heatOf(until, now)
+  if (h <= 0) return 0
+  const left = until - now
+  return left > 0 ? 7 + 17 * Math.sqrt(Math.min(1, left / (75 * minute))) : 3 + 33 * h
+}
 export const looks = (h) => (h > 0.6 ? 'burning bright' : h > 0.13 ? 'burning low' : h > 0 ? 'embers' : 'cold')
 export const fireplaces = (pieces) => pieces.filter((a) => a.kind === 'fire')
 export function fireNear(pieces, x, z, reach = arm) {

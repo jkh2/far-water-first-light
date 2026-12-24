@@ -13,6 +13,8 @@ import { creditLine } from './credits.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
 import { shelterAt, passing, edge as edgeOf } from './build.js'
 import { knock } from './latch.js'
+import { takeLight, mindLight } from './carry.js'
+import { flashlights } from './beam.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
@@ -289,6 +291,7 @@ let gate = null,
   flicker = 0
 const fires = new Map(),
   blaze = hearths(scene),
+  lamps = flashlights(scene),
   fireKey = 'farwater.fires.1'
 try {
   for (const [id, until] of JSON.parse(storage.getItem(fireKey)) || []) fires.set(id, until)
@@ -353,7 +356,7 @@ function resources() {
             : tuning()
               ? 'E  ·  Radio' + (radio.song ? ' · ' + nameOf(radio.song) : '')
             : ring
-              ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' : 'Light the fire')
+              ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' + (me.light === 'torch' ? '' : '   ·   L  ·  Light a torch') : 'Light the fire')
               : canDrink
             ? 'E  ·  Drink water'
             : signText(),
@@ -365,6 +368,12 @@ function signText() {
   if (!sign) return ''
   const { text, maker, made } = sign
   return `“${text}”  — ${maker}, ${new Date(made).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`
+}
+// L: a torch if you stand at a burning fire, otherwise the flashlight.
+function carry() {
+  const now = Date.now(),
+    atFire = ring && heatOf(fires.get(ring.id), now) > 0.13
+  toast(takeLight(me, me.light === 'torch' ? (atFire ? 'torch' : 'off') : atFire ? 'torch' : 'flashlight', bench.pieces, fires, now), 2)
 }
 async function kindle({ id }) {
   if (wild.solo) {
@@ -661,6 +670,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'x') rest()
     if (k === 'e') interact()
     if (k === 'g') share()
+    if (k === 'l') carry()
     if (k === 'm') $('mapBtn').click()
     if (k === 'o') $('options').click()
     if (k === '?') $('help').click()
@@ -1025,7 +1035,15 @@ function move(dt) {
   fish.draw(dt, t)
   dogs.draw(dt, t)
   greens.draw(me.x, me.z, wild.picked, Date.now())
-  flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t)
+  const out = mindLight(me, Date.now())
+  if (out) toast(out, 3)
+  me.look = pitch
+  const carrying = [
+    { id: 'me', x: me.x, y: me.y, z: me.z, yaw: me.yaw, sit: me.sit, crouch: me.crouch, look: pitch, light: me.light, lightUntil: me.lightUntil },
+    ...[...peers].map(([id, p]) => ({ id, x: p.avatar.position.x, y: p.avatar.position.y, z: p.avatar.position.z, yaw: p.avatar.rotation.y, sit: null, crouch: p.data.crouch, look: p.data.look, light: p.data.light })),
+  ]
+  flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t, carrying)
+  lamps.draw(carrying, me)
   outside?.draw(me, clock.read())
   radio.draw(dt, t, sound)
   voice.draw(me)
@@ -1129,7 +1147,7 @@ function move(dt) {
     o.rotation.y += Math.atan2(Math.sin(facing - o.rotation.y), Math.cos(facing - o.rotation.y)) * k
     // Feet that keep time with the ground, as your own do.
     p.walked += d.pace * dt * 2.56
-    o.stride(p.walked, Math.min(1, d.pace / 2.2), d, t)
+    o.stride(p.walked, Math.min(1, d.pace / 2.2), { ...d, light: p.data.light }, t)
     const pt = o.position.clone()
     pt.y += 2.13
     pt.project(cam)
@@ -1174,6 +1192,7 @@ function draw(now) {
     dogs.stamp,
     radio.stamp,
     greens.stamp,
+    lamps.stamp,
     flicker,
   ].join('|')
 

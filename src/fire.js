@@ -1,6 +1,7 @@
 import * as T from 'three'
 import { uniforms as U, common } from './light.js'
-import { heatOf, fireplaces } from './hearth.js'
+import { torchHeat, hand } from './carry.js'
+import { heatOf, fireplaces, reachOf } from './hearth.js'
 import { seep, halo } from './glow.js'
 import { crackle, placeSound } from './sound.js'
 
@@ -9,14 +10,14 @@ const upright = `
  vec3 c=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;
  vec3 look=normalize(vec3(cameraPosition.x-c.x,0.,cameraPosition.z-c.z));
  vec3 side=vec3(look.z,0.,-look.x);`
-function flames(heat, seed) {
+function flames(heat, seed, size = 1) {
   return new T.ShaderMaterial({
-    uniforms: { ...U, heat, seed: { value: seed } },
+    uniforms: { ...U, heat, seed: { value: seed }, size: { value: size } },
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    vertexShader: `uniform float heat;varying vec2 v;void main(){v=uv;${upright}
- vec3 p=c+side*position.x*(.55+.45*heat)+vec3(0.,position.y*(.3+.7*heat),0.)+look*.08;
+    vertexShader: `uniform float heat,size;varying vec2 v;void main(){v=uv;${upright}
+ vec3 p=c+size*(side*position.x*(.55+.45*heat)+vec3(0.,position.y*(.3+.7*heat),0.)+look*.08);
  gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,
     fragmentShader:
       common +
@@ -35,23 +36,23 @@ function flames(heat, seed) {
  }`,
   })
 }
-function sparks(heat) {
-  const n = 34,
+function sparks(heat, size = 1) {
+  const n = size < 1 ? 9 : 34,
     g = new T.BufferGeometry(),
     s = new Float32Array(n * 3)
   for (let i = 0; i < s.length; i++) s[i] = (Math.sin(i * 127.1) * 43758.5453) % 1
   g.setAttribute('position', new T.BufferAttribute(s, 3))
   const m = new T.ShaderMaterial({
-    uniforms: { time: U.time, heat },
+    uniforms: { time: U.time, heat, size: { value: size } },
     transparent: true,
     depthWrite: false,
     blending: T.AdditiveBlending,
-    vertexShader: `uniform float time,heat;varying float k;void main(){
+    vertexShader: `uniform float time,heat,size;varying float k;void main(){
  vec3 s=abs(position);float life=fract(time*(.16+.2*s.x)+s.y*7.);
  vec3 p=(modelMatrix*vec4(0.,0.,0.,1.)).xyz;
- p.y+=.35+life*(1.3+2.2*s.z)*(.4+.6*heat);
+ p.y+=size*(.35+life*(1.3+2.2*s.z)*(.4+.6*heat));
  float a=s.x*40.+life*(2.+3.*s.z);
- p.x+=sin(a)*(.1+.34*life);p.z+=cos(a*1.3)*(.1+.34*life);
+ p.x+=size*sin(a)*(.1+.34*life);p.z+=size*cos(a*1.3)*(.1+.34*life);
  k=(1.-life)*smoothstep(0.,.08,life)*step(.4,heat+s.z*.5)*step(.13,heat);
  vec4 q=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*q;gl_PointSize=clamp(17./-q.z,1.2,5.);}`,
     fragmentShader: `varying float k;void main(){float r=length(gl_PointCoord-.5);if(r>.5||k<.02)discard;gl_FragColor=vec4(vec3(1.,.56,.17)*k*1.5,1.);}`,
@@ -71,18 +72,18 @@ export function hearths(scene) {
     })
   let voice = null,
     loud = () => 1
-  function make(a) {
+  function make(a, size = 1) {
     const heat = { value: 0 },
       group = new T.Group()
     group.position.set(a.x, a.y + 0.1, a.z)
     for (let i = 0; i < 2; i++) {
-      const m = new T.Mesh(plane, flames(heat, 0.37 + i * 0.41))
+      const m = new T.Mesh(plane, flames(heat, 0.37 + i * 0.41, size))
       m.frustumCulled = false
       m.renderOrder = 3
       m.scale.setScalar(1)
       group.add(m)
     }
-    group.add(sparks(heat))
+    group.add(sparks(heat, size))
     const mat = halo(0xff8a3a),
       aura = new T.Sprite(mat)
     aura.position.y = 0.6
@@ -93,6 +94,16 @@ export function hearths(scene) {
     seep(group, 0, 1.4, 0, 10, () => heat.value * Math.max(U.night.value, U.dusk.value * 0.8), 2.6)
     scene.add(group)
     return { group, heat, mat, a }
+  }
+  // A torch is a small fire on a stick, and goes where its bearer goes.
+  function brand(id) {
+    const f = make({ id, x: 0, y: 0, z: 0 }, 0.27),
+      stick = new T.Mesh(new T.CylinderGeometry(0.02, 0.026, 0.62, 7), new T.MeshStandardMaterial({ color: 0x5b3621, roughness: 0.9 }))
+    f.group.scale.setScalar(0.34)
+    stick.scale.setScalar(1 / 0.34)
+    stick.position.y = -0.8
+    f.group.add(stick)
+    return Object.assign(f, { torch: true })
   }
   function drop(id) {
     const f = lit.get(id)
@@ -108,7 +119,7 @@ export function hearths(scene) {
       voice ??= crackle(audio)
       loud = how
     },
-    draw(pieces, fires, me, now, t) {
+    draw(pieces, fires, me, now, t, people = []) {
       const here = new Set()
       for (const a of fireplaces(pieces)) {
         const h = heatOf(fires.get(a.id), now)
@@ -119,22 +130,45 @@ export function hearths(scene) {
         // Grow and sink gently, and never hold quite still.
         f.heat.value += (h - f.heat.value) * 0.04
         f.far = Math.hypot(a.x - me.x, a.z - me.z)
+        f.reach = reachOf(fires.get(a.id), now)
         f.flicker = f.heat.value * (0.86 + 0.09 * Math.sin(t * 9.1 + a.x) + 0.07 * Math.sin(t * 15.7 + a.z) + 0.05 * Math.sin(t * 27.3))
         const dark = Math.max(U.night.value, U.dusk.value * 0.8, 0.16)
         f.mat.opacity = 0.42 * f.flicker * dark
+      }
+      for (const p of people) {
+        if (p.light !== 'torch') continue
+        const id = 'torch:' + p.id,
+          at = hand(p, 1.5)
+        here.add(id)
+        if (!lit.has(id)) lit.set(id, brand(id))
+        const f = lit.get(id),
+          h = p.lightUntil ? torchHeat(p.lightUntil, now) : 1
+        f.heat.value = h
+        Object.assign(f.a, { x: at.x, y: at.y - 0.45, z: at.z })
+        f.group.position.set(at.x, at.y, at.z)
+        f.far = Math.hypot(at.x - me.x, at.z - me.z)
+        f.reach = 6 + 7 * h
+        f.flicker = 0.62 * h * (0.84 + 0.1 * Math.sin(t * 11.3 + at.x * 0.1) + 0.09 * Math.sin(t * 19.1) + 0.06 * Math.sin(t * 31.7))
+        f.mat.opacity = 0.3 * f.flicker * Math.max(U.night.value, U.dusk.value * 0.8, 0.16)
       }
       for (const id of [...lit.keys()]) if (!here.has(id)) drop(id)
       const near = [...lit.values()].sort((p, q) => p.far - q.far)
       const dark = Math.max(U.night.value, U.dusk.value * 0.8, 0.12)
       U.fires.value.forEach((v, i) => {
         const f = near[i]
-        if (f) v.set(f.a.x, f.a.y + 0.55, f.a.z, f.flicker * dark)
+        if (f) {
+          v.set(f.a.x, f.a.y + 0.55, f.a.z, f.flicker * dark)
+          U.reaches.value[i] = f.reach
+        }
         else v.set(0, -999, 0, 0)
       })
       lamps.forEach((l, i) => {
         const f = near[i]
         l.intensity = f ? 17 * f.flicker * dark : 0
-        if (f) l.position.set(f.a.x, f.a.y + 0.85, f.a.z)
+        if (f) {
+          l.position.set(f.a.x, f.a.y + 0.85, f.a.z)
+          l.distance = f.reach + 1
+        }
       })
       const n = near[0]
       if (voice) placeSound(voice, me, n && { x: n.a.x, y: n.a.y, z: n.a.z }, n ? Math.min(1, n.heat.value * 1.2) * loud() : 0)
