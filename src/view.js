@@ -16,6 +16,8 @@ import { knock } from './latch.js'
 import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
+import { stepWarmth, byFire } from './cold.js'
+import { sunlight } from './clock.js'
 import { stolen, slime, soak, mostCooties } from './oogles.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
@@ -138,6 +140,8 @@ function reflectPreferences() {
   $('invert').checked = prefs.invert
   $('gentle').checked = prefs.gentle
   me.gentle = prefs.gentle
+  $('hardy').checked = prefs.hardy
+  me.hardy = prefs.hardy
   $('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Light')
 }
 function applyPreferences(next) {
@@ -165,6 +169,8 @@ for (const key of ['fov', 'sensitivity', 'resolution']) {
 }
 $('gentle').onchange = (e) =>
   applyPreferences({ ...prefs, gentle: e.target.checked })
+$('hardy').onchange = (e) =>
+  applyPreferences({ ...prefs, hardy: e.target.checked })
 $('invert').onchange = (e) =>
   applyPreferences({ ...prefs, invert: e.target.checked })
 $('forget').onclick = async () => {
@@ -252,7 +258,7 @@ function go(x, z, yaw = 0) {
 function home(renew = false) {
   let b = me.tent
   if (renew) {
-    me.thirst = me.hunger = 100
+    me.thirst = me.hunger = me.warmth = 100
   }
   const p = spawn(b)
   go(p.x, p.z, p.yaw)
@@ -838,6 +844,10 @@ function hud() {
   )
   $('water').value = me.thirst
   $('food').value = me.hunger
+  // Only worth showing when there's something to worry about.
+  $('warm').hidden = !(me.warmth < 99)
+  $('warmth').value = me.warmth
+  $('frost').style.opacity = Math.max(0, Math.min(1, (35 - me.warmth) / 35))
   resources()
 }
 // Local tabs share a trail. The optional host also shares it with connected clients.
@@ -1070,6 +1080,19 @@ function move(dt) {
     slimed = me.cooties
     $('goo').style.opacity = (slimed || 0) * 0.2
   }
+  const felt = stepWarmth(me, dt, {
+    ground: height(me.x, me.z),
+    wet: me.swimming || bench.floor(me.x, me.z) < -0.35,
+    night: sunlight(clock.read().hour).night,
+    fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()),
+    roof: shelterAt(bench.pieces, me.x, me.z),
+    torch: me.light === 'torch',
+  })
+  if (felt === 'frozen') {
+    home(true)
+    me.warmth = 100
+    toast('You got too cold · You woke at ' + (me.tent ? 'your tent' : 'First Light'), 5)
+  } else if (felt) toast(felt, 4)
   me.look = pitch
   const carrying = [
     { id: 'me', x: me.x, y: me.y, z: me.z, yaw: me.yaw, sit: me.sit, crouch: me.crouch, look: pitch, light: me.light, lightUntil: me.lightUntil },

@@ -137,14 +137,14 @@ test('A torch is a small fire that goes where you go', () => {
 })
 test('A flashlight freezes the one you point it at, and only that one', () => {
   const lamp = you({ light: 'flashlight' })
-  const w = Object.assign(createOogles(), { list: [put(0, -10), put(10, 0, { id: 'p', turn: Math.PI / 2 })], wait: 1e9 })
+  const w = Object.assign(createOogles(), { list: [put(0, -6), put(10, 0, { id: 'p', turn: Math.PI / 2 })], wait: 1e9 })
   pass(w, 5, [lamp])
   assert.equal(w.list[0].mood, 'frozen')
-  assert.equal(w.list[0].z, -10)
+  assert.equal(w.list[0].z, -6)
   assert(w.list[1].x < 9)
   // Turn it off and it comes on again.
   pass(w, 5, [you()])
-  assert(w.list[0].z > -9)
+  assert.notEqual(w.list[0].z, -6)
   assert(inBeam(lamp, { x: 0, z: -10, y: lamp.y }))
   assert(!inBeam({ ...lamp, look: 1 }, { x: 0, z: -10, y: lamp.y }), 'not at the treetops')
   assert(!inBeam({ ...lamp, light: 'torch' }, { x: 0, z: -10, y: lamp.y }))

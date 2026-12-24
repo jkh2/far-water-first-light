@@ -588,6 +588,24 @@ dialog.adjust::backdrop {
   width: 100%;
   margin-top: 14px;
 }
+#warm {
+  color: #ff9d6b;
+}
+#warm[hidden] {
+  display: none !important;
+}
+#vitals #warm {
+  color: #ff9d6b;
+}
+/* Frost at the edges once you are properly cold. */
+#frost {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s;
+  background: radial-gradient(ellipse at center, transparent 48%, #d9efff66 78%, #f4fbffd9 100%);
+}
 /* Cooties, creeping in from the edges. More of them for every layer. */
 #goo {
   position: fixed;

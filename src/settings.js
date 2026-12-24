@@ -17,6 +17,8 @@ export function preferences(values = {}, high = true) {
     invert: values?.invert === true,
     // The Oogles may look, but not touch.
     gentle: values?.gentle === true,
+    // Nor does the cold.
+    hardy: values?.hardy === true,
     high: typeof values?.high === 'boolean' ? values.high : high,
   }
 }

@@ -83,7 +83,8 @@ export function soak(p, dt, wet) {
   return ''
 }
 const inside = (circles, at, room = 0) => circles.find((c) => Math.hypot(at.x - c.x, at.z - c.z) < c.r + room)
-const open = (w, x, z) => height(x, z) > 0.35 && !shelterAt(w.pieces, x, z)
+// They keep well back from any water.
+const open = (w, x, z) => height(x, z) > 0.8 && !shelterAt(w.pieces, x, z)
 
 function arrive(w, v, circles) {
   for (let i = 0; i < 12; i++) {
@@ -127,7 +128,8 @@ function lurk(w, o, v, circles) {
   return best
 }
 // Out in the dark with nothing lit. A house or a fire will do as well as a lamp.
-const unlit = (w, v, circles) => !v.light && !v.gentle && !inside(circles, v) && !shelterAt(w.pieces, v.x, v.z)
+// So will the lake: James wanted them scared of water, and wading is enough.
+const unlit = (w, v, circles) => !v.light && !v.gentle && height(v.x, v.z) > 0.1 && !inside(circles, v) && !shelterAt(w.pieces, v.x, v.z)
 function got(w, o, v, how) {
   w.caught.push({ n: ++w.times, who: v.id, how, eyes: o.eyes, at: w.clock })
   w.sparing.set(v.id, w.clock + spared)

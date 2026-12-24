@@ -13,6 +13,7 @@ import {
 import { travel } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
+import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
 import { createOogles, stepOogles, oogleView, ooglesSeen, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
@@ -567,6 +568,20 @@ function agent(d) {
   }
   const washed = soak(p, dt, p.swimming || surface(p.x, p.z) < -0.35)
   if (washed) p.startled = washed
+  // Away from a call for a while, a Home feels at most a minute of it.
+  const felt = stepWarmth(p, Math.min(dt, 60), {
+    ground: height(p.x, p.z),
+    wet: p.swimming || surface(p.x, p.z) < -0.35,
+    night: sunlight(worldTime(elapsedMs()).hour).night,
+    fire: byFire(pieces, fires, p.x, p.z, now),
+    roof: shelterAt(pieces, p.x, p.z),
+    torch: p.light === 'torch',
+  })
+  if (felt === 'frozen') {
+    Object.assign(p, spawn(p.tent), { warmth: 100, sit: null, follow: null })
+    resetMotion(p, surface(p.x, p.z))
+    p.startled = 'You got too cold. You woke at your camp'
+  } else if (felt) p.startled = felt
   if (airOut) p.thirst = 0
   if (tick(p, dt, d.action === 'walk')) {
     resetMotion(p, surface(p.x, p.z))
@@ -593,6 +608,10 @@ function agent(d) {
         result = reply.error ?? reply.result ?? 'Ready to build'
         break
       }
+      case 'hardy':
+        p.hardy = !p.hardy
+        result = p.hardy ? 'The cold will leave you be' : 'You can feel the cold'
+        break
       case 'gentle':
         p.gentle = !p.gentle
         result = p.gentle ? 'The Oogles will leave you be' : 'The Oogles may come for you'
@@ -794,6 +813,7 @@ function agent(d) {
       tent,
       hunger,
       thirst,
+      warmth: Math.round(p.warmth ?? 100),
       y: p.y,
       swimming: p.swimming,
       airborne: p.airborne,

@@ -73,6 +73,11 @@
             /></svg
           ><meter id="food" min="0" max="100"></meter>
         </div>
+        <div id="warm" hidden>
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2c1 5 6 7 6 12a6 6 0 0 1-12 0c0-3 2-4 3-7 1 2 2 3 2 5 2-2 2-6 1-10Z" /></svg
+          ><meter id="warmth" min="0" max="100" aria-label="Warmth"></meter>
+        </div>
       </div>
       <div id="talk">
         <div id="log" role="log" aria-live="polite"></div>
@@ -131,6 +136,7 @@
       </div>
       <div id="pad"><i></i></div>
     </main>
+    <div id="frost"></div>
     <div id="goo"></div>
     <div id="airPanel" hidden>
       <span id="airText"></span
@@ -185,6 +191,10 @@
           you give it and closes in as it burns down.
         </p>
         <p>
+          Snow is cold, colder at night, and so is any water. A fire warms you
+          fastest. Out in the snow, build one.
+        </p>
+        <p>
           <b>G</b> tosses a marshmallow. Sit down, keep still, and see who comes. Look
           at a dog beside you and it’s for him.
         </p>
@@ -222,6 +232,7 @@
           ><input id="invert" type="checkbox" /> Invert vertical look</label
         >
         <label><input id="gentle" type="checkbox" /> Oogles leave me be</label>
+        <label><input id="hardy" type="checkbox" /> I never get cold</label>
         <button id="quality">Graphics</button>
         <h3>Sound</h3>
         <div id="volumes"></div>
