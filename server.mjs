@@ -778,6 +778,7 @@ const files = {
   '/farwater.js': 'farwater.js',
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
+  '/sounds/squirrel-chatter.wav': 'sounds/squirrel-chatter.wav',
   '/sounds/wolves-fws.ogg': 'sounds/wolves-fws.ogg',
   '/sounds/thrush-yosemite.ogg': 'sounds/thrush-yosemite.ogg',
 }
@@ -922,6 +923,7 @@ const server = http.createServer(async (req, res) => {
           txt: 'text/plain; charset=utf-8',
           mp3: 'audio/mpeg',
           ogg: 'audio/ogg',
+          wav: 'audio/wav',
         }[f.split('.')[1]],
     })
     res.end(readFileSync(new URL('./dist/' + f, import.meta.url)))

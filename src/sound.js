@@ -50,37 +50,53 @@ export function crackle(audio) {
   gain.connect(out).connect(audio.destination)
   return { out, gain, audio }
 }
-// A squirrel giving somebody a piece of its mind.
-export function chatter(audio) {
+// A squirrel giving somebody a piece of its mind: one recorded scolding, said
+// again and again with breaths between and never twice at quite the same pitch.
+// Until it has loaded, or if it can't, the squirrel only looks cross.
+export function chatter(audio, file = 'sounds/squirrel-chatter.wav') {
   const out = audio.createPanner(),
-    gain = audio.createGain(),
-    src = audio.createBufferSource()
+    gain = audio.createGain()
   out.panningModel = 'HRTF'
   out.distanceModel = 'inverse'
   out.refDistance = 2.5
   out.rolloffFactor = 1.2
   gain.gain.value = 0
-  src.buffer = noiseBuffer(audio, 8, (d, rate) => {
-    let at = 0.1
-    while (at < 7.6) {
-      const n = 4 + Math.floor(Math.random() * 9)
-      for (let k = 0; k < n && at < 7.8; k++) {
-        const o = Math.floor(at * rate),
-          long = rate * 0.045,
-          pitch = 2900 - 60 * k + 240 * Math.random()
-        for (let i = 0; i < long; i++) {
-          const f = i / long
-          d[o + i] += 0.3 * Math.sin(Math.PI * f) ** 0.7 * (0.55 * Math.sin((2 * Math.PI * pitch * (1 - 0.45 * f) * i) / rate) + 0.45 * (Math.random() * 2 - 1))
-        }
-        at += 0.085 + 0.02 * Math.random()
-      }
-      at += 0.35 + 0.9 * Math.random()
-    }
-  })
-  src.loop = true
-  src.connect(gain).connect(out).connect(audio.destination)
-  src.start()
+  gain.connect(out).connect(audio.destination)
+  fetch(file)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((bytes) => audio.decodeAudioData(bytes))
+    .then((whole) => {
+      const src = audio.createBufferSource()
+      src.buffer = noiseBuffer(audio, tirade(whole.duration), (d) => scold(d, whole))
+      src.loop = true
+      src.connect(gain)
+      src.start()
+    })
+    .catch(() => {})
   return { out, gain, audio }
+}
+const says = [
+  { rate: 1, rest: 1.1 },
+  { rate: 1.05, rest: 0.6 },
+  { rate: 0.96, rest: 2.2 },
+  { rate: 1.02, rest: 1.6 },
+]
+const tirade = (long) => says.reduce((t, { rate, rest }) => t + long / rate + rest, 0)
+export function scold(d, whole) {
+  let at = 0
+  const from = whole.getChannelData(0),
+    own = whole.sampleRate
+  for (const { rate, rest } of says) {
+    const n = Math.floor((from.length - 1) / rate),
+      soft = own * 0.03
+    for (let i = 0; i < n && at + i < d.length; i++) {
+      const p = i * rate,
+        k = Math.floor(p),
+        edge = Math.min(1, i / soft, (n - i) / soft)
+      d[at + i] = (from[k] + (from[k + 1] - from[k]) * (p - k)) * edge
+    }
+    at += n + Math.floor(rest * own)
+  }
 }
 export function placeSound({ out, gain, audio }, me, at, loud) {
   const now = audio.currentTime

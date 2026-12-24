@@ -8,6 +8,7 @@ import { height } from './src/land.js'
 import { trunkBeside } from './src/contact.js'
 import { elapsedAt } from './src/clock.js'
 import { models } from './src/critters.js'
+import { scold } from './src/sound.js'
 import { createSmall, placeSmall, stepSmall, smallView, smallSightings, scolding, toss, snackView, nests, burrows } from './src/smallgame.js'
 const run = (w, seconds, hour, { visitors = [], dogs = [], each = () => {} } = {}) => {
   for (let t = 0; t < seconds; t += 0.25) {
@@ -177,6 +178,21 @@ test('Marshmallows are not for the lake, and a heap of them is enough', () => {
   for (let i = 0; i < 12; i++) assert.match(toss(w, { x: 60, z: 160, yaw: i }), /^You toss/)
   assert.match(toss(w, { x: 60, z: 160, yaw: 0 }), /plenty/)
 })
+test('The scolding is said four ways with breaths between, and never clicks', () => {
+  const rate = 1000,
+    whole = { sampleRate: rate, getChannelData: () => new Float32Array(2000).fill(0.5) },
+    d = new Float32Array(14000)
+  scold(d, whole)
+  const lengths = []
+  let on = 0
+  for (const v of d) {
+    if (v > 0.01) on++
+    else if (on) lengths.push(on), (on = 0)
+  }
+  assert.equal(lengths.length, 4)
+  assert.equal(new Set(lengths).size, 4)
+  for (let i = 1; i < d.length; i++) assert(Math.abs(d[i] - d[i - 1]) < 0.05, 'soft edges')
+})
 test('No dog ever catches one, however fast he comes', () => {
   for (const id of ['rabbit-1-0', 'squirrel-0', 'squirrel-3'])
     for (let k = 0; k < 8; k++) {
@@ -231,6 +247,8 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
     assert(pointed, 'Biscuit was right')
     assert.match((await home('toss')).result, /^You toss/)
     const { small } = await (await fetch(url + '/trail/sync', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: 0, z: 0, yaw: 0 }) })).json()
+    const sound = await fetch(url + '/sounds/squirrel-chatter.wav')
+    assert.equal(sound.headers.get('content-type'), 'audio/wav')
     const at = await home('look')
     const fed = await (await fetch(url + '/trail/snack', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: 'p1', builder: 'browser-person-1', name: 'P', x: at.self.x, z: at.self.z, yaw: 0 }) })).json()
     assert.match(fed.result, /^Biscuit (takes|has never|carries)/, 'a person can share with a dog')
