@@ -152,6 +152,55 @@ footer,
   background: linear-gradient(90deg, transparent, #142e4233, transparent);
   padding: 2px 15px;
 }
+#pointers {
+  position: absolute;
+  top: calc(4vh + 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 60vw);
+  height: 40px;
+  pointer-events: none;
+}
+#pointers span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: pre;
+  text-align: center;
+  color: #ffe27a;
+  text-shadow: 0 0 5px #000, 0 1px 3px #000;
+}
+#pointers b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.05;
+}
+#pointers i {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+}
+#markHere:disabled {
+  opacity: 0.4;
+}
+#pointers .skull {
+  color: #fff;
+}
+#pointers .beyond {
+  opacity: 0.6;
+}
+#marks div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  white-space: nowrap;
+}
+#marks input {
+  flex: 1;
+}
+#atlas {
+  cursor: crosshair;
+}
 #bearing:before {
   content: '◆';
   display: block;

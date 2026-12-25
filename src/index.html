@@ -31,6 +31,7 @@
         </div>
       </header>
       <div id="bearing"></div>
+      <div id="pointers"></div>
       <nav>
         <button id="sound" title="Nature sounds" aria-label="Nature sounds">
           <svg viewBox="0 0 24 24">
@@ -168,7 +169,9 @@
         </p>
         <p>
           <b>K</b> switches camera. <b>H</b> hides controls for photos.
-          <b>M</b> opens the map. The people button sets your name.
+          <b>M</b> opens the map. Click it to save up to three waypoints. The
+          compass points to them, and to where you last died. Only you see
+          them. The people button sets your name.
         </p>
         <p>
           Press <b>B</b> to build. Choose a piece with the number
@@ -248,7 +251,10 @@
       </section>
       <section id="mapPage">
         <canvas id="atlas" width="520" height="420"></canvas>
-        <div id="legend">● You　 ▲ Camp　 ◆ Supplies　 ■ Decks</div>
+        <div id="legend">● You　 ▲ Camp　 ◆ Supplies　 ■ Decks　 ☠ Where you died</div>
+        <p id="markHint"></p>
+        <div id="marks"></div>
+        <div class="actions"><button id="markHere">Save where I am</button></div>
         <p>Travel to a lookout</p>
         <div class="actions" id="places"></div>
       </section>

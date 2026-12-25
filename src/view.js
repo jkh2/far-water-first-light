@@ -37,6 +37,7 @@ import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
 import { attachTalk } from './talk.js'
+import { readMarks, readFall, setMark, renameMark, pointers, onMap, fromMap, farOff, arrived } from './marks.js'
 const $ = (s) => document.getElementById(s),
   show = (s, txt) => ($(s).textContent = txt)
 const profile = (new URLSearchParams(location.search).get('profile') || '')
@@ -63,6 +64,9 @@ let me = {
     crypto.randomUUID?.() ||
     Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
 }
+// Yours alone. Everything on `me` goes to the room, so these stay off it.
+let marks = readMarks(saved.marks),
+  fall = readFall(saved.fall)
 let eaten = saved.eaten || {},
   pitch = 0.07,
   first = false,
@@ -79,7 +83,7 @@ let lowered = 0
 function save() {
   storage.setItem(
     saveKey,
-    JSON.stringify({ name: me.name, tent: me.tent, eaten }),
+    JSON.stringify({ name: me.name, tent: me.tent, eaten, marks, fall }),
   )
 }
 const scene = new T.Scene(),
@@ -262,6 +266,12 @@ function home(renew = false) {
   }
   const p = spawn(b)
   go(p.x, p.z, p.yaw)
+}
+// You died here. Only you will see the skull.
+function died() {
+  fall = { x: me.x, z: me.z }
+  save()
+  home(true)
 }
 const bench = workshop(
   scene,
@@ -592,7 +602,10 @@ function panel(id, title) {
   show('title', title)
   if (!dial.open) dial.showModal()
   dial.scrollTop = 0
-  if (id === 'map') drawMap()
+  if (id === 'map') {
+    drawMap()
+    listMarks()
+  }
 }
 $('help').onclick = $('guide').onclick = () => panel('guide', 'Field guide')
 $('mapBtn').onclick = () => panel('map', 'Basin map')
@@ -799,11 +812,95 @@ function drawMap() {
   for (const a of bench.pieces)
     if (a.kind === 'deck') mark(a.x, a.z, '▪', '#acedda')
   if (me.tent) mark(me.tent.x, me.tent.z, '▲', '#ffda72')
+  // These wait at the edge of the page when they are farther than it shows.
+  const pin = (p, sign, color) => {
+    const s = onMap(me, p, 520, 420)
+    c.textAlign = 'center'
+    c.fillStyle = color
+    c.font = 'bold 20px system-ui'
+    c.fillText(sign, s.x, s.y + 7)
+    c.font = 'bold 13px system-ui'
+    if (p.name) c.fillText(p.name, Math.max(60, Math.min(460, s.x)), s.y > 380 ? s.y - 14 : s.y + 24)
+    c.textAlign = 'left'
+    c.font = '22px sans-serif'
+  }
+  marks.forEach((m, n) => m && pin(m, '①②③'[n], '#ffe27a'))
+  if (fall) pin(fall, '☠', '#fff')
   mark(me.x, me.z, '●')
   c.fillStyle = 'white'
   c.fillText('↑ N', 15, 31)
 }
+const same = (box, n, make) => {
+  while (box.children.length < n) box.append(make())
+  while (box.children.length > n) box.lastChild.remove()
+  return [...box.children]
+}
+function listMarks() {
+  const box = $('marks')
+  box.replaceChildren()
+  marks.forEach((m, n) => {
+    if (!m) return
+    const row = document.createElement('div'),
+      name = document.createElement('input'),
+      off = document.createElement('button')
+    name.value = m.name
+    name.maxLength = 24
+    name.setAttribute('aria-label', 'Name of waypoint ' + (n + 1))
+    name.onchange = () => {
+      renameMark(marks, n, name.value)
+      save()
+      drawMap()
+      listMarks()
+    }
+    off.textContent = 'Remove'
+    off.onclick = () => {
+      marks[n] = null
+      save()
+      drawMap()
+      listMarks()
+    }
+    row.append('①②③'[n] + ' ', name, ' ' + farOff(Math.hypot(m.x - me.x, m.z - me.z)) + ' ', off)
+    box.append(row)
+  })
+  const left = marks.filter((m) => !m).length
+  show('markHint', left ? 'Click the map to save a place. ' + left + ' of 3 left.' : 'All three are in use. Remove one to save another.')
+  $('markHere').disabled = !left
+}
+function addMark(x, z) {
+  if (setMark(marks, x, z) < 0) return
+  save()
+  drawMap()
+  listMarks()
+}
+$('atlas').onclick = (e) => {
+  const a = $('atlas').getBoundingClientRect(),
+    p = fromMap(me, ((e.clientX - a.left) * 520) / a.width, ((e.clientY - a.top) * 420) / a.height, 520, 420)
+  addMark(p.x, p.z)
+}
+$('markHere').onclick = () => addMark(me.x, me.z)
+function drawPointers() {
+  const list = pointers(me, marks, fall),
+    tags = same($('pointers'), list.length, () => document.createElement('span'))
+  list.forEach((p, n) => {
+    const tag = tags[n]
+    tag.style.left = 50 + p.at * 46 + '%'
+    tag.style.top = p.row * 40 + 'px'
+    tag.className = (p.id === '☠' ? 'skull' : '') + (p.beyond ? ' beyond' : '')
+    const words = (p.beyond && p.off < 0 ? '‹ ' : '') + (p.id === '☠' ? '☠' : '①②③'[p.id - 1]) + (p.beyond && p.off > 0 ? ' ›' : '')
+    if (!tag.firstChild) tag.append(document.createElement('b'), document.createElement('i'))
+    const [sign, far] = tag.children
+    if (sign.textContent !== words) sign.textContent = words
+    if (far.textContent !== farOff(p.distance)) far.textContent = farOff(p.distance)
+    tag.title = p.name
+  })
+}
 function hud() {
+  // Back where it happened, the skull has done its job.
+  if (fall && Math.hypot(fall.x - me.x, fall.z - me.z) < arrived) {
+    fall = null
+    save()
+    toast('This is where you died', 3)
+  }
   let { x, z, yaw } = me,
     h = height(x, z),
     deg = ((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360
@@ -962,7 +1059,7 @@ async function host() {
       if (slime(me)) {
         // Covered head to foot. You come to at your camp, somehow clean.
         me.cooties = 0
-        home(true)
+        died()
         toast('Too many cooties! You woke at ' + (me.tent ? 'your tent' : 'First Light'), 5)
       } else toast(`Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
     }
@@ -1052,8 +1149,11 @@ function move(dt) {
       crouch: down,
     })
     jumpPending = false
+    // The tick puts a starved walker back at camp itself, so remember where first.
+    const [wasX, wasZ] = [me.x, me.z]
     if (out || tick(me, dt, stride)) {
-      home(true)
+      Object.assign(me, { x: wasX, z: wasZ })
+      died()
       h = bench.floor(me.x, me.z)
       toast(
         (out ? 'Out of air' : 'You died') +
@@ -1063,6 +1163,7 @@ function move(dt) {
     }
   }
   bench.draw()
+  drawPointers()
   bench.turn(dt)
   herd.draw(dt, t)
   small.draw(dt, t)
@@ -1089,7 +1190,7 @@ function move(dt) {
     torch: me.light === 'torch',
   })
   if (felt === 'frozen') {
-    home(true)
+    died()
     me.warmth = 100
     toast('You got too cold · You woke at ' + (me.tent ? 'your tent' : 'First Light'), 5)
   } else if (felt) toast(felt, 4)
