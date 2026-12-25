@@ -17,6 +17,8 @@ import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
 import { stepWarmth, byFire } from './cold.js'
+import { attachBeasts } from './beasts.js'
+import { press, puffs, empty as noSpray } from './spray.js'
 import { contents, layOut } from './satchel.js'
 import { attachWoods } from './woods.js'
 import { photoName, develop } from './photo.js'
@@ -85,6 +87,7 @@ me.thirst = 100
 me.hunger = 100
 me.health = 100
 me.flask = sips
+me.spray = puffs
 me.sit = null
 let lowered = 0
 function save() {
@@ -307,6 +310,11 @@ const ducks = attachDucks(scene, me, () => clock.read().hour)
 const fish = attachFish(scene, me, () => clock.read().hour)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
 const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z))
+const beasts = attachBeasts(scene, me, {
+  walls: () => bench.walls,
+  time: () => clock.read(),
+  safe: () => byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
+})
 const radio = attachRadio(scene, me, {
   pieces: () => bench.pieces,
   box: $('player'),
@@ -481,10 +489,11 @@ function interact() {
     bench.useDoor(gate)
   } else if (box) {
     me.hunger = 100
+    me.spray = puffs
     eaten[box.id] = Date.now()
     save()
     origin = ''
-    toast('Provisions collected · Food replenished', 2)
+    toast('Provisions collected · Food, and a full can of bear spray', 2)
   } else if (dogs.near()) {
     offerHand()
   } else if (plant) {
@@ -605,6 +614,21 @@ function camera() {
 $('camera').onclick = camera
 $('camp').onclick = camp
 $('act').onclick = interact
+// Harmless, and nobody stays for it.
+async function mace() {
+  if (me.under) return
+  const words = press(me)
+  if (!words) return toast(noSpray, 3)
+  toast(words, 3)
+  let hit = beasts.spray()
+  try {
+    if (online) {
+      const res = await fetch('/trail/spray', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+      hit = (await res.json()).hit
+    }
+  } catch {}
+  if (hit) toast('They turn and run! · ' + words, 4)
+}
 let shutter = false
 $('photo').onclick = () => (shutter = true)
 $('sip').onclick = () => toast(sip(me), 3)
@@ -638,7 +662,7 @@ function panel(id, title) {
   show('title', title)
   if (!dial.open) dial.showModal()
   dial.scrollTop = 0
-  if (id === 'pack') layOut($('slots'), contents(woods.pack, me, sips))
+  if (id === 'pack') layOut($('slots'), contents(woods.pack, me, sips, puffs))
   if (id === 'map') {
     drawMap()
     listMarks()
@@ -698,6 +722,7 @@ $('sound').onclick = () => {
     small.listen(audio, () => loudOf(prefs, 'animals'))
     ducks.listen(audio, () => loudOf(prefs, 'animals'))
     oogles.listen(audio, () => loudOf(prefs, 'animals'))
+    beasts.listen(audio, () => loudOf(prefs, 'animals'))
     outside = openAir(audio, (k) => loudOf(prefs, k))
     voice.listen(audio)
   }
@@ -739,6 +764,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'x') rest()
     if (k === 'e') interact()
     if (k === 'j') shutter = true
+    if (k === 'r') mace()
     if (k === 'f') toast(sip(me), 3)
     if (k === 'g') share()
     if (k === 'l') carry()
@@ -1085,7 +1111,7 @@ async function host() {
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, gathered, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, gathered, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, beasts: roaming, bites, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     roomClock.hear(moved, performance.now())
     players.forEach(receive)
@@ -1096,6 +1122,7 @@ async function host() {
     ducks.update(flock, moved)
     fish.update(shoal, moved)
     oogles.update(eyes, moved)
+    beasts.update(roaming, bites, moved)
     const how = oogles.got(caught)
     if (how === 'snatch') {
       me.light = me.lightUntil = null
@@ -1123,6 +1150,7 @@ async function connect() {
   small.start(room)
   ducks.start(room)
   fish.start(room)
+  beasts.start(room)
   wild.start(room)
   woods.start(room)
   if (room) host()
@@ -1215,6 +1243,12 @@ function move(dt) {
   fish.draw(dt, t)
   dogs.draw(dt, t)
   oogles.draw(dt, t, pitch)
+  beasts.draw(dt, t)
+  const bite = beasts.bitten()
+  if (bite && !dial.open) {
+    hurt(me, bite, 'Wolves got you')
+    toast('A wolf bit you! · Fire, a roof, water, or R for your spray', 3)
+  }
   greens.draw(me.x, me.z, wild.picked, Date.now())
   if (me.light === 'torch') me.lightUntil -= stolen(oogles.list, me, dt)
   const out = mindLight(me, Date.now())

@@ -16,10 +16,11 @@ export function troubles(p) {
   ].filter(([on]) => on)
 }
 // Something hurt you just now. True when it was the last of your health.
-export function hurt(p, amount) {
+export function hurt(p, amount, by) {
   if (!(amount > 0)) return false
   p.health = Math.max(0, (p.health ?? fullHealth) - amount)
   p.sore = rest
+  p.hurtBy = by
   return p.health <= 0
 }
 // A leap off a snowbank costs nothing, and that is the fun of it. Past about
@@ -35,7 +36,7 @@ export function stepHealth(p, dt, { fire = false, roof = false } = {}) {
     p.health = Math.max(0, was - bad.reduce((n, [, rate]) => n + rate, 0) * dt)
     p.sore = rest
   } else if (!p.sore && p.thirst > 20 && p.hunger > 20) p.health = Math.min(fullHealth, was + (fire ? 2 : roof ? 1.2 : 0.6) * dt)
-  if (p.health <= 0) return { died: bad[0]?.[2] ?? 'You were badly hurt' }
+  if (p.health <= 0) return { died: bad[0]?.[2] ?? p.hurtBy ?? 'You were badly hurt' }
   if (was > 25 && p.health <= 25) return { say: 'You’re badly hurt · Get somewhere safe' }
   // Each trouble is announced once, when it starts.
   const before = p.trouble

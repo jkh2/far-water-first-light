@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 // Mule deer: large ears, pale rump, dark-tipped tail, and a stiff-legged bound.
-const coat = 0x8f6a47,
+const mule = 0x8f6a47,
   belly = 0xcdb591,
   dark = 0x3b2a20,
   pale = 0xe9dfcb,
@@ -36,13 +36,16 @@ function mesh(parent, parts) {
 }
 
 // Faces -Z at yaw zero, feet at the origin, about a metre at the shoulder.
-export function deer({ kind, mark }) {
+export function deer({ kind, mark, elk }) {
+  // Elk are the same shape written larger: a pale tan body and a dark mane.
+  const coat = elk ? 0xa98a63 : mule,
+    mane = elk ? 0x4b3324 : mule
   const p = new T.Group(),
     body = new T.Group()
   p.add(body)
   const trunk = [
     ball(coat, 0, 0.88, 0.02, 0.2, 0.225, 0.5),
-    ball(coat, 0, 0.92, -0.32, 0.175, 0.23, 0.24),
+    ball(mane, 0, 0.92, -0.32, 0.175, 0.23, 0.24),
     ball(coat, 0, 0.91, 0.36, 0.195, 0.23, 0.23),
     ball(belly, 0, 0.77, 0.02, 0.15, 0.13, 0.4),
     ball(pale, 0, 0.93, 0.51, 0.115, 0.15, 0.09),
@@ -65,8 +68,8 @@ export function deer({ kind, mark }) {
   neck.position.set(0, 1.0, -0.42)
   body.add(neck)
   const head = [
-    bar(coat, [0, -0.08, 0.06], [0, 0.42, -0.2], 0.125, 0.075),
-    ball(coat, 0, 0.48, -0.26, 0.082, 0.092, 0.125),
+    bar(mane, [0, -0.08, 0.06], [0, 0.42, -0.2], elk ? 0.15 : 0.125, elk ? 0.09 : 0.075),
+    ball(mane, 0, 0.48, -0.26, 0.082, 0.092, 0.125),
     ball(belly, 0, 0.44, -0.39, 0.052, 0.054, 0.1),
     ball(dark, 0, 0.45, -0.482, 0.033, 0.028, 0.022),
   ]
@@ -83,6 +86,14 @@ export function deer({ kind, mark }) {
         bar(bone, [s * 0.2, 0.78, -0.17], [s * 0.33, 0.95, -0.1], 0.014, 0.01),
         bar(bone, [s * 0.33, 0.95, -0.1], [s * 0.32, 1.08, -0.2], 0.01, 0.005),
         bar(bone, [s * 0.33, 0.95, -0.1], [s * 0.42, 1.06, -0.02], 0.01, 0.005),
+      )
+    // A bull carries his antlers swept back over his shoulders.
+    if (kind === 'buck' && elk)
+      head.push(
+        bar(bone, [s * 0.33, 0.95, -0.1], [s * 0.4, 1.2, 0.14], 0.016, 0.01),
+        bar(bone, [s * 0.4, 1.2, 0.14], [s * 0.34, 1.42, 0.12], 0.01, 0.004),
+        bar(bone, [s * 0.4, 1.2, 0.14], [s * 0.46, 1.34, 0.34], 0.01, 0.004),
+        bar(bone, [s * 0.12, 0.66, -0.2], [s * 0.15, 0.8, -0.42], 0.012, 0.004),
       )
   }
   mesh(neck, head)
@@ -104,13 +115,13 @@ export function deer({ kind, mark }) {
     leg.position.set(x, 0.82, z)
     body.add(leg)
     mesh(leg, [
-      bar(coat, [0, 0.06, 0], [0, -0.38, back * 0.07], back ? 0.085 : 0.062, 0.032),
+      bar(elk ? mane : coat, [0, 0.06, 0], [0, -0.38, back * 0.07], back ? 0.085 : 0.062, 0.032),
       bar(coat, [0, -0.38, back * 0.07], [0, -0.76, back * 0.02], 0.03, 0.02),
       ball(dark, 0, -0.785, back * 0.02 - 0.012, 0.029, 0.035, 0.042),
     ])
     legs.push(leg)
   }
-  p.scale.setScalar(kind === 'fawn' ? 0.58 : kind === 'buck' ? 1.12 : 1)
+  p.scale.setScalar((kind === 'fawn' ? 0.58 : kind === 'buck' ? 1.12 : 1) * (elk ? 1.42 : 1))
   let nod = 0,
     gait = 0,
     down = null

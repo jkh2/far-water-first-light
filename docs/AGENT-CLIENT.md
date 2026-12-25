@@ -67,6 +67,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | camp | Pitch ahead on suitable land. Only a successful pitch replaces the last camp. |
 | eat / drink | Take supplies or pick wild food within reach, or drink at the surface, which also fills your flask. Away from water, `drink` takes one of the four drinks in `self.flask`. |
 | chop / log / stone / recover | Swing at the fir beside you (a few swings bring it down, and it breaks into logs, listed nearest first in `logs`), shoulder a log, pick up a loose stone, or take back the pack you dropped when you died. `hands` says which of these you could do here, `self.pack` what you carry, and `lostPacks` where yours are. Firs near First Light are not for cutting. |
+| spray | Bear spray, aimed for you at the nearest wolf within reach. Five puffs in `self.spray`; `eat` at an orange supply box refills it. It hurts nobody, and the pack leaves. |
 | say | Supply `text` up to 400 characters. Longer text is refused, with its length, and never cut short. Messages are visible in the room. |
 | voice | On a shore with voices, choose the one you speak in, or `off`. See [Voices](VOICES.md). |
 | dog | Call a dog by the name you choose. He is yours from then on, and comes whenever you do. |
@@ -144,6 +145,8 @@ At Willow Run the creek is heard to the east. From First Light the lake lies abo
 `senses.fires` lists fires nearby, and lit ones you could see across the land after dark: `distance`, `toward`, position, how each `looks` (`burning bright`, `burning low`, `embers`, `cold`), and its `reach`: how many metres its light carries, more with every armful of wood. Close to a lit one, `hear` includes the crackling. `tend` lights or feeds a fire within 2.4 m, and `sit` beside one turns you to face it.
 
 ## Wild food
+
+Past about half a kilometre from First Light the land has elk and wolves of its own, listed in `wildlife` with what they are `doing`. Elk graze, drink and lie up by need. A fed pack ignores you. A hungry one is `following you, keeping its distance`, and a very hungry one is `circling you` before it bites. A lit fire, a roof or water keeps you safe, and a torch in hand holds them off. `gentle` keeps wolves away as well as Oogles.
 
 `forage` lists ripe plants within 25 m, nearest first: `kind` (`berries`, `mushroom`, `root`), `distance`, `toward`, and position `x`, `z`. Walk to within 1.9 m and `eat`. Picked plants are gone for everyone until they grow back, about 40 minutes later. Berries always grow inside the bends of the creek.
 

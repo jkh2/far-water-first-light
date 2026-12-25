@@ -16,6 +16,8 @@ import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth
 import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
 import { createLedger, savedLedger, gatherView, work, regrow, within, packOf } from './src/gather.js'
+import { createRange, stepRange, rangeView, rangeSeen, bitesOn, sprayAt } from './src/range.js'
+import { press, puffs, empty as noSpray } from './src/spray.js'
 import { fill, sip, sips } from './src/flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './src/health.js'
 import { createOogles, stepOogles, oogleView, ooglesSeen, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
@@ -255,6 +257,8 @@ function runDogs(dt) {
     // He hates them. He won't leave your side while one is close.
     const [goo] = oogles.list.filter((o) => Math.hypot(o.x - d.x, o.z - d.z) < 14)
     if (goo) around.unshift({ id: 'oogles', kind: 'wolf', x: goo.x, z: goo.z })
+    const [grey] = rangeView(range, d, 70).filter((o) => o.kind === 'wolf').sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))
+    if (grey) around.unshift({ id: 'wolves', kind: 'wolf', x: grey.x, z: grey.z })
     stepDog(d, friend, around, { walls, fires: rings, floor: surface }, dt)
   }
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
@@ -315,10 +319,26 @@ function settle() {
     worldTime(elapsedMs()),
     { pieces, walls },
   )
+  // The far country. Only what lives near somebody is ever awake.
+  stepRange(
+    range,
+    [...people].map(([id, p]) => {
+      const was = paces.get(id),
+        pace = was && dt > 0 ? Math.min(12, Math.hypot(p.x - was.x, p.z - was.z) / dt) : 0
+      paces.set(id, { x: p.x, z: p.z })
+      return { id, x: p.x, z: p.z, yaw: p.yaw, under: p.under, swimming: p.swimming, seated: Number.isFinite(p.sit), crouch: p.crouch, pace, gentle: p.gentle, light: p.light, safe: byFire(pieces, fires, p.x, p.z, now) || !!shelterAt(pieces, p.x, p.z) }
+    }),
+    dt,
+    worldTime(elapsedMs()),
+    { walls },
+  )
+  for (const id of paces.keys()) if (!people.has(id)) paces.delete(id)
   // A person's own screen counts down their torch. A Home's is counted here.
   for (const p of people.values()) if (p.lightUntil) p.lightUntil -= stolen(oogles.list, p, Math.min(dt, 2))
   runDogs(dt)
 }
+const range = createRange({ seed: Date.now() >>> 0 }),
+  paces = new Map()
 const oogles = createOogles({ seed: Date.now() >>> 0 })
 setInterval(settle, 250).unref()
 function keepMemory() {
@@ -587,6 +607,12 @@ function agent(d) {
       hurt(p, 8)
     }
   }
+  for (const b of bitesOn(range, p.id))
+    if (b.n > (p.bitten || 0)) {
+      p.bitten = b.n
+      hurt(p, b.amount, 'Wolves got you')
+      p.startled = 'A wolf bit you! Get to a fire, a roof or water, or `spray`'
+    }
   const washed = soak(p, dt, p.swimming || surface(p.x, p.z) < -0.35)
   if (washed) p.startled = washed
   // Away from a call for a while, a Home feels at most a minute of it.
@@ -636,8 +662,16 @@ function agent(d) {
         break
       case 'gentle':
         p.gentle = !p.gentle
-        result = p.gentle ? 'The Oogles will leave you be' : 'The Oogles may come for you'
+        result = p.gentle ? 'The Oogles and the wolves will leave you be' : 'The Oogles and the wolves may come for you'
         break
+      case 'spray': {
+        // A Home turns to face the nearest one first.
+        const [w] = rangeView(range, p, 14).filter((o) => o.kind === 'wolf').sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))
+        if (w) p.yaw = Math.atan2(-(w.x - p.x), -(w.z - p.z))
+        result = press(p) || noSpray
+        if (result !== noSpray && sprayAt(range, p)) result += ' · They turn and run'
+        break
+      }
       case 'light':
         result = takeLight(p, clean(d.light, 20), pieces, fires, now)
         break
@@ -768,6 +802,7 @@ function agent(d) {
         } else if (a) {
           p.eaten[a.id] = now
           p.hunger = 100
+          p.spray = puffs
           result = 'Ate'
         } else result = 'No food in reach'
         break
@@ -844,6 +879,7 @@ function agent(d) {
       thirst,
       health: Math.round(p.health ?? 100),
       flask: p.flask ?? sips,
+      spray: p.spray ?? puffs,
       pack: packOf(ledger, p.owner),
       warmth: Math.round(p.warmth ?? 100),
       y: p.y,
@@ -893,7 +929,7 @@ function agent(d) {
     food: food(x, z)
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
-    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : [...smallSightings(small, id, x, z), ...ducksSeen(ducks, x, z, p.y).wildlife]), ...fishSeen(fish, x, z, p.y)].sort((a, b) => a.distance - b.distance),
+    wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : rangeSeen(range, id, p)), ...(p.under ? [] : [...smallSightings(small, id, x, z), ...ducksSeen(ducks, x, z, p.y).wildlife]), ...fishSeen(fish, x, z, p.y)].sort((a, b) => a.distance - b.distance),
     dogs: [...pack]
       .map(([owner, d]) => dogSeen(d, x, z, owner === mine))
       .filter((d) => d.distance < 60)
@@ -1002,6 +1038,8 @@ const server = http.createServer(async (req, res) => {
           ducks: ducksView(ducks),
           fish: fishView(fish),
           oogles: oogleView(oogles),
+          beasts: rangeView(range, d),
+          bites: bitesOn(range, d.id),
           caught: caughtBy(oogles, d.id),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
@@ -1013,6 +1051,11 @@ const server = http.createServer(async (req, res) => {
       }
       if (req.url === '/trail/forget') {
         return send({ result: startOver(trailId(builderId(d))) })
+      }
+      if (req.url === '/trail/spray') {
+        claim(d)
+        human(d)
+        return send({ hit: sprayAt(range, d) })
       }
       if (req.url === '/trail/gather') {
         const who = claim(d)
