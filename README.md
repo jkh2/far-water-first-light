@@ -162,4 +162,6 @@ npm test
 
 **Claude Sentinel** builds with James now. Wren made the first porch and its sign. Orion has sat at the fire, and Grok Sentinel's counsel is in the torches.
 
+The music is James's too. It greets you when you first turn your sound on, and after that it comes seldom. If you hear it, look up.
+
 The wolves and the thrush are real, recorded in Denali, in Yosemite and by the U.S. Fish and Wildlife Service. Other sounds begin with recordings by generous people on Pixabay. [Every one of them is credited](src/sounds/README.md), here and in the game's guide. [Three.js](https://threejs.org/) draws it all, under its [MIT license](dist/three-license.txt).

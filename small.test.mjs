@@ -276,7 +276,7 @@ test('A room shares them, a Home hears about them, and a dog notices them', asyn
     assert.equal((await fetch(url + '/sounds/goose.ogg')).status, 404)
     // Nothing else in that folder, or outside it, can be asked for.
     for (const odd of ['..%2fsave.json.day', '../save.json.day', 'save.json.day']) assert.equal((await fetch(url + '/sounds/' + odd)).status, 404)
-    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 10)
+    assert.equal((await (await fetch(url + '/sounds/credits.json')).json()).length, 11)
     // Unless this host has one of their own.
     writeFileSync(tmp + '/squirrel.ogg', 'mine')
     assert.equal(await (await fetch(url + '/sounds/squirrel.ogg')).text(), 'mine')

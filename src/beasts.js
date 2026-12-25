@@ -28,7 +28,8 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
     loud = () => 0,
     quietUntil = 0,
     from = null,
-    stamp = 0
+    stamp = 0,
+    hunting = false
   function growl(d) {
     const gain = loud() / (1 + (d / 6) ** 2)
     if (!audio || audio.state !== 'running' || gain < 0.002) return
@@ -68,6 +69,10 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
     return m
   }
   return {
+    // Close enough, and cross enough, that you'd rather hear them.
+    get hunting() {
+      return hunting
+    },
     // Software rendering skips identical frames, so say when something moved.
     get stamp() {
       return stamp
@@ -136,6 +141,7 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
           models.delete(id)
         }
       stamp = clouds.length ? 'puff' + Math.floor(t * 12) : close ? Math.floor(t * 4) : 0
+      hunting = menace < 60
       if (menace < 22 && t > quietUntil) {
         quietUntil = t + 1.6 + Math.random() * 2
         growl(menace)

@@ -1,9 +1,9 @@
 export const settingsKey = 'farwater.preferences.1'
 // Each kind of sound has its own knob. James asked for this one.
-export const sounds = { all: 'Everything', wind: 'Wind', streams: 'Water', animals: 'Animals', hearth: 'Fire', radio: 'Radio', voices: 'Friends’ voices' }
+export const sounds = { all: 'Everything', wind: 'Wind', streams: 'Water', animals: 'Animals', hearth: 'Fire', radio: 'Radio', music: 'Music', voices: 'Friends’ voices' }
 // Wind, water and fire start low, so the animals and your friends come through.
 // James set these by ear.
-const quiet = { wind: 25, streams: 25, hearth: 25 }
+const quiet = { wind: 25, streams: 25, hearth: 25, music: 60 }
 // Ears don't hear in straight lines, so half way down sounds about half as loud.
 export const loudOf = (prefs, kind) => ((prefs.sound.all * prefs.sound[kind]) / 10000) ** 1.6
 export function preferences(values = {}, high = true) {

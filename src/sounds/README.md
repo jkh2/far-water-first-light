@@ -24,6 +24,10 @@ James found the recordings these begin with. Each is combined with other sounds 
 
 The Pixabay parts are used under the [Pixabay Content License](https://pixabay.com/service/license-summary/), not the AGPL that covers our code. Play them, change them and share them as part of Farwater. Please don't lift the original recordings out to pass on by themselves. If you made one of these and would like it changed or removed, open an issue and we will.
 
+## Music
+
+`first-sight.mp3` was made for Farwater by James Harwood with Suno, Christmas 2026. It greets each newcomer once and then plays at rare moments, and is his: enjoy it here as part of Farwater, and ask him before using it anywhere else. It is not covered by the license of our code.
+
 Everything else you hear in Farwater is made in code by [voices.js](../voices.js). A host can play different recordings on their own shore without adding them here: put files with the same names in a folder and start with `FARWATER_SOUNDS=that/folder`. Name whose they are in a `credits.json` beside them, shaped like [ours](credits.json).
 
 **Everyone is credited, in the game as well as here.** Players find the list in the field guide under *Whose sounds these are*. A test fails if a recording is added without its line.
