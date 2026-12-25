@@ -66,7 +66,7 @@ test('Only what is near anyone is awake, and it wakes out of sight', () => {
     const g = r.groups.get(h.key)
     if (g && !g.asleep) woke = gap(g, v)
   }
-  assert(woke > wakeAt - 40, `${woke}`)
+  assert(woke > wakeAt - 40 && woke < wakeAt + 5, `${woke}`)
   assert(rangeView(r, v).filter((m) => m.kind !== 'wolf').length >= h.count)
   v.x += 5000
   for (let s = 0; s < 10; s++) stepRange(r, [v], 1, clock(400 + s))
@@ -100,6 +100,10 @@ test('Fire, a roof, water, a torch and the gentle setting each keep every wolf o
     for (const home of wolves.slice(0, 5)) assert.equal(stand(home, more).bites.size, 0, why)
 })
 test('Bear spray hurts nobody, and nobody stays for it', () => {
+  // Five seconds on, every one of them is well away and still going.
+  const soon = stand(wolves[1], {}, { spray: 15, secs: 20 })
+  assert(soon.moods.has('running from the spray'))
+  assert(soon.g.members.every((m) => gap(m, soon.v) > 28), soon.g.members.map((m) => Math.round(gap(m, soon.v))).join())
   const s = stand(wolves[1], {}, { spray: 15, secs: 80 })
   assert(s.bites.size <= 2, `${s.bites.size}`)
   assert(gap(s.g, s.v) > 60, `${gap(s.g, s.v)}`)
@@ -135,6 +139,24 @@ test('Wolves hunt elk, usually fail, and a person close by breaks it up', () => 
   assert(lost <= hunts * 0.7, `${lost} caught in ${hunts}`)
   assert(all.every((a) => a.lost === 0 || a.g.hunger < 30), 'a meal is a meal')
   assert(!wolves.slice(0, 5).some((h) => evening(h, 20).lost))
+})
+test('Walk in on a hunt and they give it up', () => {
+  let tried = 0
+  for (const home of wolves.slice(0, 12)) {
+    const near = elk.map((h) => [gap(h.graze, home.den), h]).sort((a, b) => a[0] - b[0])[0][1],
+      r = createRange({ seed: 9 }), g = put(r, home, 72, 19), e = put(r, near, 40, 19)
+    Object.assign(g, { x: e.x + 130, z: e.z })
+    const v = { id: 'w', x: e.x - 300, z: e.z, pace: 0, seated: true, safe: true }
+    let s = 0
+    while (s < 40 && !g.hunt?.elk) stepRange(r, [v], 0.25, clock((s += 0.25), 19))
+    if (!g.hunt?.elk) continue
+    tried++
+    const target = g.hunt.elk
+    Object.assign(v, { x: target.x + 30, z: target.z })
+    stepRange(r, [v], 0.25, clock(s + 0.25, 19))
+    assert(!g.hunt?.elk, 'still hunting')
+  }
+  assert(tried >= 3, `${tried}`)
 })
 test('What a visitor is told is behaviour, never the numbers', () => {
   const s = stand(wolves[1], {}, { secs: 20 })
