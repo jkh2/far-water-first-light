@@ -1,3 +1,4 @@
+import { mended } from './src/health.js'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn, campSite, tick, drinkable } from './src/shared.js'
@@ -24,14 +25,15 @@ test('A move replaces camp and both death and re-entry return to the new site', 
   const login = spawn(JSON.parse(JSON.stringify(p.tent)))
   p.x = 499
   p.z = 300
-  assert(tick(p, 200, true))
+  assert(tick(p, 2000, true))
+  assert.equal(p.thirst, 0)
+  assert.equal(p.x, 499, 'thirst alone does not move you')
+  Object.assign(p, spawn(p.tent), mended())
   assert.equal(p.x, -4)
   assert.equal(p.z, 2)
   assert.equal(p.x, login.x)
   assert.equal(p.z, login.z)
   assert.equal(p.thirst, 100)
-  p.hunger = 0.001
-  assert(tick(p, 1, false))
 })
 test('Two agent homes and a human share movement, speech and distinct camps across restarts', async () => {
   const tmp = mkdtempSync(tmpdir() + '/farwater-')

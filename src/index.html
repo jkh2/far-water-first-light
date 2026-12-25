@@ -60,6 +60,10 @@
       </nav>
       <div id="labels"></div>
       <div id="vitals">
+        <div id="hp">
+          <svg viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 3 7a5 5 0 0 1 9-1 5 5 0 0 1 9 1c1 4-1 8-9 14Z" /></svg
+          ><meter id="health" min="0" max="100" aria-label="Health"></meter>
+        </div>
         <div>
           <svg viewBox="0 0 24 24">
             <path
@@ -138,6 +142,7 @@
       <div id="pad"><i></i></div>
     </main>
     <div id="frost"></div>
+    <div id="pain"></div>
     <div id="goo"></div>
     <div id="airPanel" hidden>
       <span id="airText"></span
@@ -164,7 +169,9 @@
         <p>
           Tap <b>Space</b> to jump. Hold <b>C</b> to crouch or dive. Walk into
           deep water to swim. Release C to hold depth. Hold <b>Space</b> to rise
-          and refill your air. You have 30 seconds on a full breath. On
+          and refill your air. You have 30 seconds on a full breath. Running
+          out of air, warmth, water or food takes your health, and so does a
+          long fall. Get safe and it mends, sooner by a fire. On
           touchscreens use <b>Jump / Rise</b> and <b>Duck / Dive</b>.
         </p>
         <p>

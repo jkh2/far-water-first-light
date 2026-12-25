@@ -17,6 +17,7 @@ import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
 import { stepWarmth, byFire } from './cold.js'
+import { stepHealth, hurt, fallHurt, mended } from './health.js'
 import { sunlight } from './clock.js'
 import { stolen, slime, soak, mostCooties } from './oogles.js'
 import { workshop } from './workshop.js'
@@ -78,6 +79,7 @@ let eaten = saved.eaten || {},
   skip = 0
 me.thirst = 100
 me.hunger = 100
+me.health = 100
 me.sit = null
 let lowered = 0
 function save() {
@@ -262,16 +264,17 @@ function go(x, z, yaw = 0) {
 function home(renew = false) {
   let b = me.tent
   if (renew) {
-    me.thirst = me.hunger = me.warmth = 100
+    Object.assign(me, mended())
   }
   const p = spawn(b)
   go(p.x, p.z, p.yaw)
 }
 // You died here. Only you will see the skull.
-function died() {
+function died(why) {
   fall = { x: me.x, z: me.z }
   save()
   home(true)
+  toast(why + ' · You woke at ' + (me.tent ? 'your tent' : 'First Light'), 6)
 }
 const bench = workshop(
   scene,
@@ -939,6 +942,7 @@ function hud() {
           ' m'
       : 'No camp yet',
   )
+  $('health').value = me.health
   $('water').value = me.thirst
   $('food').value = me.hunger
   // Only worth showing when there's something to worry about.
@@ -1056,12 +1060,9 @@ async function host() {
       blown = Date.now() + 4000
       toast('Something drank your light', 3)
     } else if (how) {
-      if (slime(me)) {
-        // Covered head to foot. You come to at your camp, somehow clean.
-        me.cooties = 0
-        died()
-        toast('Too many cooties! You woke at ' + (me.tent ? 'your tent' : 'First Light'), 5)
-      } else toast(`Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
+      const covered = slime(me)
+      hurt(me, 8)
+      toast(covered ? 'Covered in cooties! Run for the water!' : `Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
     }
     wild.update(picked)
     setFires(list)
@@ -1142,24 +1143,19 @@ function move(dt) {
     h = bench.floor(me.x, me.z)
   }
   if (!dial.open) {
-    const out = stepMotion(me, h, dt, {
+    stepMotion(me, h, dt, {
       jump: jumpPending,
       up: key(' '),
       down,
       crouch: down,
     })
     jumpPending = false
-    // The tick puts a starved walker back at camp itself, so remember where first.
-    const [wasX, wasZ] = [me.x, me.z]
-    if (out || tick(me, dt, stride)) {
-      Object.assign(me, { x: wasX, z: wasZ })
-      died()
-      h = bench.floor(me.x, me.z)
-      toast(
-        (out ? 'Out of air' : 'You died') +
-          ' · Returned to ' +
-          (me.tent ? 'your tent' : 'First Light'),
-      )
+    tick(me, dt, stride)
+    if (me.landed) {
+      const pain = fallHurt(me.landed)
+      if (pain) toast('That was a long way down', 3)
+      hurt(me, pain)
+      me.landed = 0
     }
   }
   bench.draw()
@@ -1189,11 +1185,14 @@ function move(dt) {
     roof: shelterAt(bench.pieces, me.x, me.z),
     torch: me.light === 'torch',
   })
-  if (felt === 'frozen') {
-    died()
-    me.warmth = 100
-    toast('You got too cold · You woke at ' + (me.tent ? 'your tent' : 'First Light'), 5)
-  } else if (felt) toast(felt, 4)
+  if (felt && felt !== 'frozen') toast(felt, 4)
+  // With the map or guide open, the world waits for you.
+  if (!dial.open) {
+    const health = stepHealth(me, dt, { fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()), roof: shelterAt(bench.pieces, me.x, me.z) })
+    if (health.say) toast(health.say, 4)
+    if (health.died) died(health.died)
+  }
+  $('pain').style.opacity = Math.max(me.sore > 7.4 ? 0.7 : 0, Math.min(1, (40 - me.health) / 40))
   me.look = pitch
   const carrying = [
     { id: 'me', x: me.x, y: me.y, z: me.z, yaw: me.yaw, sit: me.sit, crouch: me.crouch, look: pitch, light: me.light, lightUntil: me.lightUntil },

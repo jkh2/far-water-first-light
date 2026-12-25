@@ -34,6 +34,8 @@ export function stepMotion(
     p.vy -= 11.2 * dt
     if (p.y <= target && p.vy <= 0) {
       p.y = target
+      // How hard the ground was. Water forgives any fall.
+      if (!water) p.landed = -p.vy
       p.vy = 0
       p.airborne = false
     }

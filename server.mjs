@@ -15,6 +15,7 @@ import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
+import { stepHealth, hurt, fallHurt, mended } from './src/health.js'
 import { createOogles, stepOogles, oogleView, ooglesSeen, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
 import {
@@ -164,6 +165,13 @@ function follow(p, who) {
   p.stopped = null
   return `Keeping step with ${friend.o.name}. Move for yourself to stop`
 }
+// Dying costs you your place, not your camp. A Home is told where it fell.
+function wake(p, why) {
+  p.startled = `${why}. You died near ${Math.round(p.x)}, ${Math.round(p.z)}, and woke at your camp`
+  Object.assign(p, spawn(p.tent), mended(), { follow: null, low: false })
+  resetMotion(p, surface(p.x, p.z))
+}
+const comfort = (p, now) => ({ fire: byFire(pieces, fires, p.x, p.z, now), roof: shelterAt(pieces, p.x, p.z) })
 function keepCompany(now) {
   for (const p of people.values()) {
     if (!p.follow) continue
@@ -171,10 +179,10 @@ function keepCompany(now) {
     p.bodyAt = now
     if (dt <= 0) continue
     const why = keepStep(p, p.follow, people.get(p.follow.id), { walls, floor: surface, onDeck: (x, z) => findDeck(pieces, x, z), seat: (o) => seat(o, pieces, walls) }, dt)
-    if (p.air <= 0) p.thirst = 0
-    if (tick(p, dt, p.follow.moving)) {
-      resetMotion(p, surface(p.x, p.z))
-      p.follow = null
+    tick(p, dt, p.follow.moving)
+    const { died } = stepHealth(p, dt, comfort(p, now))
+    if (died) {
+      wake(p, died)
       p.stopped = 'You woke at your camp'
     } else if (why) {
       p.follow = null
@@ -551,7 +559,7 @@ function agent(d) {
   dt = (now - (p.bodyAt ?? p.at)) / 1000
   p.at = p.bodyAt = now
   // Looking up from the grass is not standing up.
-  const airOut = stepMotion(p, surface(p.x, p.z), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
+  stepMotion(p, surface(p.x, p.z), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
   const gone = mindLight(p, now)
   if (gone) result = gone
   // A Home is told once, whatever it was doing.
@@ -560,10 +568,9 @@ function agent(d) {
     p.scared = scare.n
     if (scare.how === 'snatch') p.light = null
     p.startled = scare.how === 'snatch' ? 'Something drank the light out of your flashlight' : `Everything went black, and there were two enormous ${scare.eyes} eyes. Then it was gone. You have cooties`
-    if (scare.how === 'pounce' && slime(p)) {
-      Object.assign(p, spawn(p.tent), { cooties: 0, sit: null, follow: null })
-      resetMotion(p, surface(p.x, p.z))
-      p.startled = 'Too many cooties! You woke at your camp, clean'
+    if (scare.how === 'pounce') {
+      if (slime(p)) p.startled += ', as many as anyone can carry. Get to water'
+      hurt(p, 8)
     }
   }
   const washed = soak(p, dt, p.swimming || surface(p.x, p.z) < -0.35)
@@ -577,14 +584,15 @@ function agent(d) {
     roof: shelterAt(pieces, p.x, p.z),
     torch: p.light === 'torch',
   })
-  if (felt === 'frozen') {
-    Object.assign(p, spawn(p.tent), { warmth: 100, sit: null, follow: null })
-    resetMotion(p, surface(p.x, p.z))
-    p.startled = 'You got too cold. You woke at your camp'
-  } else if (felt) p.startled = felt
-  if (airOut) p.thirst = 0
-  if (tick(p, dt, d.action === 'walk')) {
-    resetMotion(p, surface(p.x, p.z))
+  if (felt && felt !== 'frozen') p.startled = felt
+  tick(p, dt, d.action === 'walk')
+  hurt(p, fallHurt(p.landed || 0))
+  p.landed = 0
+  // Nobody should die of a long silence. A few seconds of trouble a call is plenty.
+  const health = stepHealth(p, Math.min(dt, 15), comfort(p, now))
+  if (health.say) p.startled = health.say
+  if (health.died) {
+    wake(p, health.died)
     result = 'Respawned'
   } else {
     // Your own feet always win over a habit.
@@ -813,6 +821,7 @@ function agent(d) {
       tent,
       hunger,
       thirst,
+      health: Math.round(p.health ?? 100),
       warmth: Math.round(p.warmth ?? 100),
       y: p.y,
       swimming: p.swimming,

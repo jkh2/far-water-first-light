@@ -73,9 +73,8 @@ export function tick(v, dt, moving) {
   if (Number.isFinite(v.sit)) dt *= resting
   v.thirst -= dt * (moving ? 0.094 : 0.04)
   v.hunger -= dt * (moving ? 0.069 : 0.032)
-  if (v.thirst <= 0 || v.hunger <= 0) {
-    Object.assign(v, spawn(v.tent), { thirst: 100, hunger: 100, sit: null })
-    return true
-  }
-  return false
+  v.thirst = Math.max(0, v.thirst)
+  v.hunger = Math.max(0, v.hunger)
+  // True while something is empty. What that does to you is in health.js.
+  return v.thirst <= 0 || v.hunger <= 0
 }
