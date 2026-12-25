@@ -17,6 +17,7 @@ import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
 import { stepWarmth, byFire } from './cold.js'
+import { photoName, develop } from './photo.js'
 import { fill, sip, sips } from './flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './health.js'
 import { sunlight } from './clock.js'
@@ -577,6 +578,8 @@ function camera() {
 $('camera').onclick = camera
 $('camp').onclick = camp
 $('act').onclick = interact
+let shutter = false
+$('photo').onclick = () => (shutter = true)
 $('sip').onclick = () => toast(sip(me), 3)
 const dial = $('sheet')
 const look = attachLook(
@@ -705,6 +708,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'p') camp()
     if (k === 'x') rest()
     if (k === 'e') interact()
+    if (k === 'j') shutter = true
     if (k === 'f') toast(sip(me), 3)
     if (k === 'g') share()
     if (k === 'l') carry()
@@ -1397,6 +1401,17 @@ function draw(now) {
     lake.visible = true
   }
   renderer.render(scene, cam)
+  if (shutter) {
+    shutter = false
+    // The nearest waypoint you named is a better title than "Backcountry".
+    const [mine] = marks.filter((m) => m && Math.hypot(m.x - me.x, m.z - me.z) < 60)
+    develop(renderer.domElement, photoName(mine?.name ?? $('region').textContent, me), (ok) => {
+      toast(ok ? 'Photo saved to your Downloads' : 'That photo didn’t come out', 3)
+      $('flash').classList.remove('on')
+      void $('flash').offsetWidth
+      if (ok) $('flash').classList.add('on')
+    })
+  }
   skip++
   if (skip === 1) $('load').style.display = 'none'
   requestAnimationFrame(draw)

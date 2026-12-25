@@ -41,6 +41,12 @@
             />
           </svg>
         </button>
+        <button id="photo" title="Take a photo (J)" aria-label="Take a photo">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 7H7L9 4H15L17 7H22V20H2Z" />
+            <circle cx="12" cy="13" r="4" />
+          </svg>
+        </button>
         <button id="mapBtn" title="Map (M)" aria-label="Map">
           <svg viewBox="0 0 24 24">
             <path d="M2 5 9 2 15 5 22 2V19L15 22 9 19 2 22ZM9 2V19M15 5V22" />
@@ -69,8 +75,7 @@
             <path
               d="M12 2C10 7 5 11 5 15a7 7 0 0 0 14 0C19 11 14 7 12 2ZM9 15Q9 18 12 18"
             /></svg
-          ><meter id="water" min="0" max="100"></meter
-          ><span id="flask" title="Drinks left in your flask (F)"></span>
+          ><meter id="water" min="0" max="100"></meter>
         </div>
         <div>
           <svg viewBox="0 0 24 24">
@@ -110,7 +115,7 @@
         ><button id="speak"><b>T</b> Talk · <b>V</b> Speak</button
         ><button id="camp"><b>P</b> Pitch tent</button
         ><button id="buildButton"><b>B</b> Build</button
-        ><button id="sip"><b>F</b> Flask</button
+        ><button id="sip"><b>F</b> Flask <span id="flask"></span></button
         ><button id="act"><b>E</b> Interact</button>
       </footer>
       <section id="workshop" hidden aria-label="Build">
@@ -145,6 +150,7 @@
     </main>
     <div id="frost"></div>
     <div id="pain"></div>
+    <div id="flash"></div>
     <div id="goo"></div>
     <div id="airPanel" hidden>
       <span id="airText"></span
@@ -178,7 +184,8 @@
           touchscreens use <b>Jump / Rise</b> and <b>Duck / Dive</b>.
         </p>
         <p>
-          <b>K</b> switches camera. <b>H</b> hides controls for photos.
+          <b>K</b> switches camera. <b>J</b> takes a photo, without the
+          controls. <b>H</b> hides them.
           <b>M</b> opens the map. Click it to save up to three waypoints. The
           compass points to them, and to where you last died. Only you see
           them. The people button sets your name.

@@ -658,6 +658,21 @@ dialog.adjust::backdrop {
   color: #ff9d6b;
 }
 /* Frost at the edges once you are properly cold. */
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: #fff;
+  opacity: 0;
+}
+#flash.on {
+  animation: flash 0.45s ease-out;
+}
+@keyframes flash {
+  from {
+    opacity: 0.75;
+  }
+}
 #pain {
   position: fixed;
   inset: 0;
