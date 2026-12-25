@@ -181,6 +181,10 @@ export function attachWoods(scene, profile, { stream, near, post, say }) {
     get pack() {
       return pack
     },
+    // Moves with every step of a falling tree, for renderers that skip still frames.
+    get stamp() {
+      return falling.size ? 'fall' + Math.floor(Date.now() / 80) : seen
+    },
     get laden() {
       return laden(pack)
     },

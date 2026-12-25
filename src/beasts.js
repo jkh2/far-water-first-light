@@ -27,7 +27,8 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
     audio = null,
     loud = () => 0,
     quietUntil = 0,
-    from = null
+    from = null,
+    stamp = 0
   function growl(d) {
     const gain = loud() / (1 + (d / 6) ** 2)
     if (!audio || audio.state !== 'running' || gain < 0.002) return
@@ -67,6 +68,10 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
     return m
   }
   return {
+    // Software rendering skips identical frames, so say when something moved.
+    get stamp() {
+      return stamp
+    },
     start(room) {
       if (!room) solo = createRange({ seed: Date.now() >>> 0 })
     },
@@ -109,7 +114,8 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
         bites = bitesOn(solo, 'me')
       }
       const here = new Set()
-      let menace = Infinity
+      let menace = Infinity,
+        close = false
       for (const d of glide.list()) {
         here.add(d.id)
         let m = models.get(d.id)
@@ -119,6 +125,7 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
         m.rotation.y += clamp(turn, -1.4, 1.4) * (1 - Math.exp(-dt * 6))
         const far = Math.hypot(d.x - me.x, d.z - me.z)
         m.visible = far < 480
+        close ||= m.visible
         if (d.kind === 'wolf' && d.mood === 'uneasy') menace = Math.min(menace, far)
         if (m.visible) m.pose({ ...d, id: d.id % 97 }, dt, t)
       }
@@ -128,6 +135,7 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
           m.traverse((o) => o.geometry?.dispose())
           models.delete(id)
         }
+      stamp = clouds.length ? 'puff' + Math.floor(t * 12) : close ? Math.floor(t * 4) : 0
       if (menace < 22 && t > quietUntil) {
         quietUntil = t + 1.6 + Math.random() * 2
         growl(menace)
