@@ -16,16 +16,17 @@ import { knock } from './latch.js'
 import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
-import { stepWarmth, byFire } from './cold.js'
+import { byFire } from './cold.js'
+import { survive } from './survival.js'
 import { attachBeasts } from './beasts.js'
 import { press, puffs, empty as noSpray } from './spray.js'
 import { contents, layOut } from './satchel.js'
 import { attachWoods } from './woods.js'
 import { photoName, develop } from './photo.js'
 import { fill, sip, sips } from './flask.js'
-import { stepHealth, hurt, fallHurt, mended } from './health.js'
+import { hurt, fallHurt, mended } from './health.js'
 import { sunlight } from './clock.js'
-import { stolen, slime, soak, mostCooties } from './oogles.js'
+import { slime, mostCooties } from './oogles.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
@@ -1271,30 +1272,27 @@ function move(dt) {
     toast('A wolf bit you! · Fire, a roof, water, or R for your spray', 3)
   }
   greens.draw(me.x, me.z, wild.picked, Date.now())
-  if (me.light === 'torch') me.lightUntil -= stolen(oogles.list, me, dt)
   const out = mindLight(me, Date.now())
   if (out) toast(out, 3)
-  const clean = soak(me, dt, me.swimming || bench.floor(me.x, me.z) < -0.35)
-  if (clean) toast(clean, 3)
+  const { says, died: cause } = survive(
+    me,
+    dt,
+    {
+      ground: height(me.x, me.z),
+      wet: me.swimming || bench.floor(me.x, me.z) < -0.35,
+      night: sunlight(clock.read().hour).night,
+      fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()),
+      roof: shelterAt(bench.pieces, me.x, me.z),
+      thieves: oogles.list,
+    },
+    dial.open,
+  )
+  for (const [words, seconds] of says) toast(words, seconds)
   if (me.cooties !== slimed) {
     slimed = me.cooties
     $('goo').style.opacity = (slimed || 0) * 0.2
   }
-  const felt = stepWarmth(me, dt, {
-    ground: height(me.x, me.z),
-    wet: me.swimming || bench.floor(me.x, me.z) < -0.35,
-    night: sunlight(clock.read().hour).night,
-    fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()),
-    roof: shelterAt(bench.pieces, me.x, me.z),
-    torch: me.light === 'torch',
-  })
-  if (felt && felt !== 'frozen') toast(felt, 4)
-  // With the map or guide open, the world waits for you.
-  if (!dial.open) {
-    const health = stepHealth(me, dt, { fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()), roof: shelterAt(bench.pieces, me.x, me.z) })
-    if (health.say) toast(health.say, 4)
-    if (health.died) died(health.died)
-  }
+  if (cause) died(cause)
   $('pain').style.opacity = Math.max(me.sore > 7.4 ? 0.7 : 0, Math.min(1, (40 - me.health) / 40))
   me.look = pitch
   const carrying = [
@@ -1466,11 +1464,14 @@ function draw(now) {
     greens.stamp,
     lamps.stamp,
     oogles.stamp,
+    beasts.stamp,
+    woods.stamp,
     flicker,
   ].join('|')
 
   if (
     soft &&
+    !shutter &&
     signature === draw.sig &&
     skip >= 1 &&
     (!peers.size || now - draw.at < 460)
