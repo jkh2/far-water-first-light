@@ -15,6 +15,7 @@ import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
+import { fill, sip, sips } from './src/flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './src/health.js'
 import { createOogles, stepOogles, oogleView, ooglesSeen, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
 import { withWelcome, onlySaved } from './src/welcome.js'
@@ -728,9 +729,9 @@ function agent(d) {
       }
       case 'drink':
         if (!p.under && !p.airborne && drinkable(p.x, p.z)) {
-          p.thirst = 100
-          result = 'Drank'
-        } else result = 'Too far from water'
+          fill(p)
+          result = 'Drank, and filled your flask'
+        } else result = sip(p)
         break
       case 'eat': {
         if (p.under || p.airborne) {
@@ -822,6 +823,7 @@ function agent(d) {
       hunger,
       thirst,
       health: Math.round(p.health ?? 100),
+      flask: p.flask ?? sips,
       warmth: Math.round(p.warmth ?? 100),
       y: p.y,
       swimming: p.swimming,

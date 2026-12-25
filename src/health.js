@@ -43,4 +43,4 @@ export function stepHealth(p, dt, { fire = false, roof = false } = {}) {
   return bad.length && p.trouble !== before ? { say: bad[0][3] } : {}
 }
 // Everything a body needs, whole again. Where it wakes is up to the camp.
-export const mended = () => ({ health: fullHealth, thirst: 100, hunger: 100, warmth: 100, cooties: 0, washed: 0, sore: 0, trouble: '', sit: null })
+export const mended = () => ({ health: fullHealth, thirst: 100, hunger: 100, warmth: 100, cooties: 0, washed: 0, sore: 0, trouble: '', flask: 0, sit: null })

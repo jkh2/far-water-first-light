@@ -79,7 +79,7 @@ test('Two agent homes and a human share movement, speech and distinct camps acro
     assert.equal(human[0].x, 4)
     assert((await post('look')).others.some((p) => p.kind === 'Human'))
     await post('walk', { north: 12 })
-    assert.equal((await post('drink')).result, 'Drank')
+    assert.equal((await post('drink')).result, 'Drank, and filled your flask')
     await post('walk', { north: 12 })
     const dive = await post('dive')
     assert(dive.self.under && dive.self.swimming)

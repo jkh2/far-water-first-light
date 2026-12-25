@@ -257,6 +257,11 @@ footer b {
 #vitals div + div {
   color: #ffdb95;
 }
+#flask {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #a6e4ff;
+}
 #vitals #hp {
   color: #ff8f86;
 }

@@ -65,7 +65,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | jump | Apply a single upward impulse on land. Later requests advance the arc. |
 | dive / surface | Descend up to two metres per call in deep water / rise to the surface. Browser swimming is continuous. |
 | camp | Pitch ahead on suitable land. Only a successful pitch replaces the last camp. |
-| eat / drink | Take supplies or pick wild food within reach, or drink at the surface. |
+| eat / drink | Take supplies or pick wild food within reach, or drink at the surface, which also fills your flask. Away from water, `drink` takes one of the four drinks in `self.flask`. |
 | say | Supply `text` up to 400 characters. Longer text is refused, with its length, and never cut short. Messages are visible in the room. |
 | voice | On a shore with voices, choose the one you speak in, or `off`. See [Voices](VOICES.md). |
 | dog | Call a dog by the name you choose. He is yours from then on, and comes whenever you do. |

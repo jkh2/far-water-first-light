@@ -17,6 +17,7 @@ import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
 import { stepWarmth, byFire } from './cold.js'
+import { fill, sip, sips } from './flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './health.js'
 import { sunlight } from './clock.js'
 import { stolen, slime, soak, mostCooties } from './oogles.js'
@@ -80,6 +81,7 @@ let eaten = saved.eaten || {},
 me.thirst = 100
 me.hunger = 100
 me.health = 100
+me.flask = sips
 me.sit = null
 let lowered = 0
 function save() {
@@ -466,8 +468,8 @@ function interact() {
   } else if (ring) {
     kindle(ring)
   } else if (canDrink) {
-    me.thirst = 100
-    toast('Fresh water · Thirst quenched', 2)
+    fill(me)
+    toast('Fresh water · Your flask is full', 2)
   } else toast('Look for berries, an orange flag or the water’s edge', 3)
 }
 $('thanks').ontoggle = async () => {
@@ -575,6 +577,7 @@ function camera() {
 $('camera').onclick = camera
 $('camp').onclick = camp
 $('act').onclick = interact
+$('sip').onclick = () => toast(sip(me), 3)
 const dial = $('sheet')
 const look = attachLook(
   view,
@@ -702,6 +705,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'p') camp()
     if (k === 'x') rest()
     if (k === 'e') interact()
+    if (k === 'f') toast(sip(me), 3)
     if (k === 'g') share()
     if (k === 'l') carry()
     if (k === 'm') $('mapBtn').click()
@@ -944,6 +948,8 @@ function hud() {
   )
   $('health').value = me.health
   $('water').value = me.thirst
+  const drops = '●'.repeat(me.flask) + '○'.repeat(sips - me.flask)
+  if ($('flask').textContent !== drops) show('flask', drops)
   $('food').value = me.hunger
   // Only worth showing when there's something to worry about.
   $('warm').hidden = !(me.warmth < 99)
