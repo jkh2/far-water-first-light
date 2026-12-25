@@ -1,9 +1,10 @@
 // How an Oogle looks: a lump of wet dark with eyes in it. You see the eyes first.
+// A shared room decides what they do; exploring alone, this browser does.
 import * as T from 'three'
 import { height } from './land.js'
 import { createGlide } from './glide.js'
 import { halo } from './glow.js'
-import { inBeam, hunger } from './oogles.js'
+import { inBeam, hunger, createOogles, stepAlone, oogleView } from './oogles.js'
 const goo = new T.MeshStandardMaterial({ color: 0x07090a, roughness: 0.16, metalness: 0.25 }),
   yellow = new T.MeshBasicMaterial({ color: 0xffe23d }),
   red = new T.MeshBasicMaterial({ color: 0xff2a12 }),
@@ -79,10 +80,11 @@ function oogle({ n, size, eyes: kind }) {
   }
   return g
 }
-export function attachOogles(scene, me, floor) {
+export function attachOogles(scene, me, floor, { world, caught: tell }) {
   const glide = createGlide(10),
     models = new Map()
-  let stamp = 0,
+  let solo = null,
+    stamp = 0,
     list = [],
     ears = null,
     loud = () => 1,
@@ -129,6 +131,9 @@ export function attachOogles(scene, me, floor) {
   }
   let last = null
   return {
+    start(room) {
+      if (!room) solo = createOogles({ seed: Date.now() >>> 0 })
+    },
     listen(audio, how) {
       ears = audio
       loud = how
@@ -159,6 +164,11 @@ export function attachOogles(scene, me, floor) {
     // How hard they are pulling on your light.
     hunger: () => hunger(list, me),
     draw(dt, t, pitch = 0) {
+      if (solo) {
+        const { flames, time, ...rest } = world()
+        tell(stepAlone(solo, { ...me, look: pitch }, flames, dt, time, rest))
+        glide.feed(oogleView(solo), performance.now() - solo.left * 1000)
+      }
       const here = new Set()
       list = glide.list()
       for (const o of list) {

@@ -31,7 +31,7 @@ import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
 import { kinds, ripeNear, pick, reach as arm } from './forage.js'
 import { hearths } from './fire.js'
-import { fireNear, heatOf, tend } from './hearth.js'
+import { fireNear, heatOf, tend, fireplaces, reachOf } from './hearth.js'
 import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio, sounds, loudOf } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
@@ -309,7 +309,18 @@ const small = attachSmall(scene, me, () => bench.walls, () => clock.read().hour)
 const ducks = attachDucks(scene, me, () => clock.read().hour)
 const fish = attachFish(scene, me, () => clock.read().hour)
 const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
-const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z))
+const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z), {
+  world: () => ({
+    time: clock.read(),
+    pieces: bench.pieces,
+    walls: bench.walls,
+    busy: dial.open,
+    flames: fireplaces(bench.pieces)
+      .map((a) => ({ x: a.x, z: a.z, reach: reachOf(fires.get(a.id), Date.now()) }))
+      .filter((f) => f.reach > 0),
+  }),
+  caught: gotYou,
+})
 const beasts = attachBeasts(scene, me, {
   walls: () => bench.walls,
   time: () => clock.read(),
@@ -439,6 +450,18 @@ function carry() {
   const now = Date.now(),
     atFire = ring && heatOf(fires.get(ring.id), now) > 0.13
   toast(takeLight(me, me.light === 'torch' ? (atFire ? 'torch' : 'off') : atFire ? 'torch' : 'flashlight', bench.pieces, fires, now), 2)
+}
+function gotYou(caught) {
+  const how = oogles.got(caught)
+  if (how === 'snatch') {
+    me.light = me.lightUntil = null
+    blown = Date.now() + 4000
+    toast('Something drank your light', 3)
+  } else if (how) {
+    const covered = slime(me)
+    hurt(me, 8)
+    toast(covered ? 'Covered in cooties! Run for the water!' : `Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
+  }
 }
 async function kindle({ id }) {
   if (wild.solo) {
@@ -1129,16 +1152,7 @@ async function host() {
     fish.update(shoal, moved)
     oogles.update(eyes, moved)
     beasts.update(roaming, bites, moved)
-    const how = oogles.got(caught)
-    if (how === 'snatch') {
-      me.light = me.lightUntil = null
-      blown = Date.now() + 4000
-      toast('Something drank your light', 3)
-    } else if (how) {
-      const covered = slime(me)
-      hurt(me, 8)
-      toast(covered ? 'Covered in cooties! Run for the water!' : `Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
-    }
+    gotYou(caught)
     wild.update(picked)
     woods.update(gathered)
     setFires(list)
@@ -1157,6 +1171,7 @@ async function connect() {
   ducks.start(room)
   fish.start(room)
   beasts.start(room)
+  oogles.start(room)
   wild.start(room)
   woods.start(room)
   if (room) host()

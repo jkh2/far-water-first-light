@@ -6,7 +6,7 @@ import { promisify } from 'node:util'
 import { once } from 'node:events'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { createOogles, stepOogles, oogleView, ooglesSeen, theirNight, inBeam, safeCircle, torchCircle, hunger, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
+import { createOogles, stepOogles, oogleView, ooglesSeen, theirNight, inBeam, safeCircle, torchCircle, hunger, stolen, caughtBy, slime, soak, mostCooties, stepAlone } from './src/oogles.js'
 import { shelterAt } from './src/build.js'
 import { height } from './src/land.js'
 import { elapsedAt } from './src/clock.js'
@@ -184,6 +184,24 @@ test('They lose interest in a swimmer, and in an empty shore', () => {
   assert(w.list.length)
   stepOogles(w, [you({ swimming: true })], [], 0.25, night)
   assert.equal(w.list.length, 0)
+})
+test('Exploring alone, they still come, and leave you be while you read the map', () => {
+  const me = { x: 0, z: 0, y: height(0, 0), yaw: 0, look: 0, light: null }
+  const run = (who, world, time = night) => {
+    const w = createOogles({ seed: 5 })
+    let hits = 0, most = 0
+    for (let i = 0; i < 360; i++) {
+      hits = Math.max(hits, stepAlone(w, who, [], 0.25, time, world).at(-1)?.n ?? 0)
+      most = Math.max(most, w.list.length)
+    }
+    return { hits, most }
+  }
+  assert(run(me).hits > 0)
+  const reading = run(me, { busy: true })
+  assert(reading.most > 0 && reading.hits === 0)
+  assert.equal(run({ ...me, gentle: true }).hits, 0)
+  assert.equal(run({ ...me, under: true }).most, 0)
+  assert.equal(run(me, {}, { day: 10, hour: 22 }).most, 0)
 })
 test('A Home sees the eyes, and everyone’s screen is told', async () => {
   const w = with1(put(0, -5, { eyes: 'red', mood: 'staring' }))

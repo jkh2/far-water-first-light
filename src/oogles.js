@@ -280,6 +280,13 @@ export function stepOogles(w, visitors, flames, dt, time, { pieces = [], walls =
     tick(w, ashore, circles, 0.25)
   }
 }
+// With no host about, a browser keeps its own. While a panel is open they may
+// creep and stare, but nobody is jumped on for reading the map.
+const alone = 'me'
+export function stepAlone(w, me, flames, dt, time, { busy = false, ...world } = {}) {
+  stepOogles(w, [{ id: alone, x: me.x, z: me.z, y: me.y, yaw: me.yaw, look: me.look, light: me.light, gentle: me.gentle || busy, swimming: me.swimming || me.under }], flames, dt, time, world)
+  return caughtBy(w, alone)
+}
 const r2 = (n) => Math.round(n * 100) / 100
 // What has just happened to somebody, for a few seconds, so their screen can jump.
 export const caughtBy = (w, id) => w.caught.filter((c) => c.who === id).map(({ n, how, eyes }) => ({ n, how, eyes }))

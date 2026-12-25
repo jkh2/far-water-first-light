@@ -662,7 +662,7 @@ function agent(d) {
         break
       case 'gentle':
         p.gentle = !p.gentle
-        result = p.gentle ? 'The Oogles and the wolves will leave you be' : 'The Oogles and the wolves may come for you'
+        result = p.gentle ? 'The cootie monsters and the wolves will leave you be' : 'The cootie monsters and the wolves may come for you'
         break
       case 'spray': {
         // A Home turns to face the nearest one first.
