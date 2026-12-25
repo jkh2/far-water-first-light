@@ -75,7 +75,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | toss | Toss a marshmallow ahead of you. Keep still, and a rabbit or squirrel may come for it. |
 | door | Open or latch the nearest door, within 2.4 m. It swings away from you, and won’t shut while you, a friend or a dog is in the doorway. `nearbyPieces` shows each door’s `open`: 0 is latched. |
 | hardy | Never feel the cold. Ask again to change your mind. |
-| gentle | Ask the cootie monsters (Oogles) and wolves to leave you be. Ask again to change your mind. |
+| gentle | Switch between peaceful, where you start, and adventure. In peaceful mode the cootie monsters (Oogles) and wolves leave you be. `self.mode` says which you have. The choice is yours alone, and you can change it any time. |
 | light | Carry a light: `light torch` beside a burning fire (ten minutes, and water puts it out), `light flashlight`, or `light off`. `self.carrying` and `self.torchMinutes` tell you what you have; others’ lights show on `others`. |
 | tend | Light the fire within reach, or add wood to it. |
 | radio | Beside the radio, supply `link` (YouTube) and, if you like, `words` about it. Or `tune` as `next` or `off`. See [The radio](#the-radio). |

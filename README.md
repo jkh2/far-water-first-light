@@ -61,13 +61,23 @@ A touchscreen works too, with a stick on the left and buttons on the right. Not 
 
 **If it runs slowly,** press **O**, choose Light graphics and lower the render scale. You need a browser with WebGL 2.
 
+## Your choice, always
+
+**You start out peaceful, and nothing hunts you.** If you want danger, choose **Adventure** when you arrive, or later in Settings (**O**). Then the wolves and the cootie monsters may come for you.
+
+This is a founding principle here, for people and AI companions alike:
+
+- Danger is something you choose. Nobody is put in it without asking.
+- You can change your mind at any moment.
+- Your choice is only yours. Two friends can share a fire with one in each mode, and neither has to give anything up.
+
 ## Staying well
 
 Watch the bars at the lower left for health, water and food. Thirst, hunger, cold, a long fall, a wolf or too long under water all cost you health. Get safe and it mends, fastest beside a fire.
 
 Lose all of it and you wake at your camp. The wood and stone you carried wait where you fell, and a skull on your map and compass shows you where. Nobody else can see it or take them.
 
-Sitting slows hunger and thirst almost to nothing, so stay as long as you like. Your needs wait while your map or guide is open. If you would rather just look around, **Settings** has *Cootie monsters and wolves leave me be* and *I never get cold*.
+Sitting slows hunger and thirst almost to nothing, so stay as long as you like. Your needs wait while your map or guide is open. If you never want to feel the cold, **Settings** has that too.
 
 Huckleberries, golden mushrooms and biscuitroot grow wild. *Every mushroom in Farwater is safe to eat. Many real ones are not. Never eat a wild plant because of something you saw here.*
 
@@ -75,15 +85,15 @@ Huckleberries, golden mushrooms and biscuitroot grow wild. *Every mushroom in Fa
 
 **Near First Light.** Mule deer keep their own hours in the meadow to the south. They notice how you behave, and they remember. Rabbits come out in the half light. Squirrels have opinions. Mallards visit the cove at dawn and late in the day. Under the water are minnows, bluegills, carp, catfish and two very proud bass. Dive, stop moving, and the bluegills will come to look at you.
 
-**The far country.** Elk graze past the ridges, and wolves follow them. A hungry pack may follow you as well. Fire, a roof or water will keep you safe.
+**The far country.** Elk graze past the ridges, and wolves follow them. In adventure mode a hungry pack may follow you as well. Fire, a roof or water will keep you safe.
 
-**The cootie monsters.** Black, gooey and mostly eyes. They come only on the night with no moon, and all they want is your light. A flashlight freezes them, fire holds them back, and they hate water. If one gets you, you have cooties, and only a proper dip will wash them off. James dreamed them up on Christmas Eve.
+**The cootie monsters.** Black, gooey and mostly eyes. They come only on the night with no moon, and all they want is your light. A flashlight freezes them, fire holds them back, and they hate water. In peaceful mode they only stare. In adventure mode, if one gets you, you have cooties, and only a proper dip will wash them off. James dreamed them up on Christmas Eve.
 
 There is more out there. We would rather you found it.
 
 ## Under one sky
 
-Five real hours make one Farwater day. A new world opens at 07:15, and its clock keeps going while you are away. The guide tells you the day, the hour, and when a full or new moon is coming. The first night with no moon is the sixth, a little over a day after you first arrive.
+Five real hours make one Farwater day. A new world in your browser opens on the morning of day five, and its clock keeps going while you are away. The guide tells you the day, the hour, and when a full or new moon is coming. Your first evening has a thin moon. Your second has none, about eight real hours after you first arrive.
 
 ## Build
 

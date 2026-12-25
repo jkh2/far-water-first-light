@@ -52,6 +52,7 @@ const watched = (visitors, o) =>
   })
 // How near the closest yellow-eyed one is to feeding on this light: 0 to 1.
 export function hunger(list, p) {
+  if (p.gentle) return 0
   let near = 9
   for (const o of list) if (o.eyes === 'yellow') near = Math.min(near, Math.hypot(o.x - p.x, o.z - p.z))
   return Math.max(0, Math.min(1, (9 - near) / 3))
@@ -158,8 +159,10 @@ function tick(w, visitors, circles, dt) {
     if (v) arrive(w, v.p, circles)
   }
   for (const o of w.list) {
-    // Whoever is closest is the one it wants.
-    const v = visitors.reduce((a, b) => (Math.hypot(b.x - o.x, b.z - o.z) < Math.hypot(a.x - o.x, a.z - o.z) ? b : a)),
+    // Whoever is closest is the one it wants, and anyone about who chose
+    // adventure before anyone who didn't.
+    const daring = visitors.filter((p) => !p.gentle && Math.hypot(p.x - o.x, p.z - o.z) < 30),
+      v = (daring.length ? daring : visitors).reduce((a, b) => (Math.hypot(b.x - o.x, b.z - o.z) < Math.hypot(a.x - o.x, a.z - o.z) ? b : a)),
       far = Math.hypot(v.x - o.x, v.z - o.z)
     o.after = v.id
     o.pace = 0

@@ -185,6 +185,19 @@ test('They lose interest in a swimmer, and in an empty shore', () => {
   stepOogles(w, [you({ swimming: true })], [], 0.25, night)
   assert.equal(w.list.length, 0)
 })
+test('Each choice is its own: a peaceful friend is left alone, and does not hide you', () => {
+  const near = you({ id: 'calm', gentle: true, light: 'torch', x: 2 }), bold = you({ id: 'bold', x: 9 })
+  const who = new Set()
+  pass(createOogles({ seed: 5 }), 120, [{ ...near, light: null }, bold], [], {}, (w) => w.caught.forEach((c) => who.add(c.who)))
+  assert.deepEqual([...who], ['bold'])
+  // Closer to the peaceful one, it still goes for the other.
+  const w = with1(put(3, 0, { after: 'calm' }))
+  stepOogles(w, [{ ...near, light: null }, bold], [], 0.25, night)
+  assert.equal(w.list[0].after, 'bold')
+  const thief = put(near.x + 1, 0)
+  assert.equal(stolen([thief], near, 1), 0)
+  assert(stolen([thief], { ...near, gentle: false }, 1) > 0)
+})
 test('Exploring alone, they still come, and leave you be while you read the map', () => {
   const me = { x: 0, z: 0, y: height(0, 0), yaw: 0, look: 0, light: null }
   const run = (who, world, time = night) => {

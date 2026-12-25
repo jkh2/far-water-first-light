@@ -144,6 +144,23 @@ test('Fire, a roof, water, a torch and the gentle setting each keep every wolf o
   for (const [why, more] of Object.entries({ 'fire or roof': { safe: true }, water: { swimming: true }, torch: { light: 'torch' }, gentle: { gentle: true }, 'under water': { under: true } }))
     for (const home of wolves.slice(0, 5)) assert.equal(stand(home, more).bites.size, 0, why)
 })
+test('A peaceful friend beside you neither shields you nor shares your danger', () => {
+  const night = (hunger, secs, who) => {
+    const r = createRange({ seed: 5 }), g = put(r, wolves[1], hunger), bitten = new Set(), followed = new Set()
+    // The peaceful one stands nearer the pack.
+    const calm = { id: 'calm', x: g.x + 30, z: g.z, yaw: 0, pace: 0, gentle: true }, bold = { id: 'bold', x: g.x + 45, z: g.z, yaw: 0, pace: 0 }
+    for (let s = 0; s < secs; s += 0.25) {
+      stepRange(r, [calm, bold].filter((v) => who.includes(v.id)), 0.25, clock(s))
+      g.hunger = Math.max(g.hunger, hunger - 3)
+      if (g.following) followed.add(g.following)
+      for (const id of ['calm', 'bold']) if (bitesOn(r, id).length) bitten.add(id)
+    }
+    return { bitten: [...bitten], followed: [...followed] }
+  }
+  assert.deepEqual(night(44, 60, ['calm', 'bold']).followed, ['bold'])
+  assert.deepEqual(night(85, 90, ['calm', 'bold']).bitten, ['bold'])
+  assert.deepEqual(night(85, 90, ['calm']), { bitten: [], followed: [] })
+})
 test('Bear spray hurts nobody, and nobody stays for it', () => {
   // Five seconds on, every one of them is well away and still going.
   const soon = stand(wolves[1], {}, { spray: 15, secs: 20 })

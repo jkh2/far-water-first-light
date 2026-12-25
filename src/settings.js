@@ -15,8 +15,10 @@ export function preferences(values = {}, high = true) {
     resolution: number(values?.resolution, 50, 100, 100),
     sound: Object.fromEntries(Object.keys(sounds).map((k) => [k, number(values?.sound?.[k], 0, 150, quiet[k] ?? 100)])),
     invert: values?.invert === true,
-    // The Oogles may look, but not touch.
-    gentle: values?.gentle === true,
+    // Danger is opt-in. Until somebody has been asked and has chosen it, nothing
+    // hunts them: the Oogles may look, but not touch.
+    asked: values?.asked === true,
+    gentle: !(values?.asked === true && values?.gentle === false),
     // Nor does the cold.
     hardy: values?.hardy === true,
     high: typeof values?.high === 'boolean' ? values.high : high,

@@ -230,6 +230,10 @@ test('Crossing the old 13 m boundary keeps nearby flowers and releases distant c
 })
 
 import { settingsKey, preferences, lookDelta, loudOf } from './src/settings.js'
+test('Danger is opt-in: nobody is hunted until they have been asked and said yes', () => {
+  for (const v of [undefined, null, {}, { gentle: false }, { asked: true }, { asked: 'yes', gentle: false }, { asked: true, gentle: true }]) assert.equal(preferences(v).gentle, true, JSON.stringify(v))
+  assert.equal(preferences({ asked: true, gentle: false }).gentle, false)
+})
 test('Comfort controls persist, scale motion, invert pitch, and reset without touching camps', () => {
   const settings = preferences({
     fov: 85,
