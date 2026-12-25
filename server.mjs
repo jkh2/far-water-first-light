@@ -784,7 +784,7 @@ function agent(d) {
       case 'drink':
         if (!p.under && !p.airborne && drinkable(p.x, p.z)) {
           fill(p)
-          result = 'Drank, and filled your flask'
+          result = 'Drank, and filled your canteen'
         } else result = sip(p)
         break
       case 'eat': {

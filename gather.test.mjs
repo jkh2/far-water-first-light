@@ -154,7 +154,7 @@ test('A pack has a bottom, and hands do nothing under water', () => {
   felled.clear()
   assert.match(work(l, 'a', beside(lone), 'chop', 9000), /can’t carry/)
   assert.match(work(l, 'b', { ...beside(lone), under: true }, 'chop', 0), /feet/)
-  assert.deepEqual(contents({ wood: 5, stone: 0 }, { flask: 2 }, 4).map((i) => i.kind), ['flask', 'flashlight', 'wood'])
+  assert.deepEqual(contents({ wood: 5, stone: 0 }, { flask: 2 }, 4).map((i) => i.kind), ['flask', 'flashlight', 'glass', 'wood'])
 })
 test('A person and a Home gather in one forest, and it is remembered', async () => {
   createLedger()

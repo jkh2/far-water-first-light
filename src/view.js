@@ -416,7 +416,9 @@ function resources() {
             : ring
               ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' + (me.light === 'torch' ? '' : '   ·   L  ·  Light a torch') : 'Light the fire')
               : canDrink
-            ? 'E  ·  Drink water'
+            ? 'E  ·  Drink, and fill your canteen'
+            : dogs.near()
+              ? 'E  ·  Pet ' + (dogs.near().name || 'the dog')
             : job
               ? 'E  ·  ' + ({ stone: 'Pick up a stone', log: 'Pick up a log' }[job.what] ?? 'Chop this fir')
             : signText(),
@@ -494,8 +496,6 @@ function interact() {
     save()
     origin = ''
     toast('Provisions collected · Food, and a full can of bear spray', 2)
-  } else if (dogs.near()) {
-    offerHand()
   } else if (plant) {
     gather(plant)
   } else if (tuning()) {
@@ -504,7 +504,9 @@ function interact() {
     kindle(ring)
   } else if (canDrink) {
     fill(me)
-    toast('Fresh water · Your flask is full', 2)
+    toast('Fresh water · Your canteen is full', 2)
+  } else if (dogs.near()) {
+    offerHand()
   } else if (job) {
     woods.act(job.what, me)
   } else toast('Look for berries, an orange flag or the water’s edge', 3)
@@ -630,13 +632,17 @@ async function mace() {
   if (hit) toast('They turn and run! · ' + words, 4)
 }
 let shutter = false
+let glass = 0
+const glassFov = 8
 $('photo').onclick = () => (shutter = true)
 $('sip').onclick = () => toast(sip(me), 3)
 const dial = $('sheet')
 const look = attachLook(
   view,
   (dx, dy) => {
-    const [turn, lift] = lookDelta(dx, dy, prefs)
+    // Steadier hands through the glass.
+    const steady = cam.fov / prefs.fov,
+      [turn, lift] = lookDelta(dx * steady, dy * steady, prefs)
     me.yaw += turn
     pitch = clamp(pitch + lift, -1.13, 1.18)
   },
@@ -1316,7 +1322,20 @@ function move(dt) {
   player.rotation.y = seated ? me.sit : me.yaw
   lowered += ((seated ? 0.72 : 0) - lowered) * (1 - Math.exp(-dt * 5))
   player.stride(walking, stride, me, t)
-  const eyes = first || me.under || shelterAt(bench.pieces, me.x, me.z)
+  // James: "we should add binoculars!" Hold Z.
+  const raised = key('z') && !dial.open && !me.under
+  glass += ((raised ? 1 : 0) - glass) * (1 - Math.exp(-dt * 11))
+  if (glass < 0.004) glass = 0
+  const seen = prefs.fov * (glassFov / prefs.fov) ** glass
+  if (Math.abs(cam.fov - seen) > 0.01) {
+    cam.fov = mirrorCam.fov = seen
+    cam.updateProjectionMatrix()
+    mirrorCam.updateProjectionMatrix()
+  }
+  $('glasses').style.opacity = glass
+  // Nothing but the view, with these up.
+  $('ui').style.opacity = glass ? 1 - glass : ''
+  const eyes = first || glass > 0.03 || me.under || shelterAt(bench.pieces, me.x, me.z)
   // Pull in before the boom hits bark, ease back out after passing the tree.
   const reach = 4.35 * Math.cos(pitch)
   const limit = eyes
@@ -1419,7 +1438,7 @@ function draw(now) {
     innerHeight,
     high,
     prefs.resolution,
-    prefs.fov,
+    cam.fov,
     peers.size,
     crates.size,
     bench.stamp,

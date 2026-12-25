@@ -218,7 +218,8 @@ function move(m, to, speed, dt, walls) {
       Object.assign(m, was)
       continue
     }
-    if (veer) Object.assign(m, { snag: 0.8, lean: veer })
+    // Turning only counts once, or one swerve becomes a circle.
+    if (veer && veer !== lean) Object.assign(m, { snag: 0.8, lean: veer })
     m.pace = went / dt
     if (went > 0.02) m.yaw = heading(m.x - was.x, m.z - was.z)
     return

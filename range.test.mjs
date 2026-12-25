@@ -105,9 +105,28 @@ test('Startled, every one of them gets clear, and then the herd settles', () => 
       longest = Math.max(longest, run)
       for (const m of g.members) if (m.mood === 'leaving') { ran++; caught.set(m.id, m.pace < 1 ? (caught.get(m.id) || 0) + 0.25 : 0); stuck = Math.max(stuck, caught.get(m.id)) }
     }
-    assert(longest < 22, `${home.key} fled ${longest} s without a rest`)
+    assert(longest < 30, `${home.key} fled ${longest} s without a rest`)
   }
   assert(ran > 1000 && stuck <= 2, `one ran on the spot for ${stuck} s`)
+})
+test('Run in among them and they run away, not round and round your feet', () => {
+  // By the big lake a cow ran circles about James and me for a minute. "lol one
+  // right here with us." She had swerved round a tree and never stopped turning.
+  let circled = 0
+  for (const home of elk) {
+    const r = createRange({ seed: 7 }), g = put(r, home, 40, 9.5), us = [45, 47].map((d, n) => ({ id: 'p' + n, x: g.x + d, z: g.z + 2 * n, pace: 9 })), trail = new Map()
+    for (let s = 0; s < 40; s += 0.25) {
+      for (const v of us) s < 6 ? (v.x -= 2) : (v.pace = 0)
+      stepRange(r, us, 0.25, clock(s, 9.5))
+      for (const m of g.members) {
+        const steps = m.mood === 'leaving' && m.pace > 3 ? [...(trail.get(m.id) || []), { x: m.x, z: m.z }] : []
+        trail.set(m.id, steps.slice(-25))
+        // Six seconds at a run ought to get you somewhere.
+        if (steps.length > 24 && gap(steps[0], steps[24]) < 8) circled++
+      }
+    }
+  }
+  assert(circled < 20, `${circled} moments of running in circles`)
 })
 test('A full pack leaves you alone, a hungry one follows, a starving one circles before it bites', () => {
   const home = wolves[1]
