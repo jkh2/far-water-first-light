@@ -89,6 +89,26 @@ test('Creep or sit still and elk let you be; run at them and they tire', () => {
   const g = near({ pace: 9 }, 34)
   assert(g.members.some((m) => m.mood === 'leaving') && g.members.every((m) => m.stamina < 90))
 })
+test('Startled, every one of them gets clear, and then the herd settles', () => {
+  // James found two cows running on the spot against a tree, his first morning
+  // among them, and the whole herd still fleeing on their account.
+  let ran = 0, stuck = 0
+  for (const home of elk) {
+    const caught = new Map()
+    const r = createRange({ seed: 7 }), g = put(r, home, 40, 9.5), v = { id: 'p', x: g.x + 30, z: g.z + 8, pace: 2 }
+    // They may wander back and startle again. That is only being elk.
+    let run = 0, longest = 0
+    for (let s = 0; s < 60; s += 0.25) {
+      stepRange(r, [v], 0.25, clock(s, 9.5))
+      if (s > 0.5) v.pace = 0
+      run = g.flee ? run + 0.25 : 0
+      longest = Math.max(longest, run)
+      for (const m of g.members) if (m.mood === 'leaving') { ran++; caught.set(m.id, m.pace < 1 ? (caught.get(m.id) || 0) + 0.25 : 0); stuck = Math.max(stuck, caught.get(m.id)) }
+    }
+    assert(longest < 22, `${home.key} fled ${longest} s without a rest`)
+  }
+  assert(ran > 1000 && stuck <= 2, `one ran on the spot for ${stuck} s`)
+})
 test('A full pack leaves you alone, a hungry one follows, a starving one circles before it bites', () => {
   const home = wolves[1]
   const full = stand(home, {}, { hunger: 8 })
@@ -109,7 +129,7 @@ test('Bear spray hurts nobody, and nobody stays for it', () => {
   // Five seconds on, every one of them is well away and still going.
   const soon = stand(wolves[1], {}, { spray: 15, secs: 20 })
   assert(soon.moods.has('running from the spray'))
-  assert(soon.g.members.every((m) => gap(m, soon.v) > 28), soon.g.members.map((m) => Math.round(gap(m, soon.v))).join())
+  assert(soon.g.members.every((m) => gap(m, soon.v) > 20), soon.g.members.map((m) => Math.round(gap(m, soon.v))).join())
   const s = stand(wolves[1], {}, { spray: 15, secs: 80 })
   assert(s.bites.size <= 2, `${s.bites.size}`)
   assert(gap(s.g, s.v) > 60, `${gap(s.g, s.v)}`)

@@ -194,21 +194,31 @@ function homesNear(v, found) {
         if (h) found.set(h.key, h)
       }
 }
-// Go toward a place, around what's in the way. Nothing here will swim.
+// Go toward a place, around what's in the way. Nothing here will swim, though a
+// frightened elk will splash through the shallows.
 function move(m, to, speed, dt, walls) {
   const dx = to.x - m.x,
     dz = to.z - m.z,
     d = Math.hypot(dx, dz)
   if (d < 0.05) return void (m.pace = 0)
   const step = Math.min(d, speed * dt)
-  for (const veer of [0, 0.7, -0.7, 1.4, -1.4]) {
+  // Snagged on something lately? Then keep going round it the same way.
+  const lean = m.snag > 0 ? m.lean : 0
+  m.snag = Math.max(0, (m.snag || 0) - dt)
+  for (const veer of [lean, 0, 0.7, -0.7, 1.4, -1.4, 2.2, -2.2]) {
     const a = Math.atan2(dx, dz) + veer * (m.n % 2 ? 1 : -1),
       sx = Math.sin(a) * step,
       sz = Math.cos(a) * step
-    if (height(m.x + sx, m.z + sz) < 0.02) continue
+    if (height(m.x + sx, m.z + sz) < (m.mood === 'leaving' ? -0.8 : 0.02)) continue
     const was = { x: m.x, z: m.z }
     travel(m, sx, sz, walls)
     const went = dist(m, was)
+    // Nose against a trunk is not a way through. Try the next.
+    if (went < step * 0.35 && veer !== -2.2) {
+      Object.assign(m, was)
+      continue
+    }
+    if (veer) Object.assign(m, { snag: 0.8, lean: veer })
     m.pace = went / dt
     if (went > 0.02) m.yaw = heading(m.x - was.x, m.z - was.z)
     return
@@ -230,7 +240,10 @@ function elkStep(r, g, visitors, wolves, dt, hours, hour, walls) {
     if (d < reach && d < far) [fear, far] = [o, d]
     else if (d < reach * 1.8 && inView(mid.x, mid.z, o.x, o.z)) uneasy = o
   }
-  for (const v of visitors) threat(v, bother(v))
+  // Cornered by water, or slow to get past you, they see soon enough that you
+  // aren't coming after them.
+  g.ran = g.flee ? (g.ran || 0) + dt : Math.max(0, (g.ran || 0) - dt * 0.5)
+  for (const v of visitors) threat(v, bother(v) * (g.ran > 14 && !(v.pace > 0.3) ? 0.3 : 1))
   for (const w of wolves) threat(w, w.hunting ? 62 : 20)
   if (fear) g.flee = { from: { x: fear.x, z: fear.z }, left: 5 }
   if (g.flee) {
@@ -238,12 +251,15 @@ function elkStep(r, g, visitors, wolves, dt, hours, hour, walls) {
     const away = Math.atan2(mid.x - g.flee.from.x, mid.z - g.flee.from.z)
     for (const m of g.members) {
       const own = Math.atan2(m.x - g.flee.from.x, m.z - g.flee.from.z),
-        a = away + 0.45 * Math.sin(own - away)
+        // Too close to think about the others yet.
+        alone = dist(m, g.flee.from) < 48,
+        a = alone ? own : away + 0.45 * Math.sin(own - away),
+        pull = alone ? 0 : 0.5
       const speed = (m.stamina > 20 ? 11 : m.stamina > 2 ? 8 : 5) * (m.kind === 'calf' ? 0.94 : m.old ? 0.93 : 1) * (0.7 + 0.3 * (m.hp / 100))
       m.stamina = Math.max(0, m.stamina - 3.4 * dt)
       m.mood = 'leaving'
       m.lying = false
-      move(m, { x: m.x + Math.sin(a) * 30 + (mid.x - m.x) * 0.5, z: m.z + Math.cos(a) * 30 + (mid.z - m.z) * 0.5 }, speed, dt, walls)
+      move(m, { x: m.x + Math.sin(a) * 30 + (mid.x - m.x) * pull, z: m.z + Math.cos(a) * 30 + (mid.z - m.z) * pull }, speed, dt, walls)
     }
     Object.assign(g, centre(g.members))
     g.tired = Math.min(100, g.tired + 0.4 * dt)
@@ -370,7 +386,7 @@ function wolfStep(r, g, visitors, herds, dt, hours, hour, walls) {
         m.mood = 'alert'
         m.stamina = Math.max(0, m.stamina - 2 * dt)
         const lead = { x: mark.x + Math.sin(m.a) * 1.2, z: mark.z + Math.cos(m.a) * 1.2 }
-        move(m, lead, m.stamina > 5 ? 9.4 : 5, dt, walls)
+        move(m, lead, m.stamina > 5 ? 9.15 : 5, dt, walls)
         if ((m.rest -= dt) < 0 && dist(m, mark) < 2) {
           m.rest = 1.2
           // As in Primordial, a mother may turn on whoever is at her calf's heels.
