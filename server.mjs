@@ -972,6 +972,7 @@ const files = {
   '/farwater.js': 'farwater.js',
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
+  '/sounds/first-sight.mp3': 'sounds/first-sight.mp3',
   '/sounds/squirrel.ogg': 'sounds/squirrel.ogg',
   '/sounds/ducks.ogg': 'sounds/ducks.ogg',
   '/sounds/ducks-away.ogg': 'sounds/ducks-away.ogg',

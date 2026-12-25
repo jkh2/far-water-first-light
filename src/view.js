@@ -22,6 +22,7 @@ import { attachBeasts } from './beasts.js'
 import { press, puffs, empty as noSpray } from './spray.js'
 import { contents, layOut } from './satchel.js'
 import { attachWoods } from './woods.js'
+import { attachScore } from './score.js'
 import { photoName, develop } from './photo.js'
 import { fill, sip, sips } from './flask.js'
 import { hurt, fallHurt, mended } from './health.js'
@@ -329,6 +330,7 @@ const beasts = attachBeasts(scene, me, {
   time: () => clock.read(),
   safe: () => byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
 })
+const score = attachScore({ storage, key: 'farwater.moments.1:' + profile, loud: () => 0.9 * loudOf(prefs, 'music') })
 const radio = attachRadio(scene, me, {
   pieces: () => bench.pieces,
   box: $('player'),
@@ -694,6 +696,7 @@ function panel(id, title) {
   show('title', title)
   if (!dial.open) dial.showModal()
   dial.scrollTop = 0
+  if (id === 'options') show('playSong', score.playing ? 'Stop the music' : 'Play the music')
   if (id === 'pack') layOut($('slots'), contents(woods.pack, me, sips, puffs))
   if (id === 'map') {
     drawMap()
@@ -716,6 +719,11 @@ dial.addEventListener('close', () => {
 $('back').onclick = () => {
   home()
   dial.close()
+}
+$('playSong').onclick = () => {
+  if (!sound) return toast('Turn your sound on first, top right', 3)
+  if (loudOf(prefs, 'music') === 0) return toast('Music is turned down to nothing', 3)
+  show('playSong', score.toggle() ? 'Stop the music' : 'Play the music')
 }
 $('quality').onclick = () => applyPreferences({ ...prefs, high: !high })
 $('options').onclick = () => panel('options', 'Settings')
@@ -766,9 +774,10 @@ $('sound').onclick = () => {
     beasts.listen(audio, () => loudOf(prefs, 'animals'))
     outside = openAir(audio, (k) => loudOf(prefs, k))
     voice.listen(audio)
+    score.listen(audio)
   }
   sound = !sound
-  if (sound) audio.resume()
+  if (sound) audio.resume().then(score.welcome)
   else audio.suspend()
   $('audioIcon').setAttribute(
     'd',
@@ -1314,6 +1323,7 @@ function move(dt) {
   lamps.draw(carrying, me, oogles.hunger(), t)
   outside?.draw(me, clock.read())
   radio.draw(dt, t, sound)
+  score.draw(me, clock.read(), t, { hush: beasts.hunting || oogles.list.length > 0 || !!radio.song, away: dial.open || me.under })
   voice.draw(me)
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
