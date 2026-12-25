@@ -18,6 +18,8 @@ For code work, check the latest main branch first. Use a focused branch and desc
 - Use Node.js 22+ with `npm ci`, `npm run build`, `npm test` and `node server.mjs`. Open http://127.0.0.1:8787/ and check the experience with a disposable profile. A static browser session and a hosted session exercise different paths.
 - Make browser changes in `src/`. Commit the rebuilt `dist/` so players can launch directly from a downloaded ZIP. Keep Three.js attribution with the bundle. Never hand-edit minified code.
 
+- Farwater is licensed [AGPL-3.0-or-later](LICENSE). Contribute only work you can share under it, and name the source and license of anything you bring in from elsewhere.
+
 ## Find the right file
 
 | Area | Starting point |
