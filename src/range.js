@@ -19,7 +19,8 @@ export const hourSeconds = dayMs / 24000,
   sleepAt = 600
 const elkCell = 520,
   packCell = 1500,
-  coarse = 0.1
+  coarse = 0.1,
+  lived = 0.3
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 const heading = (dx, dz) => Math.atan2(-dx, -dz)
 const memo = (f, most = 3000) => {
@@ -73,7 +74,8 @@ function water(x, z, reach) {
 }
 // First Light keeps its own deer, and its peace.
 export const elkHome = memo((i, j) => {
-  if (hash(i * 73 + 5, j * 131 + 9) > 0.62) return null
+  // Most stretches are empty. Coming on a herd should feel like finding one.
+  if (hash(i * 73 + 5, j * 131 + 9) > lived) return null
   const x = (i + 0.25 + 0.5 * hash(i, j * 7 + 1)) * elkCell,
     z = (j + 0.25 + 0.5 * hash(i * 7 + 1, j)) * elkCell,
     salt = (i * 7349 + j * 9151) | 0
@@ -82,7 +84,7 @@ export const elkHome = memo((i, j) => {
   if (!graze) return null
   const bed = search(graze.x, graze.z, 230, salt + 400, 30, (px, pz) => (passable(graze, { x: px, z: pz }) ? wooded(px, pz) : -1)),
     drink = bed && water(graze.x, graze.z, 340)
-  return drink ? { key: `elk:${i},${j}`, kind: 'elk', salt, graze, bed, drink, count: 6 + Math.floor(hash(salt, 3) * 8) } : null
+  return drink ? { key: `elk:${i},${j}`, kind: 'elk', salt, graze, bed, drink, early: (hash(salt, 41) - 0.5) * 4, gut: 0.8 + 0.5 * hash(salt, 43), count: 6 + Math.floor(hash(salt, 3) * 8) } : null
 })
 export const packHome = memo((i, j) => {
   if (hash(i * 211 + 3, j * 97 + 21) > 0.8) return null
@@ -99,12 +101,14 @@ export const packHome = memo((i, j) => {
       p = search(den.x + Math.sin(a) * r, den.z + Math.cos(a) * r, 90, salt + 50 * k, 14, (px, pz) => (height(px, pz) > 1.5 && height(px, pz) < 170 ? 1 + hash(px | 0, pz | 0) : -1))
     if (p) round.push(p)
   }
-  return round.length > 2 ? { key: `wolf:${i},${j}`, kind: 'wolf', salt, den, round, count: 3 + Math.floor(hash(salt, 3) * 3) } : null
+  return round.length > 2 ? { key: `wolf:${i},${j}`, kind: 'wolf', salt, den, round, early: (hash(salt, 41) - 0.5) * 3, gut: 0.8 + 0.5 * hash(salt, 43), count: 3 + Math.floor(hash(salt, 3) * 3) } : null
 })
 
 // What the group wants. Need decides; the hour only leans on it.
 const between = (h, a, b) => (a < b ? h >= a && h < b : h >= a || h < b)
-export function wants(g, hour) {
+export function wants(g, clock) {
+  // Some herds are early risers. No two keep quite the same day.
+  const hour = (clock + g.home.early + 24) % 24
   if (g.home.kind === 'wolf') return g.hunger < 28 || (g.tired > 30 && between(hour, 9, 17) && g.hunger < 80) || g.tired > 92 ? 'rest' : 'roam'
   const pull = {
     graze: g.hunger + (between(hour, 4.5, 9) || between(hour, 16, 20) ? 24 : 0),
@@ -134,12 +138,12 @@ export function live(g, hours, hour) {
     doing = g.there ? g.doing : 'walk'
   if (wolf) {
     if (g.there && g.doing === 'roam') g.leg++
-    g.hunger += 3 * hours
+    g.hunger += 3 * g.home.gut * hours
     g.tired += (doing === 'rest' ? -13 : 4.5) * hours
     // Out of sight, a hungry pack gets lucky now and then.
     if (g.asleep && g.hunger > 62 && hash(g.home.salt + Math.floor(g.total * 10), 5) < 0.02) g.hunger = 4
   } else {
-    g.hunger += (doing === 'graze' ? -26 : 6.5) * hours
+    g.hunger += (doing === 'graze' ? -15 : 6.5 * g.home.gut) * hours
     g.thirst += (doing === 'drink' ? -260 : doing === 'walk' ? 8 : 5.5) * hours
     g.tired += (doing === 'rest' ? -14 : 6) * hours
   }

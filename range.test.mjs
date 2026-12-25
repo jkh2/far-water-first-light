@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { elkHome, packHome, groupAt, createRange, stepRange, rangeView, rangeSeen, bitesOn, sprayAt, hourSeconds, passable, wakeAt } from './src/range.js'
+import { elkHome, packHome, groupAt, wants, createRange, stepRange, rangeView, rangeSeen, bitesOn, sprayAt, hourSeconds, passable, wakeAt } from './src/range.js'
 import { height } from './src/land.js'
 import { press, puffs } from './src/spray.js'
 
@@ -35,8 +35,8 @@ function stand(home, more = {}, { hunger = 85, secs = 90, from = 22, spray } = {
 }
 
 test('The land decides who lives where, the same for everybody, and leaves room between', () => {
-  assert(elk.length > 40 && elk.length < herds.length * 0.6, `${elk.length} of ${herds.length}`)
-  assert(wolves.length > 15 && wolves.length < elk.length)
+  assert(elk.length > 25 && elk.length < herds.length * 0.25, `${elk.length} of ${herds.length}: mostly empty country`)
+  assert(wolves.length > 15)
   for (const h of elk) {
     for (const p of [h.graze, h.bed, h.drink]) assert(height(p.x, p.z) > 0)
     assert(height(h.drink.x, h.drink.z) < 0.75 && passable(h.graze, h.drink) && passable(h.graze, h.bed))
@@ -56,6 +56,12 @@ test('Need gives a herd its habits: food at dawn and evening, shade at noon, wat
   assert(at.graze >= 28, `grazing ${at.graze} of 40`)
   assert(at.rest >= 14, `resting ${at.rest} of 20`)
   assert.equal(drank.size, 20)
+  // And never all together, like a clock striking.
+  const doing = new Set(elk.slice(0, 20).map((h) => { const g = groupAt(h, { day: 9, hour: 15 }); return g.there ? g.doing : 'walking' }))
+  assert(doing.size >= 3, [...doing].join())
+  // An early herd is already lying up while a late one is still at breakfast.
+  const herd = (early) => ({ home: { kind: 'elk', early }, hunger: 50, thirst: 0, tired: 45, doing: null })
+  assert.deepEqual([wants(herd(2), 9), wants(herd(-2), 9)], ['rest', 'graze'])
 })
 test('Only what is near anyone is awake, and it wakes out of sight', () => {
   const r = createRange({ seed: 2 }), h = elk[2], g0 = groupAt(h, clock(0)), v = { id: 'p', x: g0.x - 900, z: g0.z, pace: 0 }
