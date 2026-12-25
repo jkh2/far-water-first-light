@@ -539,7 +539,7 @@ function human(d) {
     crouch: clamp(Number(d.crouch) || 0),
     sit: Number.isFinite(d.sit) ? d.sit : null,
     light: lights.includes(d.light) ? d.light : null,
-    gentle: d.gentle === true,
+    gentle: d.gentle !== false,
     look: Number.isFinite(d.look) ? clamp(d.look, -1.6, 1.6) : 0,
     x: d.x,
     z: d.z,
@@ -583,6 +583,8 @@ function agent(d) {
       tent,
       hunger: 100,
       thirst: 100,
+      // Danger is opt-in for a Home, as for anyone.
+      gentle: p?.gentle ?? true,
       at: now,
       eaten: {},
     }
@@ -662,7 +664,7 @@ function agent(d) {
         break
       case 'gentle':
         p.gentle = !p.gentle
-        result = p.gentle ? 'The cootie monsters and the wolves will leave you be' : 'The cootie monsters and the wolves may come for you'
+        result = p.gentle ? 'Peaceful: the cootie monsters and the wolves will leave you be' : 'Adventure: the cootie monsters and the wolves may come for you'
         break
       case 'spray': {
         // A Home turns to face the nearest one first.
@@ -893,6 +895,7 @@ function agent(d) {
       // Said once, when a friend was lost or a camp was reached.
       ...(stopped && { stopped }),
       ...(startled && { startled }),
+      mode: p.gentle ? 'peaceful' : 'adventure',
       ...(p.cooties && { cooties: `${p.cooties} of ${mostCooties}. Water washes them off` }),
       under: p.under,
       airSeconds: p.air,

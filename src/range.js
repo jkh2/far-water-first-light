@@ -417,8 +417,9 @@ function wolfStep(r, g, visitors, herds, dt, hours, hour, walls) {
   // Fed, they lie down where they ate.
   if (g.fed && (g.fed.left -= dt) > 0) g.total += hours
   // Getting hungry, with someone about: keep them in sight, and keep back.
-  else if (seen[0] && huntable(seen[0]) && g.hunger > 34 && !g.weary) {
-    const v = seen[0],
+  // The nearest who chose adventure. Someone peaceful beside them changes nothing.
+  else if (seen.some(huntable) && g.hunger > 34 && !g.weary) {
+    const v = seen.find(huntable),
       d = dist(g, v),
       want = 38
     g.fed = null
@@ -447,7 +448,8 @@ function wolfStep(r, g, visitors, herds, dt, hours, hour, walls) {
       m.pace = 0
       m.lying = !!still
       m.mood = still ? 'lying down' : g.following ? 'alert' : 'calm'
-      if (g.following && seen[0]) m.yaw = heading(seen[0].x - m.x, seen[0].z - m.z)
+      const v = g.following && seen.find((o) => o.id === g.following)
+      if (v) m.yaw = heading(v.x - m.x, v.z - m.z)
     }
   }
 }

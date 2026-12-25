@@ -10,7 +10,7 @@ import { attachRadio } from './boombox.js'
 import { nameOf } from './radio.js'
 import { createClock, createTrack } from './glide.js'
 import { creditLine } from './credits.js'
-import { skyClock, clockLabel, skyView } from './clock.js'
+import { skyClock, clockLabel, skyView, elapsedAt } from './clock.js'
 import { shelterAt, passing, edge as edgeOf } from './build.js'
 import { knock } from './latch.js'
 import { takeLight, mindLight } from './carry.js'
@@ -56,7 +56,9 @@ const saveKey = 'farwater.1' + (profile ? '.' + profile : ''),
 const dayKey = 'farwater.dawn.1'
 let started = Number(storage.getItem(dayKey))
 if (!Number.isSafeInteger(started) || started <= 0) {
-  started = Date.now()
+  // A new world of your own opens on the morning of day five: one quiet evening
+  // first, and then the night with no moon.
+  started = Math.round(Date.now() - elapsedAt({ day: 5, hour: 7.25 }))
   storage.setItem(dayKey, String(started))
 }
 const clock = skyClock(started)
@@ -198,7 +200,7 @@ $('forget').onclick = async () => {
     3,
   )
 }
-$('defaults').onclick = () => applyPreferences(preferences({}, defaultHigh))
+$('defaults').onclick = () => applyPreferences(preferences({ asked: true }, defaultHigh))
 reflectPreferences()
 function resize() {
   let w = innerWidth,
@@ -687,7 +689,7 @@ function panel(id, title) {
   pressed = {}
   stick = [0, 0]
   dial.classList.toggle('adjust', id === 'options')
-  for (let s of ['social', 'map', 'guide', 'options', 'radio', 'pack'])
+  for (let s of ['social', 'map', 'guide', 'options', 'radio', 'pack', 'choice'])
     $(s + 'Page').hidden = s !== id
   show('title', title)
   if (!dial.open) dial.showModal()
@@ -702,6 +704,15 @@ $('help').onclick = $('guide').onclick = () => panel('guide', 'Field guide')
 $('mapBtn').onclick = () => panel('map', 'Basin map')
 $('people').onclick = () => panel('social', 'Explorers')
 $('close').onclick = () => dial.close()
+// Everyone is asked once, and closing it without an answer means peaceful.
+$('peaceful').onclick = () => dial.close()
+$('adventure').onclick = () => {
+  applyPreferences({ ...prefs, asked: true, gentle: false })
+  dial.close()
+}
+dial.addEventListener('close', () => {
+  if (!prefs.asked) applyPreferences({ ...prefs, asked: true })
+})
 $('back').onclick = () => {
   home()
   dial.close()
@@ -1520,7 +1531,10 @@ function draw(now) {
     })
   }
   skip++
-  if (skip === 1) $('load').style.display = 'none'
+  if (skip === 1) {
+    $('load').style.display = 'none'
+    if (!prefs.asked) panel('choice', 'How would you like to explore?')
+  }
   requestAnimationFrame(draw)
 }
 requestAnimationFrame(draw)
