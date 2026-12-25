@@ -103,6 +103,8 @@ h2 {
 #bio,
 #status {
   font-size: 14px;
+  white-space: pre-line;
+  text-align: right;
   letter-spacing: 0.025em;
 }
 nav {
@@ -187,6 +189,41 @@ footer,
 }
 #pointers .beyond {
   opacity: 0.6;
+}
+#slots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+#slots div {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  background: #0003;
+}
+#slots .held {
+  border-color: #ffe5af66;
+  background: #ffffff12;
+}
+#slots svg {
+  position: absolute;
+  inset: 12% 18% 26%;
+  width: 64%;
+  height: 62%;
+}
+#slots small {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+#slots b {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  font-size: 13px;
 }
 #marks div {
   display: flex;

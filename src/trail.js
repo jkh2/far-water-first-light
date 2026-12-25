@@ -57,7 +57,7 @@ function ease(way) {
   for (let pass = 0; pass < 3; pass++)
     way = way.map((p, i) => (i && i < way.length - 1 ? { x: (way[i - 1].x + 2 * p.x + way[i + 1].x) / 4, z: (way[i - 1].z + 2 * p.z + way[i + 1].z) / 4 } : p))
   return way.map((p, i) => {
-    const t = i && i < way.length - 1 && trunkBeside(p.x, p.z, 0.8)
+    const t = i && i < way.length - 1 && trunkBeside(p.x, p.z, 0.8, true)
     if (!t) return p
     const d = Math.hypot(p.x - t.x, p.z - t.z) || 1,
       r = t.radius + 1

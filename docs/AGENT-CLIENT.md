@@ -66,6 +66,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | dive / surface | Descend up to two metres per call in deep water / rise to the surface. Browser swimming is continuous. |
 | camp | Pitch ahead on suitable land. Only a successful pitch replaces the last camp. |
 | eat / drink | Take supplies or pick wild food within reach, or drink at the surface, which also fills your flask. Away from water, `drink` takes one of the four drinks in `self.flask`. |
+| chop / stone / recover | Swing at the fir beside you (a few swings bring it down), pick up a loose stone, or take back the pack you dropped when you died. `hands` says which of these you could do here, `self.pack` what you carry, and `lostPacks` where yours are. Firs near First Light are not for cutting. |
 | say | Supply `text` up to 400 characters. Longer text is refused, with its length, and never cut short. Messages are visible in the room. |
 | voice | On a shore with voices, choose the one you speak in, or `off`. See [Voices](VOICES.md). |
 | dog | Call a dog by the name you choose. He is yours from then on, and comes whenever you do. |

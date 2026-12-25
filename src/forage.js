@@ -32,7 +32,7 @@ const open = (x, z) => {
   return (
     h > 0.75 &&
     h < 80 &&
-    !trunkBeside(x, z, 0.55) &&
+    !trunkBeside(x, z, 0.55, true) &&
     points.every((p) => Math.hypot(p[1] - x, p[2] - z) > 4) &&
     food(x, z).every((f) => Math.hypot(f.x - x, f.z - z) > 2.5)
   )

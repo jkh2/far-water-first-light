@@ -4,6 +4,8 @@ import { clamp, height } from './land.js'
 import { relief } from './relief.js'
 import { ground, common, uniforms } from './light.js'
 import { rand, forest, stand, tileSize, grassDensity } from './forest.js'
+import { felled } from './contact.js'
+import { boulders, taken, showing } from './stones.js'
 // Needle sprays are drawn once and shared by all firs.
 function fir() {
   const canvas = document.createElement('canvas')
@@ -157,6 +159,7 @@ const rock = new T.MeshStandardMaterial({
   flatShading: true,
   roughness: 1,
 })
+const cutWood = new T.MeshLambertMaterial({ color: 0xc9a56b })
 const shadow = new T.MeshBasicMaterial({
   color: 0x1a190f,
   transparent: true,
@@ -223,13 +226,18 @@ function chunk(i, j, l) {
   const trees = [],
     rocks = [],
     trunks = [],
+    stumps = [],
     r = rand(i + 658, j)
-  for (const { x, y, z, size, angle, shade, planted, radius } of stand(
+  for (const { id, x, y, z, size, angle, shade, planted, radius } of stand(
     i,
     j,
     r,
     l === 2 ? 250 : 395,
   )) {
+    if (felled.has(id)) {
+      if (l < 2) stumps.push([x, y, z, radius * 1.15, 1, radius * 1.15, angle])
+      continue
+    }
     for (let a = 0; a < 2; a++)
       trees.push([
         x,
@@ -255,30 +263,18 @@ function chunk(i, j, l) {
         trunks,
       ),
     )
+  if (stumps.length)
+    group.add(
+      instances(new T.CylinderGeometry(0.86, 1.12, 0.98, 10, 1, true).translate(0, 0.49, 0), bark, stumps),
+      instances(new T.CylinderGeometry(0.86, 0.86, 0.02, 10).translate(0, 0.98, 0), cutWood, stumps),
+    )
   if (trees.length)
     group.add(
       instances(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pine, trees),
     )
   if (l < 2) {
-    for (let k = 0; k < (low ? 36 : 140); k++) {
-      let x = x0 + r() * 96,
-        z = z0 + r() * 96,
-        w = 0.1 + Math.pow(r(), 5) * 1.7,
-        h = height(x, z)
-      if (h < -1 || Math.hypot(x, z) < 4 || (h > 2 && h < 58 && k % 3)) continue
-      const boulder = [
-        x,
-        h - 0.1 * w,
-        z,
-        w,
-        w * (0.45 + r() * 0.59),
-        w * (0.52 + r() * 0.5),
-        r() * 6,
-      ]
-      // Leave the ground around the welcome fire open, so it can be seen on the
-      // way in and there is room for everyone to sit.
-      if (w < 0.3 || Math.hypot(x + 3, z + 8) > 5) rocks.push(boulder)
-    }
+    for (const s of boulders(i, j, r, low ? 36 : 140))
+      if (!taken.has(s.id)) rocks.push([s.x, s.y, s.z, s.w, s.tall, s.deep, s.turn])
     if (rocks.length)
       group.add(instances(new T.DodecahedronGeometry(1, 0), rock, rocks))
   }
@@ -395,6 +391,7 @@ function field({ i: cx, j: cz, layer }) {
 }
 export function world(scene, light = false) {
   low = light
+  showing(low ? 36 : 140)
   const chunks = new Map()
   const grass = streamMeadow((opts) => {
     let m = field(opts)
@@ -403,7 +400,7 @@ export function world(scene, light = false) {
   }, dispose)
   let old = '',
     queue = []
-  return (x, z, init = false) => {
+  const stream = (x, z, init = false) => {
     let a = Math.floor(x / 96),
       b = Math.floor(z / 96)
     if (old !== a + ',' + b) {
@@ -436,4 +433,10 @@ export function world(scene, light = false) {
     }
     return grass(x, z, init) && !queue.length
   }
+  // Something was cut down or carried off: draw that tile again.
+  stream.touch = (i, j) => {
+    const t = chunks.get(i + ',' + j)
+    if (t && t.l < 3 && !queue.some((q) => q.key === t.key)) queue.push({ ...t })
+  }
+  return stream
 }

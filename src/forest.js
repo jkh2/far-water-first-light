@@ -15,6 +15,7 @@ export function stand(i, j, r = rand(i + 658, j), count = 395) {
     z0 = j * tileSize
   function plant(x, y, z, size, angle, shade, planted = false) {
     roots.push({
+      id: Math.round(x * 100) + ',' + Math.round(z * 100),
       x,
       y,
       z,

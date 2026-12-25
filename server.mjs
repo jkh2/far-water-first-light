@@ -15,6 +15,7 @@ import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
+import { createLedger, savedLedger, gatherView, work, regrow, within, packOf } from './src/gather.js'
 import { fill, sip, sips } from './src/flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './src/health.js'
 import { createOogles, stepOogles, oogleView, ooglesSeen, stolen, caughtBy, slime, soak, mostCooties } from './src/oogles.js'
@@ -67,6 +68,15 @@ if (!existsSync(saltFile)) keep(saltFile, randomUUID() + randomUUID())
 const salt = readFileSync(saltFile, 'utf8')
 const holder = (owner) =>
   'k1:' + createHmac('sha256', salt).update(owner).digest('hex')
+// What people have cut, picked up and dropped.
+const gatherFile = db + '.gathered'
+const ledger = createLedger(existsSync(gatherFile) ? JSON.parse(readFileSync(gatherFile, 'utf8')) : {})
+function gather(who, p, what) {
+  const was = ledger.revision,
+    result = work(ledger, who, p, what, Date.now())
+  if (ledger.revision !== was) keep(gatherFile, JSON.stringify(savedLedger(ledger)))
+  return result
+}
 const voices = openVoices({
   box: process.env.FARWATER_VOICEBOX,
   offer: (process.env.FARWATER_VOICES || '').split(',').map((s) => s.trim()).filter(Boolean),
@@ -168,7 +178,8 @@ function follow(p, who) {
 }
 // Dying costs you your place, not your camp. A Home is told where it fell.
 function wake(p, why) {
-  p.startled = `${why}. You died near ${Math.round(p.x)}, ${Math.round(p.z)}, and woke at your camp`
+  const left = p.owner && gather(p.owner, p, 'drop')
+  p.startled = `${why}. You died near ${Math.round(p.x)}, ${Math.round(p.z)}, and woke at your camp${left ? '. Your pack is still there' : ''}`
   Object.assign(p, spawn(p.tent), mended(), { follow: null, low: false })
   resetMotion(p, surface(p.x, p.z))
 }
@@ -266,6 +277,7 @@ function settle() {
   present()
   keepCompany(now)
   settleRadio(radio, now)
+  regrow(ledger, now, (x, z) => pieces.some((a) => Math.hypot(a.x - x, a.z - z) < 2.8) || [...people.values(), ...[...camps.values()].map((tent) => ({ tent }))].some((o) => [o, o.tent].some((s) => s && Math.hypot(s.x - x, s.z - z) < 2.8)))
   if (!people.size) return
   // Nobody saw them go, so they are simply where the hour would have them.
   if (now - watchedAt > 120000) {
@@ -547,6 +559,7 @@ function agent(d) {
       name: clean(d.name, 24) || p?.name || 'Visitor',
       kind: 'Agent',
       trail: trailId(owner),
+      owner: mine,
       tent,
       hunger: 100,
       thirst: 100,
@@ -630,6 +643,12 @@ function agent(d) {
         break
       case 'door':
         result = useDoor(p)
+        break
+      case 'chop':
+      case 'stone':
+      case 'recover':
+        p.sit = null
+        result = gather(mine, p, d.action) || 'Not so fast'
         break
       case 'tend': {
         const fire = fireNear(pieces, p.x, p.z)
@@ -824,6 +843,7 @@ function agent(d) {
       thirst,
       health: Math.round(p.health ?? 100),
       flask: p.flask ?? sips,
+      pack: packOf(ledger, p.owner),
       warmth: Math.round(p.warmth ?? 100),
       y: p.y,
       swimming: p.swimming,
@@ -878,6 +898,9 @@ function agent(d) {
       .filter((d) => d.distance < 60)
       .sort((a, b) => a.distance - b.distance),
     // Wild food in sight, nearest first. `eat` takes whatever is in reach.
+    // What your hands could do right here: `chop`, `stone` or `recover`.
+    hands: within(ledger, p.owner, p)?.what ?? null,
+    lostPacks: gatherView(ledger, p.owner).lost,
     forage: ripeNear(picked, x, z, 25, now)
       .slice(0, 8)
       .map((f) => ({
@@ -981,12 +1004,19 @@ const server = http.createServer(async (req, res) => {
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),
+          gathered: d.gathered === ledger.revision ? undefined : gatherView(ledger, who),
           radio: radioView(radio, Date.now()),
           site: d.revision === version() ? undefined : site(who),
         })
       }
       if (req.url === '/trail/forget') {
         return send({ result: startOver(trailId(builderId(d))) })
+      }
+      if (req.url === '/trail/gather') {
+        const who = claim(d)
+        human(d)
+        const result = gather(who, people.get(d.id), clean(d.what, 12))
+        return send({ result, gathered: gatherView(ledger, who) })
       }
       if (req.url === '/trail/tend') {
         claim(d)

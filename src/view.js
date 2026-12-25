@@ -17,6 +17,8 @@ import { takeLight, mindLight } from './carry.js'
 import { flashlights } from './beam.js'
 import { attachOogles } from './goo.js'
 import { stepWarmth, byFire } from './cold.js'
+import { contents, layOut } from './satchel.js'
+import { attachWoods } from './woods.js'
 import { photoName, develop } from './photo.js'
 import { fill, sip, sips } from './flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './health.js'
@@ -276,8 +278,10 @@ function home(renew = false) {
 function died(why) {
   fall = { x: me.x, z: me.z }
   save()
+  const left = woods.laden
+  if (left) woods.act('drop', me)
   home(true)
-  toast(why + ' · You woke at ' + (me.tent ? 'your tent' : 'First Light'), 6)
+  toast(why + ' · You woke at ' + (me.tent ? 'your tent' : 'First Light') + (left ? ' · Your pack is where you fell' : ''), 6)
 }
 const bench = workshop(
   scene,
@@ -312,9 +316,23 @@ const radio = attachRadio(scene, me, {
   toast,
   loud: () => loudOf(prefs, 'radio'),
 })
+const woods = attachWoods(scene, profile, {
+  stream,
+  near: { floor: (x, z) => bench.floor(x, z), built: (x, z) => bench.pieces.some((a) => Math.hypot(a.x - x, a.z - z) < 2.8) || (me.tent && Math.hypot(me.tent.x - x, me.tent.z - z) < 2.8) },
+  post: async (body) => {
+    const res = await fetch('/trail/gather', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, builder: bench.builder }) })
+    if (!res.ok) throw Error()
+    return res.json()
+  },
+  say: (what, words) => {
+    if (words && what !== 'drop') toast(words, 2)
+    if (words && what === 'chop' && sound && audio) knock(audio, false, { gain: 0.8 * (prefs.sound.all / 100) ** 1.6 })
+  },
+})
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
-let gate = null,
+let job = null,
+  gate = null,
   plant = null,
   ring = null,
   flicker = 0
@@ -371,11 +389,14 @@ function resources() {
   ring = me.under || me.airborne ? null : fireNear(bench.pieces, me.x, me.z)
   gate = me.under || me.airborne ? null : bench.door()
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
+  job = woods.within(me)
   if (performance.now() > timer)
     show(
       'notice',
       me.under
         ? ''
+        : job?.what === 'recover'
+          ? 'E  ·  Pick up your pack'
         : gate
           ? 'E  ·  ' + (gate.open ? 'Close the door' : 'Open the door')
         : box
@@ -388,6 +409,8 @@ function resources() {
               ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' + (me.light === 'torch' ? '' : '   ·   L  ·  Light a torch') : 'Light the fire')
               : canDrink
             ? 'E  ·  Drink water'
+            : job
+              ? 'E  ·  ' + (job.what === 'stone' ? 'Pick up a stone' : 'Chop this fir')
             : signText(),
     )
 }
@@ -452,7 +475,9 @@ async function gather({ id, kind }) {
 function interact() {
   if (me.under || me.airborne) return
   resources()
-  if (gate) {
+  if (job?.what === 'recover') {
+    woods.act('recover', me)
+  } else if (gate) {
     bench.useDoor(gate)
   } else if (box) {
     me.hunger = 100
@@ -471,6 +496,8 @@ function interact() {
   } else if (canDrink) {
     fill(me)
     toast('Fresh water · Your flask is full', 2)
+  } else if (job) {
+    woods.act(job.what, me)
   } else toast('Look for berries, an orange flag or the water’s edge', 3)
 }
 $('thanks').ontoggle = async () => {
@@ -606,11 +633,12 @@ function panel(id, title) {
   pressed = {}
   stick = [0, 0]
   dial.classList.toggle('adjust', id === 'options')
-  for (let s of ['social', 'map', 'guide', 'options', 'radio'])
+  for (let s of ['social', 'map', 'guide', 'options', 'radio', 'pack'])
     $(s + 'Page').hidden = s !== id
   show('title', title)
   if (!dial.open) dial.showModal()
   dial.scrollTop = 0
+  if (id === 'pack') layOut($('slots'), contents(woods.pack, me, sips))
   if (id === 'map') {
     drawMap()
     listMarks()
@@ -683,6 +711,8 @@ $('sound').onclick = () => {
   )
 }
 window.addEventListener('keydown', (e) => {
+  // I closes the pack as well as opening it.
+  if (dial.open && !$('packPage').hidden && e.key.toLowerCase() === 'i') return dial.close()
   if (dial.open || e.metaKey || e.altKey) return
   if (e.ctrlKey && e.key !== 'Control') return
   let k = e.key.toLowerCase()
@@ -713,6 +743,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'g') share()
     if (k === 'l') carry()
     if (k === 'm') $('mapBtn').click()
+    if (k === 'i') panel('pack', 'What you carry')
     if (k === 'o') $('options').click()
     if (k === '?') $('help').click()
   }
@@ -944,11 +975,11 @@ function hud() {
   )
   show(
     'status',
-    me.tent
+    (woods.laden ? 'Wood ' + woods.pack.wood + '   Stone ' + woods.pack.stone + '\n' : '') + (me.tent
       ? '△  Camp   ' +
           Math.round(Math.hypot(me.tent.x - x, me.tent.z - z)) +
           ' m'
-      : 'No camp yet',
+      : 'No camp yet'),
   )
   $('health').value = me.health
   $('water').value = me.thirst
@@ -1050,10 +1081,11 @@ async function host() {
         ...me,
         builder: bench.builder,
         revision: bench.revision,
+        gathered: woods.revision,
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, gathered, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     roomClock.hear(moved, performance.now())
     players.forEach(receive)
@@ -1075,6 +1107,7 @@ async function host() {
       toast(covered ? 'Covered in cooties! Run for the water!' : `Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
     }
     wild.update(picked)
+    woods.update(gathered)
     setFires(list)
     radio.update(tuned)
     online = true
@@ -1091,6 +1124,7 @@ async function connect() {
   ducks.start(room)
   fish.start(room)
   wild.start(room)
+  woods.start(room)
   if (room) host()
 }
 connect()
