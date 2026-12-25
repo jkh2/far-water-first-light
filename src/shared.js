@@ -1,4 +1,5 @@
 import { findDeck } from './build.js'
+import { fireNear } from './hearth.js'
 import { tentFits, clearSpawn, trunkBeside, clearLean } from './contact.js'
 import { height, wet, food, biome, points, clamp } from './land.js'
 export function campSite(me) {
@@ -38,6 +39,19 @@ export function drinkable(x, z) {
 export function seat(p, pieces = [], walls = []) {
   if (p.swimming || p.airborne) return null
   const here = { x: p.x, z: p.z, sit: p.yaw, against: false }
+  // Beside a fire you turn to face it, at a comfortable distance.
+  const fire = fireNear(pieces, p.x, p.z, 3.4)
+  if (fire) {
+    const dx = p.x - fire.x,
+      // Standing right in the ring? Step back toward the trees.
+      dz = p.z - fire.z || (p.x === fire.x ? 1 : 0),
+      d = Math.hypot(dx, dz),
+      r = clamp(d, 1.55, 2.2),
+      x = fire.x + (dx / d) * r,
+      z = fire.z + (dz / d) * r
+    if (findDeck(pieces, x, z) || height(x, z) > 0.1)
+      return { x, z, sit: Math.atan2(dx, dz), against: false, fire: true }
+  }
   // The deck is our floor, even above a lake or beside a fir outside a rail.
   if (findDeck(pieces, p.x, p.z)) return here
   if (height(p.x, p.z) < 0.1) return null
@@ -59,9 +73,8 @@ export function tick(v, dt, moving) {
   if (Number.isFinite(v.sit)) dt *= resting
   v.thirst -= dt * (moving ? 0.094 : 0.04)
   v.hunger -= dt * (moving ? 0.069 : 0.032)
-  if (v.thirst <= 0 || v.hunger <= 0) {
-    Object.assign(v, spawn(v.tent), { thirst: 100, hunger: 100, sit: null })
-    return true
-  }
-  return false
+  v.thirst = Math.max(0, v.thirst)
+  v.hunger = Math.max(0, v.hunger)
+  // True while something is empty. What that does to you is in health.js.
+  return v.thirst <= 0 || v.hunger <= 0
 }

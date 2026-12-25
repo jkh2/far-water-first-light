@@ -111,6 +111,14 @@ export function hiker(coat = 0xc75d25) {
     band.rotation.z = Math.PI / 2
   }
   p.stride = (t, k, pose = {}, now = 0) => {
+    walk(t, k, pose, now)
+    // The right hand holds the light out ahead, whatever the rest is doing.
+    if (pose.light && !pose.swimming) {
+      arms[1].rotation.x = pose.light === 'torch' ? 1.5 : 1.25
+      arms[1].rotation.z = 0
+    }
+  }
+  const walk = (t, k, pose, now) => {
     const swimming = pose.swimming,
       duck = pose.crouch || 0
     footShadow.visible = !swimming && !pose.airborne

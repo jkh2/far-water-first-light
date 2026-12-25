@@ -7,7 +7,7 @@
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
     />
-    <link rel="stylesheet" href="style.css?v=12" />
+    <link rel="stylesheet" href="style.css?v=15" />
   </head>
   <body>
     <div id="load">
@@ -31,6 +31,7 @@
         </div>
       </header>
       <div id="bearing"></div>
+      <div id="pointers"></div>
       <nav>
         <button id="sound" title="Nature sounds" aria-label="Nature sounds">
           <svg viewBox="0 0 24 24">
@@ -38,6 +39,12 @@
               d="M3 9H7L13 4V20L7 15H3ZM17 9L22 14M17 14L22 9"
               id="audioIcon"
             />
+          </svg>
+        </button>
+        <button id="photo" title="Take a photo (J)" aria-label="Take a photo">
+          <svg viewBox="0 0 24 24">
+            <path d="M2 7H7L9 4H15L17 7H22V20H2Z" />
+            <circle cx="12" cy="13" r="4" />
           </svg>
         </button>
         <button id="mapBtn" title="Map (M)" aria-label="Map">
@@ -59,6 +66,10 @@
       </nav>
       <div id="labels"></div>
       <div id="vitals">
+        <div id="hp">
+          <svg viewBox="0 0 24 24"><path d="M12 21C4 15 2 11 3 7a5 5 0 0 1 9-1 5 5 0 0 1 9 1c1 4-1 8-9 14Z" /></svg
+          ><meter id="health" min="0" max="100" aria-label="Health"></meter>
+        </div>
         <div>
           <svg viewBox="0 0 24 24">
             <path
@@ -73,14 +84,38 @@
             /></svg
           ><meter id="food" min="0" max="100"></meter>
         </div>
+        <div id="warm" hidden>
+          <svg viewBox="0 0 24 24">
+            <path d="M12 2c1 5 6 7 6 12a6 6 0 0 1-12 0c0-3 2-4 3-7 1 2 2 3 2 5 2-2 2-6 1-10Z" /></svg
+          ><meter id="warmth" min="0" max="100" aria-label="Warmth"></meter>
+        </div>
+      </div>
+      <div id="talk">
+        <div id="log" role="log" aria-live="polite"></div>
+        <form id="chat">
+          <input
+            id="line"
+            aria-label="Say something"
+            placeholder="Say something · Enter to send · Esc to close"
+            maxlength="200"
+            autocomplete="off"
+          />
+        </form>
       </div>
       <div id="notice"></div>
+      <div id="mic" role="status"></div>
+      <div id="player" hidden aria-label="On the radio">
+        <div id="tube"></div>
+        <p id="songLine"></p>
+      </div>
       <footer>
         <button id="guide"><b>W A S D</b> Walk</button
-        ><button id="camera"><b>V</b> View</button
+        ><button id="camera"><b>K</b> View</button
         ><button id="rest"><b>X</b> Sit</button
-        ><button id="camp"><b>T</b> Pitch tent</button
+        ><button id="speak"><b>T</b> Talk · <b>V</b> Speak</button
+        ><button id="camp"><b>P</b> Pitch tent</button
         ><button id="buildButton"><b>B</b> Build</button
+        ><button id="sip"><b>F</b> Canteen <span id="flask"></span></button
         ><button id="act"><b>E</b> Interact</button>
       </footer>
       <section id="workshop" hidden aria-label="Build">
@@ -89,11 +124,20 @@
           ><span id="buildInfo"></span>
         </div>
         <div id="cuts"></div>
+        <input
+          id="words"
+          hidden
+          maxlength="240"
+          autocomplete="off"
+          aria-label="Words for the sign"
+          placeholder="F to write · a few words to welcome or point the way · Enter to raise it"
+        />
         <div id="carpentry">
           <button data-key="q"><b>Q</b> Target</button
           ><button data-key="r"><b>R</b> Rotate</button>
           <button data-key="f"><b>F</b> Place</button
           ><button data-key="z"><b>Z</b> Undo</button
+          ><button data-key="x" id="takeDown"><b>X</b> Take down</button
           ><button data-key="b"><b>B</b> Done</button>
         </div>
         <div id="buildHint" role="status"></div>
@@ -104,6 +148,11 @@
       </div>
       <div id="pad"><i></i></div>
     </main>
+    <div id="frost"></div>
+    <div id="pain"></div>
+    <div id="glasses"></div>
+    <div id="flash"></div>
+    <div id="goo"></div>
     <div id="airPanel" hidden>
       <span id="airText"></span
       ><meter
@@ -129,23 +178,52 @@
         <p>
           Tap <b>Space</b> to jump. Hold <b>C</b> to crouch or dive. Walk into
           deep water to swim. Release C to hold depth. Hold <b>Space</b> to rise
-          and refill your air. You have 30 seconds on a full breath. On
+          and refill your air. You have 30 seconds on a full breath. Running
+          out of air, warmth, water or food takes your health, and so does a
+          long fall. Get safe and it mends, sooner by a fire. Press
+          <b>F</b> to drink from your canteen. Any water fills it. On
           touchscreens use <b>Jump / Rise</b> and <b>Duck / Dive</b>.
         </p>
         <p>
-          <b>V</b> switches camera. <b>H</b> hides controls for photos.
-          <b>M</b> opens the map. <b>Enter</b> opens chat.
+          Elk and wolves live out past the ridges. A hungry pack will follow
+          you, then circle. Fire, a roof or water keeps you safe, a torch holds
+          them off, and <b>R</b> is your bear spray. It hurts nobody.
+          Press <b>I</b> to see what you carry. Press <b>E</b> beside a fir to chop it. It falls and
+          breaks into logs; walk to each and press E. Loose stones, too. Firs grow back. If you die, your pack waits where you fell.
+          Hold <b>Z</b> to look through your binoculars.
+          <b>K</b> switches camera. <b>J</b> takes a photo, without the
+          controls. <b>H</b> hides them.
+          <b>M</b> opens the map. Click it to save up to three waypoints. The
+          compass points to them, and to where you last died. Only you see
+          them. The people button sets your name.
         </p>
         <p>
-          Press <b>B</b> to build. Choose a piece with <b>1–6</b>. Start a deck
+          Press <b>B</b> to build. Choose a piece with the number
+          row, <b>1</b> to <b>-</b>. Start a deck
           on dry land, then extend it over water. <b>Q</b> targets your feet or
           the square ahead. <b>R</b> rotates, <b>F</b> places and
           <b>Z</b> undoes your last piece. Press <b>B</b> to put your tools
-          away.
+          away. Hang a door (<b>9</b>) in a doorway and set glass (<b>0</b>) in a
+          window, then face a door and press <b>E</b> to open or latch it.
+          A gable (<b>-</b>) boards up the open end of a roof. To take down any one
+          piece of yours, press <b>X</b>, look at it, and press <b>F</b>.
         </p>
         <p>
-          Press <b>T</b> on flat, dry ground clear of trunks to move your tent.
+          Press <b>T</b> to talk and <b>P</b> on flat, dry ground clear of trunks to move your tent.
           This becomes your starting point after death or on your next visit.
+        </p>
+        <p>
+          <b>L</b> turns on your flashlight. Beside a burning fire it lights a torch
+          instead, good for ten minutes. A fire’s circle of light grows with the wood
+          you give it and closes in as it burns down.
+        </p>
+        <p>
+          Snow is cold, colder at night, and so is any water. A fire warms you
+          fastest. Out in the snow, build one.
+        </p>
+        <p>
+          <b>G</b> tosses a marshmallow. Sit down, keep still, and see who comes. Look
+          at a dog beside you and it’s for him.
         </p>
         <p>
           Approach water or an orange supply flag and press <b>E</b>. If either
@@ -154,6 +232,10 @@
         <p><strong id="worldTime"></strong><br>
           Five real hours make a day. Cycle through evening and morning previews,
           then choose Live sky to rejoin the light outside.</p>
+        <details id="thanks">
+          <summary>Whose sounds these are</summary>
+          <ul id="creditList"></ul>
+        </details>
         <div class="actions">
           <button id="back">Return to camp</button
           ><button id="light">Evening light</button
@@ -176,7 +258,11 @@
         <label
           ><input id="invert" type="checkbox" /> Invert vertical look</label
         >
+        <label><input id="gentle" type="checkbox" /> Oogles and wolves leave me be</label>
+        <label><input id="hardy" type="checkbox" /> I never get cold</label>
         <button id="quality">Graphics</button>
+        <h3>Sound</h3>
+        <div id="volumes"></div>
         <p>
           For smoother play, try Light or lower the render scale. Changes save
           on this device.
@@ -187,11 +273,50 @@
           ><button id="done">Done</button>
         </div>
       </section>
+      <section id="packPage" hidden>
+        <div id="slots"></div>
+        <p>If you die, your wood and stone wait where you fell. Only you can pick
+          them up.</p>
+      </section>
       <section id="mapPage">
         <canvas id="atlas" width="520" height="420"></canvas>
-        <div id="legend">● You　 ▲ Camp　 ◆ Supplies　 ■ Decks</div>
+        <div id="legend">● You　 ▲ Camp　 ◆ Supplies　 ■ Decks　 ☠ Where you died</div>
+        <p id="markHint"></p>
+        <div id="marks"></div>
+        <div class="actions"><button id="markHere">Save where I am</button></div>
         <p>Travel to a lookout</p>
         <div class="actions" id="places"></div>
+      </section>
+      <section id="radioPage" hidden>
+        <p id="playing"></p>
+        <p id="waiting"></p>
+        <form id="tuneForm">
+          <input
+            id="song"
+            aria-label="YouTube link"
+            placeholder="Paste a YouTube link"
+            maxlength="300"
+            autocomplete="off"
+          />
+          <input
+            id="why"
+            aria-label="A few words about it"
+            placeholder="A few words about it, if you like"
+            maxlength="80"
+            autocomplete="off"
+          />
+          <button id="putOn">Put it on</button>
+        </form>
+        <p id="radioNote" role="status"></p>
+        <div class="actions">
+          <button id="tuneOut">Not for me</button
+          ><button id="skipSong">Next song</button
+          ><button id="radioOff">Turn it off</button>
+        </div>
+        <p>
+          Everyone near the fire hears the same song, signed with your name. It
+          fades as you walk away. Music plays through YouTube’s own player.
+        </p>
       </section>
       <section id="socialPage">
         <label
@@ -199,15 +324,7 @@
         /></label>
         <p id="mode"></p>
         <div id="roster"></div>
-        <div id="log"></div>
-        <form id="chat">
-          <input
-            id="line"
-            placeholder="Say something…"
-            maxlength="200"
-            required
-          /><button>Send</button>
-        </form>
+        <p>Press <b>T</b> in the world to talk.</p>
         <details>
           <summary>Open a separate explorer</summary>
           <p>
@@ -222,6 +339,6 @@
         </details>
       </section>
     </dialog>
-    <script src="farwater.js?v=15"></script>
+    <script src="farwater.js?v=33"></script>
   </body>
 </html>

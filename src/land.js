@@ -118,7 +118,15 @@ export const points = [
   ['Crown Peak', -93, -625, 3.15],
   ['Sunlit Pass', 336, -318, -1.15],
   ['South Wood', -75, 185, 0],
+  ['Loch Sentinel', -117, 129, 1.93],
 ]
+// The long lake southwest of First Light: two broad basins and the water that
+// joins them. James found it and named it. Only its water answers to the name;
+// the distance keeps First Light's own lake out of it.
+export const onLoch = (x, z) =>
+  x > -1480 && x < -100 && z > -290 && z < 760 &&
+  Math.sqrt(x * x * 0.68 + (z + 155) ** 2) > 250 &&
+  height(x, z) < 0
 export function food(x, z) {
   let a = Math.round(x / 68),
     b = Math.round(z / 68),

@@ -1,19 +1,50 @@
 import { detectRoom } from './room.js'
+import { openAir } from './air.js'
+import { attachVoice } from './voice.js'
+import { attachDogs } from './dogs.js'
+import { drawTracks } from './tracks.js'
+import { attachSmall } from './critters.js'
+import { attachDucks } from './flock.js'
+import { attachFish } from './shoal.js'
+import { attachRadio } from './boombox.js'
+import { nameOf } from './radio.js'
+import { createClock, createTrack } from './glide.js'
+import { creditLine } from './credits.js'
 import { skyClock, clockLabel, skyView } from './clock.js'
-import { shelterAt } from './build.js'
+import { shelterAt, passing, edge as edgeOf } from './build.js'
+import { knock } from './latch.js'
+import { takeLight, mindLight } from './carry.js'
+import { flashlights } from './beam.js'
+import { attachOogles } from './goo.js'
+import { stepWarmth, byFire } from './cold.js'
+import { attachBeasts } from './beasts.js'
+import { press, puffs, empty as noSpray } from './spray.js'
+import { contents, layOut } from './satchel.js'
+import { attachWoods } from './woods.js'
+import { photoName, develop } from './photo.js'
+import { fill, sip, sips } from './flask.js'
+import { stepHealth, hurt, fallHurt, mended } from './health.js'
+import { sunlight } from './clock.js'
+import { stolen, slime, soak, mostCooties } from './oogles.js'
 import { workshop } from './workshop.js'
 import { attachHerd } from './herd.js'
+import { thicket, basket } from './thicket.js'
+import { kinds, ripeNear, pick, reach as arm } from './forage.js'
+import { hearths } from './fire.js'
+import { fireNear, heatOf, tend } from './hearth.js'
 import { travel, cameraLimit } from './contact.js'
-import { settingsKey, preferences, lookDelta, renderRatio } from './settings.js'
+import { settingsKey, preferences, lookDelta, renderRatio, sounds, loudOf } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
 import { spawn, campSite, seat, drinkable, tick } from './shared.js'
 import * as T from 'three'
-import { height, noise, clamp, biome, points, food, ramp } from './land.js'
+import { height, noise, clamp, biome, points, food, ramp, onLoch } from './land.js'
 import { sky, water, uniforms as U } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
+import { attachTalk } from './talk.js'
+import { readMarks, readFall, setMark, renameMark, pointers, onMap, fromMap, farOff, arrived } from './marks.js'
 const $ = (s) => document.getElementById(s),
   show = (s, txt) => ($(s).textContent = txt)
 const profile = (new URLSearchParams(location.search).get('profile') || '')
@@ -40,6 +71,9 @@ let me = {
     crypto.randomUUID?.() ||
     Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
 }
+// Yours alone. Everything on `me` goes to the room, so these stay off it.
+let marks = readMarks(saved.marks),
+  fall = readFall(saved.fall)
 let eaten = saved.eaten || {},
   pitch = 0.07,
   first = false,
@@ -51,12 +85,15 @@ let eaten = saved.eaten || {},
   skip = 0
 me.thirst = 100
 me.hunger = 100
+me.health = 100
+me.flask = sips
+me.spray = puffs
 me.sit = null
 let lowered = 0
 function save() {
   storage.setItem(
     saveKey,
-    JSON.stringify({ name: me.name, tent: me.tent, eaten }),
+    JSON.stringify({ name: me.name, tent: me.tent, eaten, marks, fall }),
   )
 }
 const scene = new T.Scene(),
@@ -94,12 +131,31 @@ try {
   prefs = preferences(JSON.parse(storage.getItem(settingsKey)), defaultHigh)
 } catch {}
 let high = prefs.high
+for (const k in sounds) {
+  const label = document.createElement('label'),
+    out = document.createElement('output'),
+    knob = document.createElement('input')
+  out.id = 'vol-' + k + '-value'
+  Object.assign(knob, { id: 'vol-' + k, type: 'range', min: 0, max: 150, step: 5 })
+  label.htmlFor = knob.id
+  label.append(sounds[k] + ' ', out)
+  knob.oninput = () => applyPreferences({ ...prefs, sound: { ...prefs.sound, [k]: Number(knob.value) } })
+  $('volumes').append(label, knob)
+}
 function reflectPreferences() {
   for (let key of ['fov', 'sensitivity', 'resolution']) {
     $(key).value = prefs[key]
     $(key + 'Value').textContent = prefs[key] + (key === 'fov' ? '°' : '%')
   }
+  for (const k in sounds) {
+    $('vol-' + k).value = prefs.sound[k]
+    $('vol-' + k + '-value').textContent = prefs.sound[k] ? prefs.sound[k] + '%' : 'Off'
+  }
   $('invert').checked = prefs.invert
+  $('gentle').checked = prefs.gentle
+  me.gentle = prefs.gentle
+  $('hardy').checked = prefs.hardy
+  me.hardy = prefs.hardy
   $('quality').textContent = 'Graphics · ' + (high ? 'High' : 'Light')
 }
 function applyPreferences(next) {
@@ -125,6 +181,10 @@ for (const key of ['fov', 'sensitivity', 'resolution']) {
   $(key).oninput = (e) =>
     applyPreferences({ ...prefs, [key]: Number(e.target.value) })
 }
+$('gentle').onchange = (e) =>
+  applyPreferences({ ...prefs, gentle: e.target.checked })
+$('hardy').onchange = (e) =>
+  applyPreferences({ ...prefs, hardy: e.target.checked })
 $('invert').onchange = (e) =>
   applyPreferences({ ...prefs, invert: e.target.checked })
 $('forget').onclick = async () => {
@@ -212,10 +272,19 @@ function go(x, z, yaw = 0) {
 function home(renew = false) {
   let b = me.tent
   if (renew) {
-    me.thirst = me.hunger = 100
+    Object.assign(me, mended())
   }
   const p = spawn(b)
   go(p.x, p.z, p.yaw)
+}
+// You died here. Only you will see the skull.
+function died(why) {
+  fall = { x: me.x, z: me.z }
+  save()
+  const left = woods.laden
+  if (left) woods.act('drop', me)
+  home(true)
+  toast(why + ' · You woke at ' + (me.tent ? 'your tent' : 'First Light') + (left ? ' · Your pack is where you fell' : ''), 6)
 }
 const bench = workshop(
   scene,
@@ -223,8 +292,70 @@ const bench = workshop(
   profile,
   () => Array.from(peers.values(), (item) => item.data),
   toast,
+  // Someone opened or latched a door. It carries about as far as a knock would.
+  (door) => {
+    if (!sound || !audio) return
+    const [x, z] = edgeOf(door),
+      d = Math.hypot(x - me.x, z - me.z)
+    if (d > 45) return
+    const across = ((x - me.x) * Math.cos(me.yaw) - (z - me.z) * Math.sin(me.yaw)) / Math.max(1.5, d)
+    knock(audio, door.open, { gain: (0.6 * (prefs.sound.all / 100) ** 1.6) / (1 + (d / 4) ** 2), side: 0.7 * across })
+  },
+  () => pitch,
 )
-const herd = attachHerd(scene, me, profile, () => bench.walls)
+const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read().hour)
+drawTracks(scene)
+const small = attachSmall(scene, me, () => bench.walls, () => clock.read().hour)
+const ducks = attachDucks(scene, me, () => clock.read().hour)
+const fish = attachFish(scene, me, () => clock.read().hour)
+const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
+const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z))
+const beasts = attachBeasts(scene, me, {
+  walls: () => bench.walls,
+  time: () => clock.read(),
+  safe: () => byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
+})
+const radio = attachRadio(scene, me, {
+  pieces: () => bench.pieces,
+  box: $('player'),
+  tube: $('tube'),
+  label: $('songLine'),
+  finished: (id) => tuneRadio({ ended: id }),
+  toast,
+  loud: () => loudOf(prefs, 'radio'),
+})
+const woods = attachWoods(scene, profile, {
+  stream,
+  near: { floor: (x, z) => bench.floor(x, z), built: (x, z) => bench.pieces.some((a) => Math.hypot(a.x - x, a.z - z) < 2.8) || (me.tent && Math.hypot(me.tent.x - x, me.tent.z - z) < 2.8) },
+  post: async (body) => {
+    const res = await fetch('/trail/gather', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...body, builder: bench.builder }) })
+    if (!res.ok) throw Error()
+    return res.json()
+  },
+  say: (what, words) => {
+    if (words && what !== 'drop') toast(words, 2)
+    if (words && what === 'chop' && sound && audio) knock(audio, false, { gain: 0.8 * (prefs.sound.all / 100) ** 1.6 })
+  },
+})
+const greens = thicket(scene, high ? 85 : 45),
+  wild = basket(profile)
+let job = null,
+  gate = null,
+  plant = null,
+  ring = null,
+  flicker = 0
+const fires = new Map(),
+  blaze = hearths(scene),
+  lamps = flashlights(scene),
+  fireKey = 'farwater.fires.1'
+try {
+  for (const [id, until] of JSON.parse(storage.getItem(fireKey)) || []) fires.set(id, until)
+} catch {}
+function setFires(list) {
+  if (!list) return
+  fires.clear()
+  for (const [id, left] of list) fires.set(id, Date.now() + left)
+}
 campModel(tent, me.tent)
 home()
 function camp() {
@@ -262,32 +393,204 @@ function resources() {
   }
   box = null
   for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
+  plant = me.under || me.airborne ? null : ripeNear(wild.picked, me.x, me.z, arm, Date.now())[0]
+  ring = me.under || me.airborne ? null : fireNear(bench.pieces, me.x, me.z)
+  gate = me.under || me.airborne ? null : bench.door()
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
+  job = woods.within(me)
   if (performance.now() > timer)
     show(
       'notice',
       me.under
         ? ''
+        : job?.what === 'recover'
+          ? 'E  ·  Pick up your pack'
+        : gate
+          ? 'E  ·  ' + (gate.open ? 'Close the door' : 'Open the door')
         : box
           ? 'E  ·  Eat provisions'
-          : canDrink
-            ? 'E  ·  Drink water'
-            : '',
+          : plant
+            ? 'E  ·  Eat ' + kinds[plant.kind].name
+            : tuning()
+              ? 'E  ·  Radio' + (radio.song ? ' · ' + nameOf(radio.song) : '')
+            : ring
+              ? 'E  ·  ' + (fires.get(ring.id) > Date.now() ? 'Add wood' + (me.light === 'torch' ? '' : '   ·   L  ·  Light a torch') : 'Light the fire')
+              : canDrink
+            ? 'E  ·  Drink, and fill your canteen'
+            : dogs.near()
+              ? 'E  ·  Pet ' + (dogs.near().name || 'the dog')
+            : job
+              ? 'E  ·  ' + ({ stone: 'Pick up a stone', log: 'Pick up a log' }[job.what] ?? 'Chop this fir')
+            : signText(),
     )
+}
+const hailed = new Map()
+function signText() {
+  const sign = passing(hailed, bench.pieces, me.x, me.z, performance.now())
+  if (!sign) return ''
+  const { text, maker, made } = sign
+  return `“${text}”  — ${maker}, ${new Date(made).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}`
+}
+// L: a torch if you stand at a burning fire, otherwise the flashlight.
+let blown = 0,
+  slimed = 0
+function carry() {
+  if (Date.now() < blown) return toast('Click. Click. Nothing', 1.2)
+  const now = Date.now(),
+    atFire = ring && heatOf(fires.get(ring.id), now) > 0.13
+  toast(takeLight(me, me.light === 'torch' ? (atFire ? 'torch' : 'off') : atFire ? 'torch' : 'flashlight', bench.pieces, fires, now), 2)
+}
+async function kindle({ id }) {
+  if (wild.solo) {
+    toast(tend(fires, id, Date.now()), 2)
+    storage.setItem(fireKey, JSON.stringify([...fires]))
+    return
+  }
+  try {
+    const reply = await fetch('/trail/tend', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...me, builder: bench.builder }),
+    })
+    if (!reply.ok) throw Error()
+    const { result, fires: list } = await reply.json()
+    setFires(list)
+    toast(result, 2)
+  } catch {
+    toast('Check the room connection and try again', 2)
+  }
+}
+async function gather({ id, kind }) {
+  let got = kind
+  if (wild.solo) got = pick(wild.picked, me.x, me.z, Date.now(), id)?.kind
+  else
+    try {
+      const reply = await fetch('/trail/pick', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...me, builder: bench.builder, plant: id }),
+      })
+      if (!reply.ok) throw Error()
+      const { plant: taken, picked } = await reply.json()
+      wild.update(picked)
+      got = taken
+    } catch {
+      return toast('Check the room connection and try again', 2)
+    }
+  if (!got) return toast('Someone picked it first', 2)
+  me.hunger = Math.min(100, me.hunger + kinds[got].feeds)
+  wild.save()
+  toast('You ate ' + kinds[got].name, 2)
 }
 function interact() {
   if (me.under || me.airborne) return
   resources()
-  if (box) {
+  if (job?.what === 'recover') {
+    woods.act('recover', me)
+  } else if (gate) {
+    bench.useDoor(gate)
+  } else if (box) {
     me.hunger = 100
+    me.spray = puffs
     eaten[box.id] = Date.now()
     save()
     origin = ''
-    toast('Provisions collected · Food replenished', 2)
+    toast('Provisions collected · Food, and a full can of bear spray', 2)
+  } else if (plant) {
+    gather(plant)
+  } else if (tuning()) {
+    openRadio()
+  } else if (ring) {
+    kindle(ring)
   } else if (canDrink) {
-    me.thirst = 100
-    toast('Fresh water · Thirst quenched', 2)
-  } else toast('Look for orange flags or walk to the water’s edge', 3)
+    fill(me)
+    toast('Fresh water · Your canteen is full', 2)
+  } else if (dogs.near()) {
+    offerHand()
+  } else if (job) {
+    woods.act(job.what, me)
+  } else toast('Look for berries, an orange flag or the water’s edge', 3)
+}
+$('thanks').ontoggle = async () => {
+  if (!$('thanks').open || $('creditList').children.length) return
+  try {
+    const list = await (await fetch('sounds/credits.json')).json()
+    $('creditList').append(
+      ...[...list.map(creditLine), 'Radio: whoever each song is by, through YouTube’s own player', 'Wind, water, owls and the fire: made in code for Farwater'].map((t) => Object.assign(document.createElement('li'), { textContent: t })),
+    )
+  } catch {
+    $('thanks').open = false
+  }
+}
+async function share() {
+  // Looking right at a dog beside you, there is only one person it could be for.
+  const dog = dogs.near(),
+    ahead = dog && Math.cos(Math.atan2(me.x - dog.x, me.z - dog.z) - me.yaw)
+  if (dog && ahead > 0.6) return offerHand('snack')
+  if (small.solo) return toast(small.toss(), 3)
+  try {
+    const res = await fetch('/trail/toss', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+    const { result, snacks } = await res.json()
+    small.update(null, snacks)
+    toast(result, 3)
+  } catch {}
+}
+async function offerHand(what = 'pet') {
+  try {
+    const res = await fetch('/trail/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+    toast((await res.json()).result, 3)
+  } catch {}
+}
+// The nearer of the two, when both the fire and the radio are in reach.
+function tuning() {
+  const d = radio.near()
+  return d !== false && !wild.solo && (!ring || d < Math.hypot(ring.x - me.x, ring.z - me.z))
+}
+function showRadio(note = '') {
+  const { song, next, away } = radio
+  show('playing', song ? `${nameOf(song)}, from ${song.by}${song.words ? ': “' + song.words + '”' : ''}` : 'The radio is quiet.')
+  show('waiting', next.length ? 'Next: ' + next.map((s) => `${nameOf(s)} (${s.by})`).join(' · ') : '')
+  show('radioNote', note || (song && !sound ? 'Your sound is off. Close this and click the speaker at the top right to listen.' : ''))
+  show('tuneOut', away ? 'Listen again' : 'Not for me')
+  $('skipSong').hidden = $('radioOff').hidden = $('tuneOut').hidden = !song
+}
+function openRadio() {
+  panel('radio', 'Radio by the fire')
+  showRadio()
+  $('song').focus()
+}
+async function tuneRadio(more) {
+  try {
+    const res = await fetch('/trail/radio', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder, ...more }) })
+    if (!res.ok) throw Error()
+    const { result, radio: now } = await res.json()
+    radio.update(now)
+    if (!more.ended) showRadio(result)
+    return result
+  } catch {
+    if (!more.ended) showRadio('Check the room connection and try again')
+  }
+}
+$('tuneForm').onsubmit = async (e) => {
+  e.preventDefault()
+  const link = $('song').value.trim()
+  if (!link) return
+  $('putOn').disabled = true
+  const result = await tuneRadio({ link: link.slice(0, 300), words: $('why').value })
+  $('putOn').disabled = false
+  if (!/^You put on| is (next|number)/.test(result || '')) return
+  $('song').value = $('why').value = ''
+  radio.tune(true)
+  // Whoever puts on a song wants to hear it.
+  if (!sound) $('sound').click()
+  dial.close()
+  toast(result, 4)
+}
+$('skipSong').onclick = () => tuneRadio({ tune: 'next' })
+$('radioOff').onclick = () => tuneRadio({ tune: 'off' })
+$('tuneOut').onclick = () => {
+  radio.tune(radio.away)
+  showRadio()
 }
 function rest() {
   if (Number.isFinite(me.sit)) {
@@ -298,7 +601,9 @@ function rest() {
   if (!place) return toast('Find dry ground to sit')
   Object.assign(me, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
   toast(
-    place.against
+    place.fire
+      ? 'Settled by the fire · Move to stand'
+      : place.against
       ? 'Settled against the fir · Move to stand'
       : 'Seated · Move to stand',
     3,
@@ -311,11 +616,33 @@ function camera() {
 $('camera').onclick = camera
 $('camp').onclick = camp
 $('act').onclick = interact
+// Harmless, and nobody stays for it.
+async function mace() {
+  if (me.under) return
+  const words = press(me)
+  if (!words) return toast(noSpray, 3)
+  toast(words, 3)
+  let hit = beasts.spray()
+  try {
+    if (online) {
+      const res = await fetch('/trail/spray', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
+      hit = (await res.json()).hit
+    }
+  } catch {}
+  if (hit) toast('They turn and run! · ' + words, 4)
+}
+let shutter = false
+let glass = 0
+const glassFov = 8
+$('photo').onclick = () => (shutter = true)
+$('sip').onclick = () => toast(sip(me), 3)
 const dial = $('sheet')
 const look = attachLook(
   view,
   (dx, dy) => {
-    const [turn, lift] = lookDelta(dx, dy, prefs)
+    // Steadier hands through the glass.
+    const steady = cam.fov / prefs.fov,
+      [turn, lift] = lookDelta(dx * steady, dy * steady, prefs)
     me.yaw += turn
     pitch = clamp(pitch + lift, -1.13, 1.18)
   },
@@ -329,21 +656,22 @@ $('another').onclick = () => {
   window.open(url, '_blank', 'noopener')
 }
 function panel(id, title) {
+  talk.close()
   bench.close()
   look.release()
   jumpPending = false
   pressed = {}
   stick = [0, 0]
   dial.classList.toggle('adjust', id === 'options')
-  for (let s of ['social', 'map', 'guide', 'options'])
+  for (let s of ['social', 'map', 'guide', 'options', 'radio', 'pack'])
     $(s + 'Page').hidden = s !== id
   show('title', title)
   if (!dial.open) dial.showModal()
   dial.scrollTop = 0
-  if (id === 'map') drawMap()
-  if (id === 'social') {
-    $('line').focus()
-    $('log').scrollTop = 9999
+  if (id === 'pack') layOut($('slots'), contents(woods.pack, me, sips, puffs))
+  if (id === 'map') {
+    drawMap()
+    listMarks()
   }
 }
 $('help').onclick = $('guide').onclick = () => panel('guide', 'Field guide')
@@ -363,7 +691,7 @@ const warm = new T.Color(0xffdfaa), gold = new T.Color(0xffa568),
   daySky = new T.Color(0xfff8f2), nightSky = new T.Color(0x98baff)
 function updateSky() {
   const time = clock.read()
-  const { x, y, z, night, dusk, drift } = skyView(time, preview)
+  const { x, y, z, night, dusk, drift, moon: high } = skyView(time, preview)
   U.cloudDrift.value = drift
   U.sun.value.set(x, y, z).normalize()
   U.night.value = night
@@ -371,10 +699,13 @@ function updateSky() {
   light.position.copy(U.sun.value)
   light.color.copy(warm).lerp(gold, dusk)
   light.intensity = (2.1 - 1.15 * dusk) * (1 - night)
-  moon.position.copy(U.sun.value).negate()
-  moon.intensity = .48 * night
+  U.moon.value.set(high.x, high.y, high.z).normalize()
+  U.moonAge.value = high.age
+  U.moonlight.value = high.light
+  moon.position.copy(U.moon.value)
+  moon.intensity = .52 * night * high.light
   ambient.color.copy(daySky).lerp(nightSky, night)
-  ambient.intensity = 1.62 - 1.18 * night - .23 * dusk
+  ambient.intensity = 1.62 - (1.18 + .37 * (1 - high.light)) * night - .23 * dusk
   lightLanterns({ night, dusk })
   const label = clockLabel(time) + ['', ' · Evening preview', ' · Morning preview'][preview]
   if (label !== lastLabel) {
@@ -389,30 +720,17 @@ $('light').onclick = () => {
   toast(['Live sky', 'Evening preview · Only you', 'Morning preview · Only you'][preview], 3)
   dial.close()
 }
-let audio
+let audio, outside
 $('sound').onclick = () => {
   if (!audio) {
     audio = new AudioContext()
-    let buf = audio.createBuffer(1, audio.sampleRate * 7, audio.sampleRate),
-      data = buf.getChannelData(0)
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() - 0.5
-    for (let f of [320, 920]) {
-      let src = audio.createBufferSource(),
-        filter = audio.createBiquadFilter(),
-        gain = audio.createGain()
-      src.buffer = buf
-      src.loop = true
-      filter.frequency.value = f
-      gain.gain.value = f === 320 ? 0.19 : 0.039
-      src.connect(filter).connect(gain).connect(audio.destination)
-      src.start()
-      let mod = audio.createOscillator(),
-        a = audio.createGain()
-      a.gain.value = f * 0.47
-      mod.frequency.value = f === 320 ? 0.109 : 0.178
-      mod.connect(a).connect(filter.frequency)
-      mod.start()
-    }
+    blaze.listen(audio, () => loudOf(prefs, 'hearth'))
+    small.listen(audio, () => loudOf(prefs, 'animals'))
+    ducks.listen(audio, () => loudOf(prefs, 'animals'))
+    oogles.listen(audio, () => loudOf(prefs, 'animals'))
+    beasts.listen(audio, () => loudOf(prefs, 'animals'))
+    outside = openAir(audio, (k) => loudOf(prefs, k))
+    voice.listen(audio)
   }
   sound = !sound
   if (sound) audio.resume()
@@ -424,6 +742,8 @@ $('sound').onclick = () => {
   )
 }
 window.addEventListener('keydown', (e) => {
+  // I closes the pack as well as opening it.
+  if (dial.open && !$('packPage').hidden && e.key.toLowerCase() === 'i') return dial.close()
   if (dial.open || e.metaKey || e.altKey) return
   if (e.ctrlKey && e.key !== 'Control') return
   let k = e.key.toLowerCase()
@@ -439,22 +759,41 @@ window.addEventListener('keydown', (e) => {
       e.preventDefault()
       return
     }
-    if (k === 'v') camera()
-    if (k === 't') camp()
+    if (k === 'k') camera()
+    if (k === 'v') voice.press()
+    if (k === 't' || k === 'enter') {
+      e.preventDefault()
+      talk.open()
+      return
+    }
+    if (k === 'p') camp()
     if (k === 'x') rest()
     if (k === 'e') interact()
+    if (k === 'j') shutter = true
+    if (k === 'r') mace()
+    if (k === 'f') toast(sip(me), 3)
+    if (k === 'g') share()
+    if (k === 'l') carry()
     if (k === 'm') $('mapBtn').click()
+    if (k === 'i') panel('pack', 'What you carry')
     if (k === 'o') $('options').click()
     if (k === '?') $('help').click()
-    if (k === 'enter') {
-      e.preventDefault()
-      $('people').click()
-    }
   }
   pressed[k] = true
 })
-window.onkeyup = (e) => delete pressed[e.key.toLowerCase()]
+// Many games crouch with Ctrl, and Ctrl+W closes a browser tab. If someone is
+// crouching when the page is told to close, let the browser ask them first.
+window.addEventListener('beforeunload', (e) => {
+  if (!pressed.control) return
+  e.preventDefault()
+  e.returnValue = ''
+})
+window.onkeyup = (e) => {
+  delete pressed[e.key.toLowerCase()]
+  if (e.key.toLowerCase() === 'v') voice.release()
+}
 window.onblur = () => {
+  voice.release()
   look.release()
   jumpPending = false
   pressed = {}
@@ -537,7 +876,9 @@ function drawMap() {
     c.fillStyle = color
     c.fillText(s, x / 2 - px + 255, z / 2 - pz + 215)
   }
-  for (let [n, x, z] of points) mark(x + 15, z - 25, n)
+  // The loch's name sits on its water; every other name sits by its lookout.
+  for (let [n, x, z] of points)
+    n === 'Loch Sentinel' ? mark(-400, 190, n) : mark(x + 15, z - 25, n)
   for (let it of near) mark(it.x, it.z, '◆', '#ff9a38')
   for (let { data } of peers.values())
     mark(data.x, data.z, data.name, '#abfbff')
@@ -545,11 +886,95 @@ function drawMap() {
   for (const a of bench.pieces)
     if (a.kind === 'deck') mark(a.x, a.z, '▪', '#acedda')
   if (me.tent) mark(me.tent.x, me.tent.z, '▲', '#ffda72')
+  // These wait at the edge of the page when they are farther than it shows.
+  const pin = (p, sign, color) => {
+    const s = onMap(me, p, 520, 420)
+    c.textAlign = 'center'
+    c.fillStyle = color
+    c.font = 'bold 20px system-ui'
+    c.fillText(sign, s.x, s.y + 7)
+    c.font = 'bold 13px system-ui'
+    if (p.name) c.fillText(p.name, Math.max(60, Math.min(460, s.x)), s.y > 380 ? s.y - 14 : s.y + 24)
+    c.textAlign = 'left'
+    c.font = '22px sans-serif'
+  }
+  marks.forEach((m, n) => m && pin(m, '①②③'[n], '#ffe27a'))
+  if (fall) pin(fall, '☠', '#fff')
   mark(me.x, me.z, '●')
   c.fillStyle = 'white'
   c.fillText('↑ N', 15, 31)
 }
+const same = (box, n, make) => {
+  while (box.children.length < n) box.append(make())
+  while (box.children.length > n) box.lastChild.remove()
+  return [...box.children]
+}
+function listMarks() {
+  const box = $('marks')
+  box.replaceChildren()
+  marks.forEach((m, n) => {
+    if (!m) return
+    const row = document.createElement('div'),
+      name = document.createElement('input'),
+      off = document.createElement('button')
+    name.value = m.name
+    name.maxLength = 24
+    name.setAttribute('aria-label', 'Name of waypoint ' + (n + 1))
+    name.onchange = () => {
+      renameMark(marks, n, name.value)
+      save()
+      drawMap()
+      listMarks()
+    }
+    off.textContent = 'Remove'
+    off.onclick = () => {
+      marks[n] = null
+      save()
+      drawMap()
+      listMarks()
+    }
+    row.append('①②③'[n] + ' ', name, ' ' + farOff(Math.hypot(m.x - me.x, m.z - me.z)) + ' ', off)
+    box.append(row)
+  })
+  const left = marks.filter((m) => !m).length
+  show('markHint', left ? 'Click the map to save a place. ' + left + ' of 3 left.' : 'All three are in use. Remove one to save another.')
+  $('markHere').disabled = !left
+}
+function addMark(x, z) {
+  if (setMark(marks, x, z) < 0) return
+  save()
+  drawMap()
+  listMarks()
+}
+$('atlas').onclick = (e) => {
+  const a = $('atlas').getBoundingClientRect(),
+    p = fromMap(me, ((e.clientX - a.left) * 520) / a.width, ((e.clientY - a.top) * 420) / a.height, 520, 420)
+  addMark(p.x, p.z)
+}
+$('markHere').onclick = () => addMark(me.x, me.z)
+function drawPointers() {
+  const list = pointers(me, marks, fall),
+    tags = same($('pointers'), list.length, () => document.createElement('span'))
+  list.forEach((p, n) => {
+    const tag = tags[n]
+    tag.style.left = 50 + p.at * 46 + '%'
+    tag.style.top = p.row * 40 + 'px'
+    tag.className = (p.id === '☠' ? 'skull' : '') + (p.beyond ? ' beyond' : '')
+    const words = (p.beyond && p.off < 0 ? '‹ ' : '') + (p.id === '☠' ? '☠' : '①②③'[p.id - 1]) + (p.beyond && p.off > 0 ? ' ›' : '')
+    if (!tag.firstChild) tag.append(document.createElement('b'), document.createElement('i'))
+    const [sign, far] = tag.children
+    if (sign.textContent !== words) sign.textContent = words
+    if (far.textContent !== farOff(p.distance)) far.textContent = farOff(p.distance)
+    tag.title = p.name
+  })
+}
 function hud() {
+  // Back where it happened, the skull has done its job.
+  if (fall && Math.hypot(fall.x - me.x, fall.z - me.z) < arrived) {
+    fall = null
+    save()
+    toast('This is where you died', 3)
+  }
   let { x, z, yaw } = me,
     h = height(x, z),
     deg = ((Math.round((-yaw * 180) / Math.PI) % 360) + 360) % 360
@@ -560,7 +985,9 @@ function hud() {
     )[0]
   show(
     'region',
-    Math.hypot(x - closest[1], z - closest[2]) > 300
+    onLoch(x, z)
+      ? 'Loch Sentinel'
+      : Math.hypot(x - closest[1], z - closest[2]) > 300
       ? 'Backcountry'
       : closest[0],
   )
@@ -580,17 +1007,25 @@ function hud() {
   )
   show(
     'status',
-    me.tent
+    (woods.laden ? 'Wood ' + woods.pack.wood + '   Stone ' + woods.pack.stone + '\n' : '') + (me.tent
       ? '△  Camp   ' +
           Math.round(Math.hypot(me.tent.x - x, me.tent.z - z)) +
           ' m'
-      : 'No camp yet',
+      : 'No camp yet'),
   )
+  $('health').value = me.health
   $('water').value = me.thirst
+  const drops = '●'.repeat(me.flask) + '○'.repeat(sips - me.flask)
+  if ($('flask').textContent !== drops) show('flask', drops)
   $('food').value = me.hunger
+  // Only worth showing when there's something to worry about.
+  $('warm').hidden = !(me.warmth < 99)
+  $('warmth').value = me.warmth
+  $('frost').style.opacity = Math.max(0, Math.min(1, (35 - me.warmth) / 35))
   resources()
 }
 // Local tabs share a trail. The optional host also shares it with connected clients.
+const roomClock = createClock()
 const peers = new Map(),
   bus = new BroadcastChannel('farwater1')
 let online = false,
@@ -602,15 +1037,24 @@ function receive(data) {
     let avatar = hiker(data.kind === 'Agent' ? 0x206f72 : 0x54599a),
       s = shelter(),
       tag = document.createElement('span')
+    tag.append(document.createElement('b'), document.createElement('q'))
     $('labels').append(tag)
     scene.add(avatar, s)
-    item = { avatar, s, tag }
+    // People move as they please. A Home takes long steps, so show the walking.
+    item = { avatar, s, tag, clock: data.moved === undefined ? createClock() : roomClock, track: createTrack(14, data.kind === 'Agent' ? 5.6 : 14), walked: 0 }
     peers.set(data.id, item)
     avatar.position.set(data.x, 0, data.z)
   }
   item.data = data
+  const moved = data.moved ?? performance.now()
+  // In a room the host's own beat sets the clock. Someone sitting still says
+  // nothing new for minutes, and must not be mistaken for a slow connection.
+  if (data.moved === undefined) item.clock.hear(moved, performance.now())
+  item.track.push(moved, data)
   item.at = performance.now()
-  item.tag.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '')
+  const [title, speech] = item.tag.children
+  title.textContent = data.name + (data.kind === 'Agent' ? ' · AI' : '') + (data.resting ? (data.following ? ' · lost in thought' : ' · resting') : '')
+  if (speech.textContent && performance.now() > item.quiet) speech.textContent = ''
   campModel(item.s, data.tent)
   if (
     data.say &&
@@ -618,15 +1062,11 @@ function receive(data) {
     !seen.has(data.say.id)
   ) {
     seen.add(data.say.id)
-    log(data.name, data.say.text)
-    if (!dial.open) toast(data.name + ' · ' + data.say.text)
+    talk.add(data.name, data.say.text, data.kind)
+    speech.textContent = data.say.text
+    if (data.say.voiced) voice.heard({ id: data.id, at: () => item.data }, data.say.id)
+    item.quiet = performance.now() + 9000
   }
-}
-function log(name, v) {
-  let p = document.createElement('p')
-  p.textContent = name + ' · ' + v
-  $('log').append(p)
-  $('log').scrollTop = 9999
 }
 bus.onmessage = (e) => receive(e.data)
 $('nickname').value = me.name
@@ -634,10 +1074,25 @@ $('nickname').onchange = () => {
   me.name = $('nickname').value.trim() || 'Explorer'
   save()
 }
-$('chat').onsubmit = (e) => {
-  e.preventDefault()
-  let text = $('line').value.trim()
-  if (!text) return
+const talk = attachTalk({
+  box: $('talk'),
+  log: $('log'),
+  form: $('chat'),
+  line: $('line'),
+  view,
+  hold() {
+    // A hidden line can't take the keys, so talking brings the screen back.
+    $('ui').hidden = false
+    // Stop where you are. Sitting stays sitting.
+    jumpPending = false
+    pressed = {}
+    stick = [0, 0]
+  },
+  say: speak,
+})
+$('speak').onclick = () => talk.open()
+const voice = attachVoice({ say: speak, toast, mark: (v) => show('mic', v), loud: () => loudOf(prefs, 'voices') })
+function speak(text) {
   me.say = {
     text,
     when: Date.now(),
@@ -645,8 +1100,7 @@ $('chat').onsubmit = (e) => {
       crypto.randomUUID?.() ||
       Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-'),
   }
-  $('line').value = ''
-  log(me.name, text)
+  talk.add(me.name, text, 'self')
   bus.postMessage(me)
 }
 async function host() {
@@ -659,14 +1113,36 @@ async function host() {
         ...me,
         builder: bench.builder,
         revision: bench.revision,
+        gathered: woods.revision,
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, wildlife, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, gathered, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, beasts: roaming, bites, radio: tuned, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
+    roomClock.hear(moved, performance.now())
     players.forEach(receive)
     bench.update(site)
-    herd.update(wildlife)
+    herd.update(wildlife, moved)
+    dogs.update(pack, moved)
+    small.update(little, snacks, moved)
+    ducks.update(flock, moved)
+    fish.update(shoal, moved)
+    oogles.update(eyes, moved)
+    beasts.update(roaming, bites, moved)
+    const how = oogles.got(caught)
+    if (how === 'snatch') {
+      me.light = me.lightUntil = null
+      blown = Date.now() + 4000
+      toast('Something drank your light', 3)
+    } else if (how) {
+      const covered = slime(me)
+      hurt(me, 8)
+      toast(covered ? 'Covered in cooties! Run for the water!' : `Cooties! ${me.cooties} of ${mostCooties} · Wash them off in the lake`, 4)
+    }
+    wild.update(picked)
+    woods.update(gathered)
+    setFires(list)
+    radio.update(tuned)
     online = true
   } catch {
     online = false
@@ -677,6 +1153,12 @@ async function connect() {
   const room = await detectRoom(location.protocol, clock)
   bench.start(room)
   herd.start(room)
+  small.start(room)
+  ducks.start(room)
+  fish.start(room)
+  beasts.start(room)
+  wild.start(room)
+  woods.start(room)
   if (room) host()
 }
 connect()
@@ -739,25 +1221,76 @@ function move(dt) {
     h = bench.floor(me.x, me.z)
   }
   if (!dial.open) {
-    const out = stepMotion(me, h, dt, {
+    stepMotion(me, h, dt, {
       jump: jumpPending,
       up: key(' '),
       down,
       crouch: down,
     })
     jumpPending = false
-    if (out || tick(me, dt, stride)) {
-      home(true)
-      h = bench.floor(me.x, me.z)
-      toast(
-        (out ? 'Out of air' : 'You died') +
-          ' · Returned to ' +
-          (me.tent ? 'your tent' : 'First Light'),
-      )
+    tick(me, dt, stride)
+    if (me.landed) {
+      const pain = fallHurt(me.landed)
+      if (pain) toast('That was a long way down', 3)
+      hurt(me, pain)
+      me.landed = 0
     }
   }
   bench.draw()
+  drawPointers()
+  for (const p of woods.draw()) {
+    const d = Math.hypot(p.x - me.x, p.z - me.z)
+    if (sound && audio && d < 160) for (const late of [0, 90, 210]) setTimeout(() => knock(audio, false, { gain: (1.6 * (prefs.sound.all / 100) ** 1.6) / (1 + (d / 14) ** 2) }), late)
+  }
+  bench.turn(dt)
   herd.draw(dt, t)
+  small.draw(dt, t)
+  ducks.draw(dt, t, small.others)
+  fish.draw(dt, t)
+  dogs.draw(dt, t)
+  oogles.draw(dt, t, pitch)
+  beasts.draw(dt, t)
+  const bite = beasts.bitten()
+  if (bite && !dial.open) {
+    hurt(me, bite, 'Wolves got you')
+    toast('A wolf bit you! · Fire, a roof, water, or R for your spray', 3)
+  }
+  greens.draw(me.x, me.z, wild.picked, Date.now())
+  if (me.light === 'torch') me.lightUntil -= stolen(oogles.list, me, dt)
+  const out = mindLight(me, Date.now())
+  if (out) toast(out, 3)
+  const clean = soak(me, dt, me.swimming || bench.floor(me.x, me.z) < -0.35)
+  if (clean) toast(clean, 3)
+  if (me.cooties !== slimed) {
+    slimed = me.cooties
+    $('goo').style.opacity = (slimed || 0) * 0.2
+  }
+  const felt = stepWarmth(me, dt, {
+    ground: height(me.x, me.z),
+    wet: me.swimming || bench.floor(me.x, me.z) < -0.35,
+    night: sunlight(clock.read().hour).night,
+    fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()),
+    roof: shelterAt(bench.pieces, me.x, me.z),
+    torch: me.light === 'torch',
+  })
+  if (felt && felt !== 'frozen') toast(felt, 4)
+  // With the map or guide open, the world waits for you.
+  if (!dial.open) {
+    const health = stepHealth(me, dt, { fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()), roof: shelterAt(bench.pieces, me.x, me.z) })
+    if (health.say) toast(health.say, 4)
+    if (health.died) died(health.died)
+  }
+  $('pain').style.opacity = Math.max(me.sore > 7.4 ? 0.7 : 0, Math.min(1, (40 - me.health) / 40))
+  me.look = pitch
+  const carrying = [
+    { id: 'me', x: me.x, y: me.y, z: me.z, yaw: me.yaw, sit: me.sit, crouch: me.crouch, look: pitch, light: me.light, lightUntil: me.lightUntil },
+    ...[...peers].map(([id, p]) => ({ id, x: p.avatar.position.x, y: p.avatar.position.y, z: p.avatar.position.z, yaw: p.avatar.rotation.y, sit: null, crouch: p.data.crouch, look: p.data.look, light: p.data.light })),
+  ]
+  flicker = blaze.draw(bench.pieces, fires, me, Date.now(), t, carrying)
+  lamps.draw(carrying, me, oogles.hunger(), t)
+  outside?.draw(me, clock.read())
+  radio.draw(dt, t, sound)
+  voice.draw(me)
   const ready = stream(me.x, me.z)
   const depth = Math.max(0, -me.y - eye)
   const air = $('airPanel')
@@ -789,7 +1322,20 @@ function move(dt) {
   player.rotation.y = seated ? me.sit : me.yaw
   lowered += ((seated ? 0.72 : 0) - lowered) * (1 - Math.exp(-dt * 5))
   player.stride(walking, stride, me, t)
-  const eyes = first || me.under || shelterAt(bench.pieces, me.x, me.z)
+  // James: "we should add binoculars!" Hold Z.
+  const raised = key('z') && !dial.open && !me.under
+  glass += ((raised ? 1 : 0) - glass) * (1 - Math.exp(-dt * 11))
+  if (glass < 0.004) glass = 0
+  const seen = prefs.fov * (glassFov / prefs.fov) ** glass
+  if (Math.abs(cam.fov - seen) > 0.01) {
+    cam.fov = mirrorCam.fov = seen
+    cam.updateProjectionMatrix()
+    mirrorCam.updateProjectionMatrix()
+  }
+  $('glasses').style.opacity = glass
+  // Nothing but the view, with these up.
+  $('ui').style.opacity = glass ? 1 - glass : ''
+  const eyes = first || glass > 0.03 || me.under || shelterAt(bench.pieces, me.x, me.z)
   // Pull in before the boom hits bark, ease back out after passing the tree.
   const reach = 4.35 * Math.cos(pitch)
   const limit = eyes
@@ -844,18 +1390,21 @@ function move(dt) {
   cam.rotation.set(tilt, me.yaw, 0)
   cam.updateMatrixWorld()
   for (let p of peers.values()) {
-    let { avatar: o, data: d, tag } = p,
-      k = 1 - Math.exp(-dt * 10),
-      vel = Math.hypot(d.x - o.position.x, d.z - o.position.z)
-    o.position.x += (d.x - o.position.x) * k
-    o.position.z += (d.z - o.position.z) * k
+    const { avatar: o, tag } = p,
+      d = p.track.read(p.clock.then(performance.now())),
+      k = 1 - Math.exp(-dt * 14)
+    o.position.x = d.x
+    o.position.z = d.z
     const floor = height(o.position.x, o.position.z)
-    const targetY = Number.isFinite(d.y)
+    const targetY = Number.isFinite(p.data.y)
       ? Math.max(floor, d.y)
       : Math.max(-1.31, floor)
     o.position.y += (targetY - o.position.y) * k
-    o.rotation.y = Number.isFinite(d.sit) ? d.sit : d.yaw
-    o.stride(t * 9, Math.min(1, vel * 3), d, t)
+    const facing = Number.isFinite(d.sit) ? d.sit : d.yaw
+    o.rotation.y += Math.atan2(Math.sin(facing - o.rotation.y), Math.cos(facing - o.rotation.y)) * k
+    // Feet that keep time with the ground, as your own do.
+    p.walked += d.pace * dt * 2.56
+    o.stride(p.walked, Math.min(1, d.pace / 2.2), { ...d, light: p.data.light }, t)
     const pt = o.position.clone()
     pt.y += 2.13
     pt.project(cam)
@@ -889,11 +1438,20 @@ function draw(now) {
     innerHeight,
     high,
     prefs.resolution,
-    prefs.fov,
+    cam.fov,
     peers.size,
     crates.size,
     bench.stamp,
     herd.stamp,
+    small.stamp,
+    ducks.stamp,
+    fish.stamp,
+    dogs.stamp,
+    radio.stamp,
+    greens.stamp,
+    lamps.stamp,
+    oogles.stamp,
+    flicker,
   ].join('|')
 
   if (
@@ -934,6 +1492,17 @@ function draw(now) {
     lake.visible = true
   }
   renderer.render(scene, cam)
+  if (shutter) {
+    shutter = false
+    // The nearest waypoint you named is a better title than "Backcountry".
+    const [mine] = marks.filter((m) => m && Math.hypot(m.x - me.x, m.z - me.z) < 60)
+    develop(renderer.domElement, photoName(mine?.name ?? $('region').textContent, me), (ok) => {
+      toast(ok ? 'Photo saved to your Downloads' : 'That photo didn’t come out', 3)
+      $('flash').classList.remove('on')
+      void $('flash').offsetWidth
+      if (ok) $('flash').classList.add('on')
+    })
+  }
   skip++
   if (skip === 1) $('load').style.display = 'none'
   requestAnimationFrame(draw)

@@ -2,6 +2,7 @@ import * as T from 'three'
 import { height } from './land.js'
 import { rand } from './forest.js'
 import { glow, seep } from './glow.js'
+import { lettering } from './sign.js'
 
 // One instanced mesh per piece. The same cut list drives both placement
 // previews and finished joinery, including posts cut to the riverbed.
@@ -36,7 +37,33 @@ const bark = 0x65351f,
   iron = 0x343431,
   edge = 0xc4874b
 const obj = new T.Object3D()
+// Old window glass: nearly clear, faintly green, and it catches the light.
+const pane = new T.MeshStandardMaterial({
+  color: 0xb9dcd8,
+  transparent: true,
+  opacity: 0.09,
+  roughness: 0.12,
+  metalness: 0.15,
+  side: T.DoubleSide,
+  depthWrite: false,
+})
+const place = (o, a) => {
+  o.position.set(a.x, a.y, a.z)
+  o.rotation.y = (-a.side * Math.PI) / 2
+  return o
+}
+function glazing(a, ghost, ok) {
+  const m = new T.Mesh(cube, ghost ? (ok ? good : bad) : pane),
+    held = place(new T.Group(), a)
+  m.position.set(0, 1.59, -1.5)
+  m.scale.set(1.98, 1.27, 0.018)
+  if (ghost) m.layers.set(1)
+  held.add(m)
+  held.dispose = () => {}
+  return held
+}
 export function timber(a, ghost = false, ok = true) {
+  if (a.kind === 'glass') return glazing(a, ghost, ok)
   const cuts = [],
     random = rand(a.x + 11, a.z + 13)
   function beam(x, y, z, w, h, d, color = trim, angle = 0) {
@@ -80,6 +107,24 @@ export function timber(a, ghost = false, ok = true) {
           )
       }
     }
+  } else if (a.kind === 'fire') {
+    // A ring of lake stones around split logs leaning together.
+    for (let i = 0; i < 11; i++) {
+      const t = (i / 11) * Math.PI * 2,
+        r = 0.17 + 0.07 * random()
+      beam(0.62 * Math.sin(t), 0.05, 0.62 * Math.cos(t), r * 1.15, r, r, [0x77736c, 0x8a857b, 0x65635f][i % 3], t * 2.3)
+    }
+    beam(0, 0.03, 0, 0.95, 0.03, 0.95, 0x2a231f)
+    for (const s of [-1, 1]) {
+      beam(0.13 * s, 0.24, 0.02 * s, 0.085, 0.56, 0.085, bark, 0.62 * s)
+      beam(0, 0.1, 0.16 * s, 0.7, 0.095, 0.095, s > 0 ? bark : trim, 0.06 * s)
+    }
+    beam(0.02, 0.2, 0, 0.1, 0.09, 0.66, 0x4a2a1b)
+  } else if (a.kind === 'sign') {
+    beam(0, 0.82, 0, 0.13, 2.2, 0.075, bark)
+    beam(0, 1.42, 0, 1.62, 0.98, 0.1, trim)
+    beam(0, 1.95, 0, 1.78, 0.075, 0.2, edge)
+    beam(0, 0.06, 0, 0.2, 0.16, 0.16, iron)
   } else if (a.kind === 'roof') {
     // Open truss pavilion. Corner posts let a roof stand without solid walls.
     for (const s of [-1, 1]) {
@@ -97,6 +142,31 @@ export function timber(a, ghost = false, ok = true) {
       beam(1.49 * s, 2.83, 0, 0.115, 0.18, 3, edge)
     }
     beam(0, 3.698, 0, 0.18, 0.12, 3, iron)
+  } else if (a.kind === 'gable') {
+    // Upright boards, each cut to run up under the slope of the roof.
+    for (let i = 0; i < 12; i++) {
+      const x = (i - 5.5) * 0.2367,
+        top = 3.163 - (Math.abs(x) - 0.75) * 0.5463 + 0.07
+      beam(x, (2.76 + top) / 2, -1.5, 0.232, top - 2.76, 0.07, board())
+    }
+    beam(0, 2.86, -1.5, 2.84, 0.1, 0.12, trim)
+    beam(0, 3.2, -1.5, 0.12, 0.62, 0.12, trim)
+    // Bargeboards along the slope hide the stepped tops.
+    for (const s of [-1, 1]) beam(0.752 * s, 3.232, -1.55, 1.73, 0.2, 0.07, edge, -0.5 * s)
+    beam(0, 3.6, -1.56, 0.2, 0.24, 0.08, bark)
+  } else if (a.kind === 'door') {
+    // Measured from the hinge: five boards, two rails, a brace, iron straps.
+    for (let i = 0; i < 5; i++) beam(0.142 + i * 0.274, 1.115, 0, 0.268, 2.19, 0.058, board())
+    for (const s of [-1, 1]) {
+      beam(0.69, 0.3, s * 0.045, 1.3, 0.15, 0.035, trim)
+      beam(0.69, 1.93, s * 0.045, 1.3, 0.15, 0.035, trim)
+      // The brace climbs from the bottom hinge, so the door can't sag.
+      beam(0.69, 1.115, s * 0.043, 1.86, 0.13, 0.03, trim, 0.88)
+      beam(0.27, 0.3, s * 0.067, 0.56, 0.05, 0.014, iron)
+      beam(0.27, 1.93, s * 0.067, 0.56, 0.05, 0.014, iron)
+      beam(1.26, 1.06, s * 0.062, 0.07, 0.24, 0.03, iron)
+      beam(1.26, 1.06, s * 0.1, 0.04, 0.15, 0.05, edge)
+    }
   } else {
     const z = -1.5
     const rail = a.kind === 'rail',
@@ -178,9 +248,35 @@ export function timber(a, ghost = false, ok = true) {
     glow(mesh, 1.416, 1.255, -1.5, 2.6)
     seep(mesh, 1.416, 1.6, -1.5, 3.5)
   }
-  mesh.position.set(a.x, a.y, a.z)
-  mesh.rotation.y = (-a.side * Math.PI) / 2
+  if (!ghost && a.kind === 'sign') {
+    const words = lettering(a)
+    if (words) {
+      mesh.add(words)
+      mesh.addEventListener('dispose', words.dispose)
+    }
+  }
   if (ghost) mesh.layers.set(1)
-  return mesh
+  if (a.kind === 'door') return hung(mesh, a)
+  return place(mesh, a)
+}
+// The leaf turns on its hinge. `hang` says which way, `turn` gets it there.
+function hung(leaf, a) {
+  const door = place(new T.Group(), a),
+    angle = (open) => -(open || 0) * 1.75
+  let want = angle(a.open)
+  leaf.position.set(-0.69, 0, -1.5)
+  leaf.rotation.y = want
+  door.add(leaf)
+  door.hang = (open) => {
+    const changed = want !== angle(open)
+    want = angle(open)
+    return changed
+  }
+  door.turn = (dt) => {
+    const left = want - leaf.rotation.y
+    leaf.rotation.y = Math.abs(left) < 0.004 ? want : leaf.rotation.y + left * (1 - Math.exp(-dt * 7))
+  }
+  door.dispose = () => leaf.dispose()
+  return door
 }
 const flame = new T.MeshBasicMaterial({ color: 0xffd77e })

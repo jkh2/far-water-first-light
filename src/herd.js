@@ -3,16 +3,18 @@
 import { createHerd, stepHerd, herdView, remembered, forget as startOver } from './wildlife.js'
 import { height, clamp } from './land.js'
 import { deer } from './deer.js'
+import { createGlide } from './glide.js'
 
-export function attachHerd(scene, me, profile, walls) {
+export function attachHerd(scene, me, profile, walls, hour) {
   const key = 'farwater.wildlife.1:' + profile,
     models = new Map()
   let solo = null,
     list = [],
     saved = 0,
     stamp = 0
-  function update(next) {
-    if (next) list = next
+  const glide = createGlide()
+  function update(next, stamp = performance.now()) {
+    if (next) glide.feed(next, stamp)
   }
   function start(room) {
     if (room) return
@@ -20,7 +22,7 @@ export function attachHerd(scene, me, profile, walls) {
     try {
       known = JSON.parse(localStorage.getItem(key)) || []
     } catch {}
-    solo = createHerd({ known })
+    solo = createHerd({ known, hour: hour() })
   }
   // Let a visitor be a stranger again, here or in the shared room.
   async function forget(builder) {
@@ -43,8 +45,8 @@ export function attachHerd(scene, me, profile, walls) {
   function draw(dt, t) {
     if (solo) {
       solo.walls = walls()
-      stepHerd(solo, [{ key: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], dt)
-      list = herdView(solo)
+      stepHerd(solo, [{ key: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], dt, hour())
+      glide.feed(herdView(solo), performance.now() - solo.left * 1000)
       if (t - saved > 5) {
         saved = t
         try {
@@ -53,6 +55,7 @@ export function attachHerd(scene, me, profile, walls) {
       }
     }
     let close = false
+    list = glide.list()
     for (const d of list) {
       let m = models.get(d.id)
       if (!m) {
@@ -62,9 +65,8 @@ export function attachHerd(scene, me, profile, walls) {
         models.set(d.id, m)
         scene.add(m)
       }
-      const k = 1 - Math.exp(-dt * 7)
-      m.position.x += (d.x - m.position.x) * k
-      m.position.z += (d.z - m.position.z) * k
+      m.position.x = d.x
+      m.position.z = d.z
       m.position.y = height(m.position.x, m.position.z)
       const turn = Math.atan2(Math.sin(d.yaw - m.rotation.y), Math.cos(d.yaw - m.rotation.y))
       m.rotation.y += clamp(turn, -1, 1) * (1 - Math.exp(-dt * 5))

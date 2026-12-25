@@ -103,6 +103,8 @@ h2 {
 #bio,
 #status {
   font-size: 14px;
+  white-space: pre-line;
+  text-align: right;
   letter-spacing: 0.025em;
 }
 nav {
@@ -152,6 +154,90 @@ footer,
   background: linear-gradient(90deg, transparent, #142e4233, transparent);
   padding: 2px 15px;
 }
+#pointers {
+  position: absolute;
+  top: calc(4vh + 44px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 60vw);
+  height: 40px;
+  pointer-events: none;
+}
+#pointers span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: pre;
+  text-align: center;
+  color: #ffe27a;
+  text-shadow: 0 0 5px #000, 0 1px 3px #000;
+}
+#pointers b {
+  display: block;
+  font-size: 21px;
+  line-height: 1.05;
+}
+#pointers i {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+}
+#markHere:disabled {
+  opacity: 0.4;
+}
+#pointers .skull {
+  color: #fff;
+}
+#pointers .beyond {
+  opacity: 0.6;
+}
+#slots {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 8px;
+}
+#slots div {
+  position: relative;
+  aspect-ratio: 1;
+  border: 1px solid #ffffff1f;
+  border-radius: 8px;
+  background: #0003;
+}
+#slots .held {
+  border-color: #ffe5af66;
+  background: #ffffff12;
+}
+#slots svg {
+  position: absolute;
+  inset: 12% 18% 26%;
+  width: 64%;
+  height: 62%;
+}
+#slots small {
+  position: absolute;
+  left: 6px;
+  bottom: 4px;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+#slots b {
+  position: absolute;
+  right: 6px;
+  top: 4px;
+  font-size: 13px;
+}
+#marks div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+  white-space: nowrap;
+}
+#marks input {
+  flex: 1;
+}
+#atlas {
+  cursor: crosshair;
+}
 #bearing:before {
   content: '◆';
   display: block;
@@ -191,7 +277,7 @@ footer b {
   text-align: center;
   white-space: normal;
   width: max-content;
-  max-width: 90%;
+  max-width: min(90%, 640px);
 }
 #notice:empty {
   display: none;
@@ -207,6 +293,17 @@ footer b {
 }
 #vitals div + div {
   color: #ffdb95;
+}
+#flask {
+  font-size: 11px;
+  letter-spacing: 2px;
+  color: #a6e4ff;
+}
+#vitals #hp {
+  color: #ff8f86;
+}
+#vitals #hp + div {
+  color: #abe6ff;
 }
 meter {
   width: 108px;
@@ -278,16 +375,94 @@ input {
   min-width: 0;
   cursor: text;
 }
+#mic {
+  position: absolute;
+  left: 50%;
+  bottom: 15vh;
+  transform: translateX(-50%);
+  padding: 8px 16px;
+  border-radius: 20px;
+  background: #0c242ad9;
+}
+#mic:empty {
+  display: none;
+}
+#talk {
+  position: absolute;
+  left: 2.6vw;
+  bottom: calc(4vh + 70px);
+  width: min(430px, 40vw);
+  pointer-events: none;
+}
 #log {
-  max-height: 25vh;
-  overflow: auto;
-  margin: 18px 0;
+  max-height: 30vh;
+  overflow: hidden;
   overflow-wrap: anywhere;
+}
+#log p {
+  margin: 0;
+  padding: 4px 11px;
+  width: fit-content;
+  max-width: 100%;
+  font-size: 15px;
+  line-height: 1.35;
+  background: #0c242a8c;
+  text-shadow: 0 1px 3px #000c;
+  transition: opacity 1.6s;
+}
+#log p:first-child {
+  border-radius: 7px 7px 0 0;
+}
+#log p.read {
+  opacity: 0;
+}
+#log b {
+  color: #8fc2ff;
+  font-weight: 650;
+  margin-right: 4px;
+}
+#log b.agent {
+  color: #86e5cf;
+}
+#log b.self {
+  color: #ffdfa0;
+}
+#talk.open #log {
+  overflow: auto;
+  pointer-events: auto;
+}
+#talk.open #log p {
+  opacity: 1;
+  transition: none;
+}
+#chat {
+  visibility: hidden;
+  margin-top: 6px;
+}
+#talk.open #chat {
+  visibility: visible;
 }
 #line {
   flex: 1;
+  cursor: text;
+  background: #0c242ad9;
 }
 #pad {
+  display: none;
+}
+#labels b {
+  font-weight: 500;
+}
+#labels q {
+  display: block;
+  quotes: none;
+  width: max-content;
+  max-width: 250px;
+  margin-top: 3px;
+  color: #ffeac1;
+  white-space: normal;
+}
+#labels q:empty {
   display: none;
 }
 #labels span {
@@ -314,6 +489,10 @@ input {
   }
   #vitals {
     bottom: 14vh;
+  }
+  #talk {
+    bottom: calc(14vh + 66px);
+    width: 60vw;
   }
   footer {
     bottom: 2vh;
@@ -355,6 +534,11 @@ input {
   #guide,
   footer b {
     display: none;
+  }
+  #talk {
+    left: 16px;
+    bottom: 215px;
+    width: 72vw;
   }
   #vitals {
     bottom: 92px;
@@ -501,6 +685,115 @@ dialog.adjust::backdrop {
   width: 100%;
   margin-top: 14px;
 }
+#warm {
+  color: #ff9d6b;
+}
+#warm[hidden] {
+  display: none !important;
+}
+#vitals #warm {
+  color: #ff9d6b;
+}
+/* Frost at the edges once you are properly cold. */
+#glasses {
+  position: fixed;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  background: center / auto 100% no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 320 100' preserveAspectRatio='xMidYMid slice'%3E%3Cdefs%3E%3Cfilter id='b'%3E%3CfeGaussianBlur stdDeviation='0.9'/%3E%3C/filter%3E%3Cmask id='m'%3E%3Crect width='320' height='100' fill='white'/%3E%3Cg fill='black' filter='url(%23b)'%3E%3Ccircle cx='130' cy='50' r='46'/%3E%3Ccircle cx='190' cy='50' r='46'/%3E%3C/g%3E%3C/mask%3E%3C/defs%3E%3Crect width='320' height='100' mask='url(%23m)'/%3E%3C/svg%3E"),
+    linear-gradient(90deg, #000 calc(50% - 150vh), transparent 0 calc(50% + 150vh), #000 0);
+}
+#flash {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: #fff;
+  opacity: 0;
+}
+#flash.on {
+  animation: flash 0.45s ease-out;
+}
+@keyframes flash {
+  from {
+    opacity: 0.75;
+  }
+}
+#pain {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.35s;
+  background: radial-gradient(ellipse at center, transparent 52%, #7a100c88 100%);
+}
+#frost {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 1s;
+  background: radial-gradient(ellipse at center, transparent 48%, #d9efff66 78%, #f4fbffd9 100%);
+}
+/* Cooties, creeping in from the edges. More of them for every layer. */
+#goo {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.6s;
+  background:
+    radial-gradient(circle at 8% 0, #0a0f06 9%, transparent 10%),
+    radial-gradient(circle at 21% -4%, #0a0f06 12%, transparent 13%),
+    radial-gradient(circle at 78% -3%, #0a0f06 13%, transparent 14%),
+    radial-gradient(circle at 95% 6%, #0a0f06 9%, transparent 10%),
+    radial-gradient(circle at 2% 55%, #0a0f06 6%, transparent 7%),
+    radial-gradient(circle at 99% 62%, #0a0f06 7%, transparent 8%),
+    radial-gradient(ellipse at center, transparent 52%, #1c2a08d9 100%);
+}
+/* An Oogle got you. It fades in and out once, and never flashes. */
+#got {
+  position: fixed;
+  inset: 0;
+  z-index: 8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7vw;
+  background: #020303;
+  opacity: 0;
+  pointer-events: none;
+}
+#got i {
+  width: 19vw;
+  height: 26vw;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, #040504 27%, #ffe23d 29%);
+}
+#got.red i {
+  height: 13vw;
+  transform: rotate(20deg);
+  background: radial-gradient(ellipse 13% 55%, #040504 97%, #ff2a12 100%);
+}
+#got.red i + i {
+  transform: rotate(-20deg);
+}
+#got.yellow,
+#got.red {
+  animation: got 2.6s ease-out;
+}
+@keyframes got {
+  0% {
+    opacity: 0;
+  }
+  7%,
+  42% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
 #done {
   flex: 1;
 }
@@ -512,7 +805,7 @@ dialog.adjust::backdrop {
   bottom: 3.5vh;
   left: 50%;
   transform: translateX(-50%);
-  width: min(640px, 96vw);
+  width: min(780px, 96vw);
   padding: 14px;
   background: linear-gradient(160deg, #112b2ff5, #132223ee);
   border: 1px solid #f5dcb477;
@@ -557,6 +850,7 @@ dialog.adjust::backdrop {
   font: 11px system-ui;
 }
 #cuts button[aria-pressed='true'],
+#takeDown[aria-pressed='true'],
 #workshop button:hover {
   background: #f3daae;
   color: #192c2e;
@@ -564,10 +858,19 @@ dialog.adjust::backdrop {
 #carpentry {
   margin-top: 8px;
 }
+#words {
+  width: 100%;
+  margin-top: 8px;
+  cursor: text;
+}
+#words[hidden] {
+  display: none;
+}
 #carpentry b {
   color: #ffdda3;
 }
-#carpentry button:hover b {
+#carpentry button:hover b,
+#takeDown[aria-pressed='true'] b {
   color: inherit;
 }
 #buildHint {
@@ -605,4 +908,40 @@ dialog.adjust::backdrop {
   #buildButton {
     display: none;
   }
+}
+/* YouTube asks for its player to stay in view, so it sits small in the corner. */
+#player {
+  position: absolute;
+  right: 2.6vw;
+  bottom: calc(4vh + 70px);
+  width: 260px;
+  padding: 6px;
+  border-radius: 10px;
+  background: #0c242ad9;
+}
+#player[hidden] {
+  display: none;
+}
+#tube iframe {
+  display: block;
+  width: 248px;
+  height: 200px;
+  border: 0;
+  border-radius: 6px;
+}
+#songLine {
+  margin: 6px 4px 2px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+#tuneForm {
+  display: grid;
+  gap: 8px;
+}
+#waiting:empty,
+#radioNote:empty {
+  display: none;
+}
+#radioPage button[hidden] {
+  display: none;
 }

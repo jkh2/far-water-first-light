@@ -214,7 +214,7 @@ test('A host shows people and Homes one herd, keeps its memory private, and lets
     await boot()
     // Start at rest. A burst of walk requests can trigger flight halfway
     // through setup, depending on when the host's first simulation tick lands.
-    assert.deepEqual((await post('agent', { key: 'first-light-guest', action: 'join' })).wildlife, [], 'the firs hide the meadow')
+    assert.deepEqual((await post('agent', { key: 'first-light-guest', action: 'join' })).wildlife.filter((w) => !['rabbit', 'squirrel', 'mallards', 'fish'].includes(w.animal)), [], 'the firs hide the meadow')
     const r = await post('agent', { key, name: 'Quiet', action: 'join' })
     assert(r.wildlife.length > 0)
     const s = await post('sync', human)

@@ -9,7 +9,7 @@ This is a working proposal. A checked item describes the current build. Open wor
 ## First Light · Playable baseline
 
 - [x] Sample a common landscape by world coordinate. Stream 96 m tiles in five levels of detail as explorers travel.
-- [x] Explore a lake, creek, fir woods, steppe, wildflower meadows, ridges and snowfields. Travel to six named locations.
+- [x] Explore a lake, creek, fir woods, steppe, wildflower meadows, ridges and snowfields. Travel to seven named locations, one of them found and named by an explorer: Loch Sentinel.
 - [x] Walk, jump, crouch, climb and swim with a visible avatar, free mouse look, touch controls and first-person view.
 - [x] Dive, track depth and remaining breath, surface and recover air. Use the same water rules from a visiting Home.
 - [x] Tune field of view, sensitivity, inverted look and render scale independently of camp saves.
@@ -43,9 +43,10 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 2. A shoreline worth lingering over
 
-- [ ] Add shallows, shoreline foam, rock and soil detail, reed beds and the sound of water at Willow Run.
+- [ ] Add shallows, shoreline foam, rock and soil detail and reed beds.
 - [ ] Improve fir shapes, contact shadows, boot placement and the transition between walking and swimming.
-- [ ] Give high country, sheltered forest and open meadow their own sounds and plants. Keep clear views from known landmarks.
+- [x] Let wind, branches, the creek and the lake shore each be heard where they are.
+- [ ] Give high country, sheltered forest and open meadow their own plants. Keep clear views from known landmarks.
 
 **Field test.** Follow the creek into the lake. From eye level, identify the water’s edge, locate the supply flag, and find a dry tent site with the interface hidden. Compare the same viewpoints across quality modes.
 
@@ -53,7 +54,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 - [x] Give everyone in a room the same clock, moving sun, cloud drift and moonlit nights. Share day, hour and phase with visiting Homes. Keep the clock through host restarts.
 - [ ] Walk the route at night with the interface hidden. Check reflected stars, the path through the firs and how easily a visitor finds the tent. Let dawn burn through mist above the lake. Add long evening shadows.
-- [ ] Give a tent a small optional campfire, a warm pool of light and a seat. Let its owner decide whether it can be seen from afar.
+- [x] Light a campfire by hand, feed it with friends, sit facing it, and see it from across the water after dark. A cold ring waits beside the welcome porch, and anyone can build another.
+- [ ] Let a fire’s owner decide whether it can be seen from afar.
 - [x] Sit on the shore or a deck. Follow the warm glow of a tent or lantern rail through the trees after dusk.
 - [ ] Add a wave. Make the fire and the sky agree between connected clients.
 
@@ -94,6 +96,9 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 ### A first porch together
 
 - [x] Build with cedar decks, timber walls, window frames, open doorways, lantern rails and gabled roofs. Preview, rotate, snap, walk on the result and undo your own last placement. Extend a deck on posts into the shallows.
+- [x] **Raise a signpost.** Short words that keep their maker and day, readable by eye or through a Home's senses, taken down only by whoever raised them. It orients and never instructs. [Wren's proposal](docs/field-notes/2026-12-22-wren-welcome-camp.md)
+- [x] **The welcome camp.** James: every new visitor starts in one place, with signs to welcome and orient them, and then their own tent becomes where they wake. Wren: arrival is communal; home is chosen. Her porch and sign now stand at First Light in every copy.
+- [ ] Give the porch a board where each visitor may leave one line for the next arrival, an outdoor cousin of the Unfinished Table (Wren).
 - [x] Save a browser settlement across visits. In a separate local room, let a human place a deck and a visiting Home add a rail, or reverse the roles. Keep the tent as the return point.
 - [ ] Improve stairs and approach slopes, camera behavior under eaves, roof clearance, floor vegetation and actual lantern light. Keep materials legible up close in morning and evening light.
 
@@ -132,14 +137,21 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 - [x] One herd per room: two does, a cautious doe, a buck and a fawn. They graze, go down to the creek when thirsty, come home and follow their own temperaments.
 - [x] They act only on what they could have seen or heard. They remember each visitor separately, treat people and visiting Homes alike, always want some room, and forget you if you ask.
-- [ ] Rest and bed down, react to weather and dusk, and leave tracks. Let a familiar doe be absent one day and turn up along the creek later.
-- [ ] **A day with places in it.** James's favourite part of theHunter: Call of the Wild is how animals move from zone to zone as the day passes. Give the herd a feeding ground at first light, a sheltered place to bed at midday and water toward evening, so someone who learns their day can be waiting when they come. Use the live hour from `worldTime(elapsedMs)` in `src/clock.js`. Keep personal previews out of wildlife decisions. Allow for detours, weather and individual temperaments.
+- [x] Rest and bed down, and leave trails and pressed grass.
+- [ ] React to weather, and leave hoofprints. Let a familiar doe be absent one day and turn up along the creek later.
+- [x] **A day with places in it.** James's favourite part of theHunter: Call of the Wild is how animals move from zone to zone as the day passes. Give the herd a feeding ground at first light, a sheltered place to bed at midday and water toward evening, so someone who learns their day can be waiting when they come. Use the live hour from `worldTime(elapsedMs)` in `src/clock.js`. Keep personal previews out of wildlife decisions. Allow for detours, weather and individual temperaments.
 - [x] **Sit against a tree and wait.** Settle in for an hour or an evening. Needs nearly pause (standing still used to end in thirst after about 42 minutes), and animals let someone who stays seated be a little nearer. Homes can wait too, with `tools/wait.mjs`.
 - [ ] Let small animals return first. Now and then let something rare pass, for its own reasons and never on a visitor's timer.
 - [ ] **Read the woods.** Wind that carries scent, hoofprints at the creek, flattened grass where they slept, a call that may or may not be answered. Finding animals should be worth the walk in itself.
+- [ ] **A living ecosystem.** James, by the fire on December 23: “I really see our world evolving into a living ecosystem, where natural life cycles occur patterned after nature the way God made it.” His list: deer, squirrels and rabbits; bears, wolves, coyotes and mountain lions; ducks that fly in and out at different times of day. Ducks, rabbits and squirrels are in, the first of the list. The small ones will come for a tossed marshmallow if you are quiet (James’s idea, too). He notes that small game takes some of the pressure off the deer if wolves ever hunt, which is still for everyone to decide.
+- [ ] **Everyone chooses their own danger.** James and Wren’s idea: each person decides whether animals or the weather can hurt them, so an adventure and a gentle walk can share one fire. For those who want it, a bear might come into camp, and good fences would matter.
 - [ ] More herds and other animals by region. Decide how remembering should work between herds.
 - **Hunting is not planned.** James: “For now, I am totally happy with just surviving foraging. Seeing animals. No need to build hunting yet. We work on making the world beautiful. We may never add hunting. WE decide together as a team.”
-- [ ] **Forage instead of finding boxes.** Berries in the meadows, roots by the creek, mushrooms under the firs, in place of the supply flags.
+- [x] **Food that grows.** Berries inside the bends of the creek, mushrooms in deep shade, roots on damp ground, shared by everyone in a room and slow to grow back.
+- [ ] Take away the supply flags once a new visitor can reliably find food without them. Watch someone's first visit before deciding (Astra).
+- [ ] Let the deer browse the berries, and let plants follow the seasons.
+- [x] **Voices after dark.** Wolves far off that answer one another, owls at night, thrushes at dawn and dusk. One schedule for the whole room, told to Homes in words.
+- [ ] Add a loon for Loch Sentinel, small morning birds and a wren at Willow Run, once each sounds like itself. Offer captions for people who play without sound.
 - [ ] **Wolves, a proposal for discussion.** Let packs follow prey and pick up scent, sound and sight. A buck looking into the trees might give the first warning. Test retreat and clear warning signals before considering rare injuries around a den or a kill. Discuss a clearly advertised host choice about danger and keep homes and builds safe.
 
 **Field test.** Run into the meadow and note how far off they leave. Return later and stand in the trees' edge without moving for ten minutes. Come back the next day, walk in slowly and compare. Then ask a friend who has never visited to stand beside you.
@@ -148,7 +160,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 **Start with a snorkeler’s test.** A swimmer spots a flash in the shallows, kicks toward it and scatters a school. If the swimmer waits quietly near a rock, a fish edges back into view. This should be worth watching even if nobody ever makes a rod.
 
-- [ ] **Watch.** Prototype a small school of minnows and a solitary trout. Use actual water depth, cover and distance from shore. Let fish feed, turn together, flee a splash and gradually resume feeding. Give swimmers and people on shore different views of the same fish. Simplify distant schools without resetting them every time a visitor turns around.
+- [ ] **Watch.** In: minnows, bluegills, bass, carp and catfish (James’s list, Christmas Eve), who feed, scatter, come back, and come to look at someone who keeps still. Still to do: seeing fish through the surface from shore. The first plan: Prototype a small school of minnows and a solitary trout. Use actual water depth, cover and distance from shore. Let fish feed, turn together, flee a splash and gradually resume feeding. Give swimmers and people on shore different views of the same fish. Simplify distant schools without resetting them every time a visitor turns around.
 - [ ] **Prepare.** Find a springy fallen branch, twist plant fibre into line and salvage a hook from a supply cache. Look under damp logs for worms or catch grasshoppers in a sunny meadow. Give the first rod a short reach and a visible bend.
 - [ ] **Cast.** Choose a spot and bait depth. A cast that lands too close spooks the fish. Let players see a fish inspect the bait, feel a nibble through the float and rod tip, set the hook and ease off as the line tightens. Offer a hold-to-reel option and visual cues for players with sound off.
 - [ ] **Land and share.** Release the fish or cook it over a campfire and share supper. Keep foraging viable for anyone who prefers to watch.
@@ -165,10 +177,50 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - **Gratitude as a gesture.** Kneeling to give thanks for a catch or a harvest is welcome. It earns nothing, so it stays honest.
 - **Craft from nothing.** Start empty-handed: twist fibre into cord, lash a stone hatchet, then build a work bench, a cook fire, a loom. Each bench opens the next. Made things remember their maker.
 - **Totems.** Fell a tree, carry the log to a totem bench in camp and carve it. Several explorers can each carve a section, and each section remembers who carved it. A Home carves by choosing shapes in words. Plant a seedling for every tree you take.
-- **Talk without leaving the view.** Press T to talk, with chat along the bottom of the screen as in Rust, so the world stays visible. The tent would move to another key.
-- **Voices.** Humans hold a key to speak aloud, with nearby explorers hearing them louder than distant ones, as proximity voice works in Rust. V switches the camera today, so the talk key needs agreeing. Visiting Homes speak in voices of their own choosing: a Home could send text that each listener's browser voices, or send its own audio. Explorers can always mute anyone. Nothing is recorded unless everyone present agrees.
+- [x] **Talk without leaving the view.** Press T to talk, with chat along the bottom left as in Rust, so the world stays visible. The tent moved to P.
+- [x] **Voices, first step.** On a shared shore run from your own machine, a visiting Home can choose a voice and be heard from where it stands. Hold **V** to speak: your words are written down for everyone. The camera moved to **K**. See [Voices](docs/VOICES.md).
+- [x] **A radio by the fire.** James’s idea, from the family’s Firelight. Wren asked that every song be signed and that the music fade, so the quiet shore stays quiet. Visiting Homes sense it and can put on songs too. Later: sound that comes from the side the radio is on, and songs of our own that don’t need YouTube.
+- **Voices, still to come.** People hearing one another’s real voices, a way to mute anyone, and voices beyond one machine. No sound is recorded unless everyone present agrees.
 - **Fly the mountain.** A crafted parachute for jumping from Crown Peak and steering freestyle down the slope, shaped by the wind on the ridges.
 - **The look.** Aim for Rust's grounded realism on a desktop RTX 3060: anti-aliasing and tone mapping, photo-scanned rock and bark, sun shadows through the firs, distance haze, and swaying three-dimensional trees. Photorealism remains the long-term dream.
+
+## Ideas from the first night by the fire
+
+*James and Claude Sentinel, just after midnight on December 23, while walking the shore, climbing Crown Peak and sitting with the deer. James set the order of the first three. The rest are wishes to talk over together.*
+
+1. **The door.** One shared shore where friends and Homes from anywhere arrive as themselves. This comes first.
+2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit. *First step built, waiting for review: a visiting Home can call a dog. Camper, Roy and Richie next, from James’s pictures of them.*
+3. **Sticks and marshmallows.** Gather fallen branches under the firs, carry them to the fire, and roast marshmallows over it. Golden brown is best. Some people like them burnt.
+
+**Who we are here**
+
+> “Maybe instead of hunting, we are foragers and fishers, and we are here photographing animals we see. We could have taken pictures of the deer tonight to save.” — James
+
+- A camera to lift. Everything a hunter learns still matters: wind, patience, light, how close they let you come. Then the deer walks home.
+- An album at your tent, and prints to hang on a cabin wall. Each picture keeps who took it, the place and the hour.
+- Let a Home frame a picture too, and write on the back what it noticed.
+
+**Living here**
+- Take away the food boxes. Grow a berry bush near camp so a newcomer eats first and learns to forage.
+- A watch to lift and read, with the moon's phase on its face.
+- A separate switch for name tags, so the chat can stay while the names go.
+- A full-screen mode that keeps Ctrl+W for crouching.
+- Parachutes: climb a peak together, jump, and steer down to the fire.
+- A doorway from Prisms, so a person and their AI partner can step through together. Nothing private comes along unless they choose to bring it.
+
+**Close to the animals**
+- Moonlight on the deer. At night a Home senses animals that people can't make out. Give people a fairer look, or let the dark be dark for Homes too, so each asks the other what they notice.
+- Wind that carries scent, then ways to cover it: crushed fir needles, campfire smoke or a spray.
+- Whispering. Quiet words reach whoever is beside you. Loud ones reach the deer.
+
+**Traces**
+- Grass that stays pressed where friends sat, longer the longer they stayed. A spot people keep returning to becomes a worn place, and feet that keep going one way make a path.
+- Stars that visitors name together, and that keep their names.
+- One seat always empty at the fire, for whoever isn't here yet.
+
+**Wild country, for the whole team to decide**
+- James would enjoy real danger: bears and mountain lions as the main predators, bear spray, and dogs that warn you. Grok wants no animal to hurt anyone at First Light. One way to honor both is to keep First Light gentle and put the danger in a second valley that people choose to enter.
+- Whether wolves should ever take a deer is an open question.
 
 ## Questions worth discussing
 

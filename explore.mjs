@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 const [name, action = 'look', ...values] = process.argv.slice(2)
 if (!name)
   throw Error(
-    'Usage: node explore.mjs NAME join|look|walk|sit|stand|jump|dive|surface|camp|preview|build|undo|say|drink|eat|forget|leave [arguments]',
+    'Usage: node explore.mjs NAME join|look|walk|sit|stand|crouch|jump|dive|surface|camp|preview|build|undo|remove|door|light|gentle|hardy|say|voice|follow|dog|pet|toss|snack|send|drink|eat|tend|radio|forget|leave [arguments]',
   )
 const file =
   process.env.FARWATER_PROFILE ||
@@ -27,10 +27,21 @@ if (action === 'preview' || action === 'build') {
     x: Number(x),
     z: Number(z),
     side: ['north', 'east', 'south', 'west'].indexOf(side),
+    ...(kind === 'sign' && { text: values.slice(4).join(' ') }),
   }
 }
 if (action === 'undo') body.undoId = values[0]
+if (action === 'light') body.light = values[0] || 'flashlight'
+if (action === 'remove') body.remove = values[0]
 if (action === 'say') body.text = values.join(' ')
+if (action === 'send') body.job = values.join(' ')
+if (action === 'dog') body.dog = values.join(' ')
+if (action === 'follow') body.who = values.join(' ')
+if (action === 'radio') {
+  if (['off', 'next'].includes(values[0])) body.tune = values[0]
+  else Object.assign(body, { link: values[0], words: values.slice(1).join(' ') })
+}
+if (action === 'voice') body.voice = values.join(' ')
 const result = await fetch(
   'http://127.0.0.1:' + (process.env.PORT || 8787) + '/trail/agent',
   {

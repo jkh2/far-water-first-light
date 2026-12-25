@@ -4,10 +4,25 @@
 // learns it from the deer. People and visiting Homes follow identical rules.
 import { height, clamp, mix } from './land.js'
 import { forest } from './forest.js'
-import { travel } from './contact.js'
+import { travel, trunkBeside } from './contact.js'
+import { route, besidePath, dry as passable } from './trail.js'
 import { bearing, direction } from './senses.js'
 
 export const meadow = { x: -8, z: 100 }
+// Two places under the firs of South Wood to lie up through the bright hours.
+// Drive them out of one and they will use the other.
+export const beds = [
+  { x: -8, z: 206 },
+  { x: -38, z: 238 },
+]
+// Out to feed at first light and again toward evening, in the shade between, and
+// lying in the open meadow for the deep of the night. James's favourite part of
+// theHunter: Call of the Wild. No hour given means a herd that only feeds.
+export const partOfDay = (hour) =>
+  hour === undefined ? 'feed' : hour < 4.5 || hour >= 22 ? 'night' : hour < 10 || hour >= 16 ? 'feed' : 'bed'
+let worn
+// The ways between, always the same, so they wear into the grass.
+export const trails = () => (worn ||= beds.map((b) => route(meadow, b)))
 // Temperament scales how much room a deer wants. Only the bold doe ever walks
 // up to look at someone. The last doe stays cautious however well she knows you.
 const roster = [
@@ -55,9 +70,13 @@ function shoreline(home, z) {
   return { x, z }
 }
 
-export function createHerd({ home = meadow, seed = 947, known = [] } = {}) {
+export function createHerd({ home = meadow, seed = 947, known = [], hour } = {}) {
   const herd = {
     home,
+    // Where they mean to be at this time of day, and which bed is theirs today.
+    at: home,
+    part: 'feed',
+    bed: 0,
     seed: seed >>> 0,
     left: 0,
     alarm: 0,
@@ -72,9 +91,65 @@ export function createHerd({ home = meadow, seed = 947, known = [] } = {}) {
   herd.deer = roster.map((nature, i) => {
     const x = home.x + Math.sin(i * 2.4) * (4 + 2 * i),
       z = home.z + Math.cos(i * 2.4) * (4 + 2 * i)
-    return { ...nature, id: i, x, z, y: height(x, z), yaw: i * 1.7, pace: 0, mood: 'grazing', goal: null, wait: i * 2, heed: 10, errand: null }
+    return { ...nature, id: i, x, z, y: height(x, z), yaw: i * 1.7, pace: 0, mood: 'grazing', goal: null, wait: i * 2, heed: 10, errand: null, file: null, lying: false, up: 0, rest: 0 }
   })
+  return placeHerd(herd, hour)
+}
+// Where they would be by now. For a world nobody has been watching.
+export function placeHerd(herd, hour) {
+  const part = partOfDay(hour)
+  herd.alarm = 0
+  herd.startled = false
+  if (part === herd.part && part === 'feed') return herd
+  herd.part = part
+  herd.at = part === 'bed' ? beds[herd.bed] : herd.home
+  for (const d of herd.deer) {
+    const spot = part === 'feed' ? { x: herd.at.x + Math.sin(d.id * 2.4) * (4 + 2 * d.id), z: herd.at.z + Math.cos(d.id * 2.4) * (4 + 2 * d.id) } : nook(herd.at, d)
+    Object.assign(d, spot, { y: height(spot.x, spot.z), goal: null, errand: null, file: null, lying: part !== 'feed', mood: 'grazing', rest: between(herd, 120, 900), up: 0 })
+  }
   return herd
+}
+// Each lies in the same spot, clear of the trunks, the fawn beside its mother.
+export function nook(at, d) {
+  const mother = roster.findIndex((o) => o.mother)
+  if (d.kind === 'fawn') {
+    const m = nook(at, { id: mother, kind: 'doe' })
+    return clearOf(m.x, m.z, 1.7)
+  }
+  return clearOf(at.x, at.z, 3.5 + 1.6 * d.id, d.id * 1.9)
+}
+function clearOf(x, z, r, lean = 0) {
+  for (let k = 0; k < 16; k++) {
+    const a = lean + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 0.4,
+      p = { x: x + Math.sin(a) * r, z: z + Math.cos(a) * r }
+    if (passable(p.x, p.z) && !trunkBeside(p.x, p.z, 1)) return p
+  }
+  return { x, z }
+}
+// Off they go in single file, the mother leading and the buck last.
+const order = [1, 4, 0, 3, 2]
+function moveTo(herd, at, way) {
+  herd.at = at
+  way ||= route(herd.deer[1], at)
+  for (const d of herd.deer) {
+    // Join the path wherever it passes nearest.
+    let n = 0
+    way.forEach((p, i) => {
+      if (Math.hypot(p.x - d.x, p.z - d.z) < Math.hypot(way[n].x - d.x, way[n].z - d.z) - 0.01) n = i
+    })
+    Object.assign(d, { file: { way, n, delay: order.indexOf(d.id) * 5 + between(herd, 0, 2), time: 60 }, goal: null, errand: null, lying: false, up: 0 })
+  }
+}
+function turnOfDay(herd, part) {
+  if (part === herd.part) return
+  const was = herd.part
+  herd.part = part
+  if (part === 'bed') moveTo(herd, beds[herd.bed], trails()[herd.bed])
+  else if (was === 'bed') {
+    moveTo(herd, herd.home, trails()[herd.bed].toReversed())
+    // Water first, after a warm day lying up.
+    herd.thirst = 20
+  }
 }
 
 function random(herd) {
@@ -82,10 +157,6 @@ function random(herd) {
   return herd.seed / 4294967296
 }
 const between = (herd, a, b) => a + (b - a) * random(herd)
-const passable = (x, z) => {
-  const h = height(x, z)
-  return h > 0.7 && h < 82
-}
 export const arrival = 0.1
 
 // Walk toward a heading, swinging wider if water or high ground is in the way.
@@ -144,7 +215,7 @@ function notice(herd, visitors, dt) {
       if (far < 60 && (!deer.sensed || far < deer.sensed.d))
         deer.sensed = { key: v.key, x: v.x, z: v.z, d: far, pace: s.pace, familiar: f }
       d = Math.min(d, far)
-      margin = Math.min(margin, far - flightDistance(f, s.pace, deer.room) * ease)
+      margin = Math.min(margin, far - flightDistance(f, s.pace, deer.room) * ease * (deer.lying ? 0.8 : 1))
     }
     if (d === Infinity) continue
     if (margin < 0) {
@@ -164,11 +235,45 @@ function notice(herd, visitors, dt) {
   return threat
 }
 
+// Lie up, and now and then get to your feet, stretch, nibble something close by
+// and lie down again.
+function settleDown(herd, d, dt) {
+  d.mood = 'grazing'
+  if (d.lying) {
+    if ((d.rest -= dt) > 0) return
+    d.lying = false
+    d.up = between(herd, 50, 110)
+    d.wait = between(herd, 8, 20)
+  }
+  const spot = nook(herd.at, d)
+  if ((d.up -= dt) > 0 && Math.hypot(spot.x - d.x, spot.z - d.z) < 9) {
+    if (d.goal) {
+      const dx = d.goal.x - d.x,
+        dz = d.goal.z - d.z
+      if (Math.hypot(dx, dz) < 0.5 || (d.goal.time -= dt) < 0) d.goal = null
+      else step(d, dx, dz, 0.6, dt, herd.walls)
+    } else if ((d.wait -= dt) < 0) {
+      const a = random(herd) * Math.PI * 2
+      d.goal = { x: spot.x + Math.sin(a) * 3, z: spot.z + Math.cos(a) * 3, time: 12 }
+      d.wait = between(herd, 10, 25)
+    }
+    return
+  }
+  const dx = spot.x - d.x,
+    dz = spot.z - d.z,
+    far = Math.hypot(dx, dz)
+  if (far > 0.4 && d.up > -45) return step(d, dx, dz, Math.min(0.9, far / dt), dt, herd.walls)
+  d.goal = null
+  d.lying = true
+  // They sleep in short stretches, and shorter ones out in the open at night.
+  d.rest = herd.part === 'night' ? between(herd, 240, 600) : between(herd, 480, 1000)
+}
+
 function wander(herd, d) {
   const a = random(herd) * Math.PI * 2,
     mother = d.kind === 'fawn' && herd.deer.find((o) => o.mother),
-    dx = herd.home.x - d.x,
-    dz = herd.home.z - d.z,
+    dx = herd.at.x - d.x,
+    dz = herd.at.z - d.z,
     back = Math.hypot(dx, dz)
   d.wait = between(herd, 6, 18)
   let x, z
@@ -184,22 +289,30 @@ function wander(herd, d) {
     d.wait *= 0.3
   } else {
     const r = between(herd, 3, 14)
-    x = herd.home.x + Math.sin(a) * r
-    z = herd.home.z + Math.cos(a) * r
+    x = herd.at.x + Math.sin(a) * r
+    z = herd.at.z + Math.cos(a) * r
   }
   if (passable(x, z)) d.goal = { x, z, time: 30 }
 }
 
-function tick(herd, visitors, dt) {
+function tick(herd, visitors, dt, hour) {
+  if (herd.alarm <= 0) turnOfDay(herd, partOfDay(hour))
   const threat = notice(herd, visitors, dt)
   if (threat) {
     herd.alarm = between(herd, 3.5, 5)
     herd.from = { x: threat.x, z: threat.z }
     herd.thirst = Math.max(herd.thirst, 90)
+    herd.startled = true
   } else herd.alarm = Math.max(0, herd.alarm - dt)
+  if (herd.startled && herd.alarm <= 0) {
+    herd.startled = false
+    // Nobody goes back to sleep where they were just frightened.
+    if (herd.part === 'bed') moveTo(herd, beds[(herd.bed = 1 - herd.bed)])
+  }
+  const travelling = herd.deer.some((d) => d.file)
 
   // Thirst comes round whether or not anybody is there to see it.
-  if (herd.alarm <= 0 && (herd.thirst -= dt) < 0) {
+  if (herd.alarm <= 0 && herd.part === 'feed' && !travelling && (herd.thirst -= dt) < 0) {
     herd.thirst = between(herd, 420, 780)
     for (const d of herd.deer) {
       const spot = shoreline(herd.home, herd.home.z + (d.id - 2) * 3.2)
@@ -218,7 +331,9 @@ function tick(herd, visitors, dt) {
     d.facing = null
     if (herd.alarm > 0) {
       d.mood = 'leaving'
-      d.goal = d.errand = null
+      d.goal = d.errand = d.file = null
+      d.lying = false
+      d.up = between(herd, 40, 120)
       d.wait = between(herd, 2, 6)
       step(d, d.x - herd.from.x, d.z - herd.from.z, d.kind === 'fawn' ? 9.8 : 10.4, dt, herd.walls)
       continue
@@ -232,9 +347,28 @@ function tick(herd, visitors, dt) {
     if (cue && d.heed > 0) {
       d.mood = seen ? 'watching' : 'alert'
       d.facing = seen ? seen.key : null
-      d.yaw = Math.atan2(d.x - cue.x, d.z - cue.z)
+      if (!d.lying) d.yaw = Math.atan2(d.x - cue.x, d.z - cue.z)
       continue
     }
+    if (d.file) {
+      const f = d.file,
+        p = f.way[f.n]
+      d.mood = 'grazing'
+      if ((f.delay -= dt) > 0) continue
+      const dx = p.x - d.x,
+        dz = p.z - d.z
+      // A tangle of branches is something to go round, not to stand in front of.
+      if (Math.hypot(dx, dz) < 1.6 || (f.time -= dt) < 0) {
+        f.time = 30
+        if (++f.n >= f.way.length) d.file = null
+      } else step(d, dx, dz, d.kind === 'fawn' ? 1.25 : 1.15, dt, herd.walls)
+      continue
+    }
+    if (herd.part !== 'feed') {
+      settleDown(herd, d, dt)
+      continue
+    }
+    d.lying = false
     if (d.errand) {
       const e = d.errand,
         dx = e.x - d.x,
@@ -276,13 +410,32 @@ function tick(herd, visitors, dt) {
 
 // Advance by elapsed seconds in fixed ticks. Visitors are { id, key, x, z,
 // under, seated }: one key per person or Home, one id per body. A long absence is
-// capped, not replayed.
-export function stepHerd(herd, visitors, dt) {
+// capped, not replayed: see placeHerd. The hour is the room's own.
+export function stepHerd(herd, visitors, dt, hour) {
   herd.left = Math.min(10, herd.left + Math.max(0, dt))
   while (herd.left >= tickSeconds) {
-    tick(herd, visitors, tickSeconds)
+    tick(herd, visitors, tickSeconds, hour)
     herd.left -= tickSeconds
   }
+}
+
+// What anyone could read in the grass here: a worn way, or a place one of them
+// sleeps, when it is not lying there now.
+export function tracksAt(herd, x, z) {
+  const found = []
+  for (const way of trails()) {
+    const { d, dx, dz } = besidePath(way, x, z)
+    if (d > 2.5 || found.length) continue
+    const one = direction(bearing(dx, dz)),
+      other = direction(bearing(-dx, -dz))
+    found.push(`a deer trail worn into the grass, running ${one} and ${other}`)
+  }
+  const empty = beds.some((b) => roster.some((o, id) => {
+    const spot = nook(b, { ...o, id })
+    return Math.hypot(spot.x - x, spot.z - z) < 4 && !herd.deer.some((d) => d.lying && Math.hypot(d.x - spot.x, d.z - spot.z) < 1.5)
+  }))
+  if (empty) found.push('grass pressed flat where a deer has slept')
+  return found
 }
 
 // A visitor may ask to be a stranger again.
@@ -304,7 +457,9 @@ export function sightings(herd, key, x, z) {
       distance: Math.round(Math.hypot(d.x - x, d.z - z)),
       toward: direction(bearing(d.x - x, d.z - z)),
       doing:
-        d.mood === 'watching'
+        d.lying
+          ? d.mood === 'watching' ? (d.facing === key ? 'lying down, watching you' : 'lying down, watching someone else') : d.mood === 'alert' ? 'lying down, ears up' : 'lying down, chewing slowly'
+        : d.mood === 'watching'
           ? d.facing === key ? 'watching you' : 'watching someone else'
           : d.mood === 'approaching'
             ? d.facing === key ? 'coming closer to you' : 'walking toward someone else'
@@ -315,4 +470,4 @@ export function sightings(herd, key, x, z) {
 
 export const remembered = (herd) => [...herd.known].map(([key, f]) => [key, Math.round(f * 1000) / 1000])
 export const herdView = (herd) =>
-  herd.deer.map(({ id, kind, mark, x, z, y, yaw, pace, mood }) => ({ id, kind, mark, x, z, y, yaw, pace, mood }))
+  herd.deer.map(({ id, kind, mark, x, z, y, yaw, pace, mood, lying }) => ({ id, kind, mark, x, z, y, yaw, pace, mood, ...(lying && { lying }) }))

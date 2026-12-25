@@ -5,7 +5,9 @@ export const shoulders = 0.32
 // The host has no scene graph. Query the same seeded trees on both sides,
 // including across tile boundaries, independently of graphics settings.
 const cache = new Map()
-function nearby(x, z, reach) {
+// Firs that are down for now, by id, and when they fell.
+export const felled = new Map()
+function nearby(x, z, reach, all = false) {
   const trees = []
   const i0 = Math.floor((x - reach) / tileSize),
     j0 = Math.floor((z - reach) / tileSize)
@@ -21,7 +23,7 @@ function nearby(x, z, reach) {
         cache.set(key, roots)
       }
       for (const tree of roots)
-        if (Math.abs(tree.x - x) <= reach && Math.abs(tree.z - z) <= reach)
+        if (Math.abs(tree.x - x) <= reach && Math.abs(tree.z - z) <= reach && (all || !felled.has(tree.id)))
           trees.push(tree)
     }
   return trees
@@ -192,11 +194,12 @@ export function travel(p, dx, dz, walls = [], onDeck = () => false) {
   return { distance, blocked, slowed, wall }
 }
 
+export const trunksNear = nearby
 // The closest trunk within reach, for leaning against.
-export function trunkBeside(x, z, reach = 1.8) {
+export function trunkBeside(x, z, reach = 1.8, all = false) {
   let best = null,
     gap = reach
-  for (const t of nearby(x, z, reach + 0.5)) {
+  for (const t of nearby(x, z, reach + 0.5, all)) {
     const d = Math.hypot(t.x - x, t.z - z) - t.radius
     if (d < gap) {
       gap = d

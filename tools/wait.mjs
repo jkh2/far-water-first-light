@@ -8,10 +8,21 @@ const until = Date.now() + Number(minutes) * 60000
 let r = act(name, 'sit')
 console.log(`${r.result}. ${r.terrain}, ${r.senses.hear.join('; ')}`)
 if (!r.self.seated) process.exit(1)
-let last = '',
-  here = new Set((r.others || []).map((o) => o.name))
+let last = ''
+// Calls arrive as "seconds ago", so remember when each one began.
+const told = []
+function calls(r) {
+  for (const c of [...(r.senses?.calls || [])].reverse()) {
+    const at = Date.now() - c.secondsAgo * 1000
+    if (told.some((o) => o.heard === c.heard && o.toward === c.toward && Math.abs(o.at - at) < 3000)) continue
+    told.push({ ...c, at })
+    console.log(`${c.heard}, ${c.from} to the ${c.toward}`)
+  }
+}
+let here = new Set((r.others || []).map((o) => o.name))
 const heard = new Set((r.others || []).map((o) => o.say?.id))
 while (Date.now() < until) {
+  calls(r)
   // Group the animals by what they are doing, so a grazing herd is one quiet line.
   const groups = {}
   for (const w of r.wildlife || []) (groups[w.doing] ||= []).push(w.animal)
