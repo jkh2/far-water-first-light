@@ -5,7 +5,7 @@ import assert from 'node:assert/strict'
 import { spawn as start } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { createLedger, savedLedger, gatherView, work, regrow, within, packOf, laden, swings, lumber, sheltered, regrowMs, mostCarried } from './src/gather.js'
+import { createLedger, savedLedger, gatherView, work, regrow, within, packOf, laden, swings, lumber, sheltered, regrowMs, mostCarried, logCount, breakUp, rotMs } from './src/gather.js'
 import { felled, trunkBeside, travel, tentFits, trunksNear } from './src/contact.js'
 import { boulders, stonesNear, taken, loose } from './src/stones.js'
 import { stand, rand } from './src/forest.js'
@@ -21,7 +21,7 @@ const chopDown = (l, who, t, from = 0) => {
   return said
 }
 
-test('A fir takes a few swings, pays a little for each and most at the end', () => {
+test('A fir takes a few swings, then comes down in logs that hold the rest', () => {
   const l = createLedger()
   assert.equal(within(l, 'a', beside(lone)).what, 'chop')
   const got = []
@@ -31,10 +31,33 @@ test('A fir takes a few swings, pays a little for each and most at the end', () 
     got.push(packOf(l, 'a').wood)
   }
   assert(felled.has(lone.id))
-  assert.equal(got.at(-1), lumber(lone))
-  assert(got[0] > 0 && got.at(-1) - got.at(-2) > got[0])
-  assert.equal(within(l, 'a', beside(lone)), null)
-  assert.equal(packOf(l, 'b').wood, 0)
+  assert.deepEqual(got, got.map((_, n) => n + 1), 'one for each swing')
+  assert.equal(l.logs.length, logCount(lone))
+  assert(l.logs.reduce((n, g) => n + g.wood, 0) >= lumber(lone))
+  // It goes over away from whoever cut it, and lies in a line.
+  const from = beside(lone)
+  for (const g of l.logs) assert((g.x - lone.x) * (lone.x - from.x) + (g.z - lone.z) * (lone.z - from.z) > 0)
+  // One chops, another hauls, and nobody can take the same log twice.
+  const first = l.logs[0]
+  assert.equal(within(l, 'b', first).what, 'log')
+  assert.match(work(l, 'b', first, 'log', 0), /shoulder/)
+  assert.equal(packOf(l, 'b').wood, first.wood)
+  assert(!l.logs.includes(first))
+  for (const g of [...l.logs]) work(l, 'b', g, 'log', 0)
+  assert.equal(l.logs.length, 0)
+  assert.match(work(l, 'b', first, 'log', 0), /No log/)
+})
+test('Logs rot away in time, and none rolls into the lake', () => {
+  const l = createLedger()
+  chopDown(l, 'a', lone, 5000)
+  regrow(l, 5000 + rotMs - 1)
+  assert(l.logs.length)
+  regrow(l, 10000 + rotMs + 1)
+  assert.equal(l.logs.length, 0)
+  let shore = 0
+  while (height(0, shore) > 0.6) shore -= 0.25
+  const t = { id: '0,0', x: 0, z: shore, size: 16, radius: 0.25 }
+  for (const g of breakUp(t, { x: 0, z: shore + 1 }, 0)) assert(height(g.x, g.z) > 0, `${height(g.x, g.z)}`)
 })
 test('Nobody swings like a machine, and two friends are quicker than one', () => {
   const l = createLedger()
@@ -154,7 +177,9 @@ test('A person and a Home gather in one forest, and it is remembered', async () 
     }
     const seen = await post('/trail/sync', who)
     assert.deepEqual(seen.gathered.felled, [lone.id])
-    assert.equal(seen.gathered.pack.wood, lumber(lone))
+    assert.equal(seen.gathered.pack.wood, swings(lone))
+    assert.equal(seen.gathered.logs.length, logCount(lone))
+    assert(seen.gathered.logs.every((g) => g.age >= 0 && g.age < 5000 && !('wood' in g)))
     assert.equal((await post('/trail/sync', { ...who, gathered: seen.gathered.revision })).gathered, undefined, 'sent only when it changes')
     const home = await post('/trail/agent', { key: 'a-stable-test-key-1', name: 'Home', action: 'chop' })
     assert.deepEqual(home.self.pack, { wood: 0, stone: 0 })
@@ -165,7 +190,8 @@ test('A person and a Home gather in one forest, and it is remembered', async () 
     await boot()
     const after = await post('/trail/sync', who)
     assert.deepEqual(after.gathered.felled, [lone.id])
-    assert.equal(after.gathered.lost[0].wood, lumber(lone))
+    assert.equal(after.gathered.lost[0].wood, swings(lone))
+    assert.equal(after.gathered.logs.length, logCount(lone))
     assert(!JSON.stringify(after).includes('k1:'), 'no owner is ever shown')
   } finally {
     proc.kill()

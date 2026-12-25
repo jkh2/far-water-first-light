@@ -410,7 +410,7 @@ function resources() {
               : canDrink
             ? 'E  ·  Drink water'
             : job
-              ? 'E  ·  ' + (job.what === 'stone' ? 'Pick up a stone' : 'Chop this fir')
+              ? 'E  ·  ' + ({ stone: 'Pick up a stone', log: 'Pick up a log' }[job.what] ?? 'Chop this fir')
             : signText(),
     )
 }
@@ -1204,6 +1204,10 @@ function move(dt) {
   }
   bench.draw()
   drawPointers()
+  for (const p of woods.draw()) {
+    const d = Math.hypot(p.x - me.x, p.z - me.z)
+    if (sound && audio && d < 160) for (const late of [0, 90, 210]) setTimeout(() => knock(audio, false, { gain: (1.6 * (prefs.sound.all / 100) ** 1.6) / (1 + (d / 14) ** 2) }), late)
+  }
   bench.turn(dt)
   herd.draw(dt, t)
   small.draw(dt, t)

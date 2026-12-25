@@ -66,7 +66,7 @@ const pine = new T.ShaderMaterial({
   uniforms: { ...uniforms, tree: { value: fir() } },
   side: T.DoubleSide,
   vertexShader: `varying vec2 v;varying vec3 wp;varying float k; attribute float shade;
- void main(){v=uv;wp=position;k=shade;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+ void main(){v=uv;wp=(modelMatrix*vec4(position,1.)).xyz;k=shade;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
   fragmentShader:
     common +
     `varying vec2 v;varying vec3 wp;varying float k;uniform sampler2D tree;
@@ -82,8 +82,8 @@ const bark = new T.ShaderMaterial({
   vertexShader: `varying vec2 v; varying vec3 wp,n;
   void main(){
     v=uv;
-    wp=(instanceMatrix*vec4(position,1.)).xyz;
-    n=normalize(mat3(instanceMatrix)*vec3(normal.x,0.,normal.z));
+    wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+    n=normalize(mat3(modelMatrix)*mat3(instanceMatrix)*vec3(normal.x,0.,normal.z));
     gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
   }`,
   fragmentShader:
@@ -166,6 +166,16 @@ const shadow = new T.MeshBasicMaterial({
   opacity: 0.28,
   depthWrite: false,
 })
+// One whole fir on its own, standing at the origin, so that it can go over.
+export function loneFir({ size, angle, shade, radius }) {
+  const g = new T.Group()
+  g.add(
+    instances(new T.CylinderGeometry(0.12, 1.05, 0.88, 10, 1, true).translate(0, 0.44, 0), bark, [[0, 0, 0, radius, size, radius, angle]]),
+    instances(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pine, [0, 1].map((a) => [0, 0, 0, size * 0.54, size, size, angle + a * 1.57, shade])),
+  )
+  for (const m of g.children) m.frustumCulled = false
+  return g
+}
 export function dispose(group) {
   group.traverse((o) => {
     o.geometry?.dispose()

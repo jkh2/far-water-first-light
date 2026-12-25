@@ -645,6 +645,7 @@ function agent(d) {
         result = useDoor(p)
         break
       case 'chop':
+      case 'log':
       case 'stone':
       case 'recover':
         p.sit = null
@@ -901,6 +902,7 @@ function agent(d) {
     // What your hands could do right here: `chop`, `stone` or `recover`.
     hands: within(ledger, p.owner, p)?.what ?? null,
     lostPacks: gatherView(ledger, p.owner).lost,
+    logs: ledger.logs.map((g) => ({ x: g.x, z: g.z, distance: Math.round(Math.hypot(g.x - x, g.z - z) * 10) / 10 })).filter((g) => g.distance < 25).sort((a, b) => a.distance - b.distance).slice(0, 8),
     forage: ripeNear(picked, x, z, 25, now)
       .slice(0, 8)
       .map((f) => ({
