@@ -55,7 +55,7 @@ import { openSongs, tidy } from './songs.mjs'
 import { createRadio, radioAt, inReach, hearing, videoOf, settleRadio, putOn, ended, skip, turnOff, radioView } from './src/radio.js'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
 import { createRafts, savedRafts, raftView, launch, board, leave, aboard, paddle, report, muster, onRaft, landing, seats, bow, deckAt } from './src/raft.js'
-import { flying, escort, readWing, wingView } from './src/wing.js'
+import { flying, escort, holdGlide, readWing, wingView } from './src/wing.js'
 import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, dogsHeard, noseFor, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
@@ -251,6 +251,11 @@ function keepCompany(now) {
     if (seated(p)) {
       tick(p, dt, false)
       Object.assign(p.follow, { x: friend?.x ?? p.x, z: friend?.z ?? p.z, gone: 0 })
+      continue
+    }
+    if (!friend && (p.follow.gone || 0) < 20 && holdGlide(p, surface, dt)) {
+      p.follow.gone = (p.follow.gone || 0) + dt
+      tick(p, dt, false)
       continue
     }
     // Where a friend goes by air, go at their shoulder.
@@ -1007,7 +1012,8 @@ function agent(d) {
       crouched: p.crouch > 0.5,
       ...(p.follow && { following: p.follow.name }),
       // Said once, when a friend was lost or a camp was reached.
-      ...(flying(p) && { flying: { speed: Math.round(p.wing.v), above: Math.round(p.y - surface(p.x, p.z)) } }),      ...(stopped && { stopped }),
+      ...(flying(p) && { flying: { speed: Math.round(p.wing.v), above: Math.round(p.y - surface(p.x, p.z)) } }),
+      ...(stopped && { stopped }),
       ...(startled && { startled }),
       mode: p.gentle ? 'peaceful' : 'adventure',
       ...(p.cooties && { cooties: `${p.cooties} of ${mostCooties}. Water washes them off` }),

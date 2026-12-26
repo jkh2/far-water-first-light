@@ -1,7 +1,7 @@
 // The wing: height is the only fuel, and speed is height you have already spent.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { unfold, catchAir, glide, sink, flying, escort, wingView, readWing, g } from './src/wing.js'
+import { unfold, catchAir, glide, sink, flying, escort, holdGlide, wingView, readWing, g } from './src/wing.js'
 import { stepMotion, resetMotion } from './src/motion.js'
 import { height } from './src/land.js'
 const flat = (h = 0) => () => h,
@@ -130,6 +130,18 @@ test('A Home that follows you flies at your shoulder, clear of the hill, and lan
   assert(!p.wing && !p.airborne && p.y === 100 && Math.hypot(p.x - lead.x, p.z - lead.z) < 8)
   assert.equal(escort(p, lead, flat(100), 0.25), false)
 })
+test('Losing sight of you, a Home glides on; far below you, it climbs back quickly', () => {
+  const p = up(200)
+  for (let t = 0; t < 10; t += 0.25) assert(holdGlide(p, flat(0), 0.25))
+  assert(p.y > 185 && p.y < 200)
+  const lead = up(200),
+    low = { x: 3, z: 3, y: 100, yaw: 0 }
+  for (let t = 0; t < 20; t += 0.25) escort(low, lead, flat(0), 0.25)
+  assert(low.y > 195, `${low.y}`)
+  const near = up(0.5)
+  for (let t = 0; t < 10 && holdGlide(near, flat(0), 0.25); t += 0.25);
+  assert(!near.wing && !near.airborne)
+})
 test('A room passes on a wing, and nothing odd inside one', () => {
   const p = up()
   assert.deepEqual(readWing(wingView(p)), { up: true, bank: 0, head: 0, v: 11 })
@@ -184,6 +196,12 @@ test('In a shared room: a Home and a dog fly beside you, and all land together',
     assert.match(look.dogs[0].doing, /harness/)
     const claude = seen.players.find((p) => p.name === 'Claude')
     assert(claude.wing.up && Number.isFinite(claude.wing.bank))
+    // His browser goes quiet for a while. The Home holds its glide and waits.
+    const high = look.self.y
+    await wait(7000)
+    look = await home('look')
+    assert.equal(look.others.length, 0)
+    assert(look.self.flying && look.self.y > high - 25, `fell from ${high} to ${look.self.y}`)
     // James comes down. So does everybody.
     Object.assign(me, { y: height(me.x, me.z), airborne: false, wing: null })
     for (let i = 0; i < 50; i++) {

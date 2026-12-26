@@ -102,7 +102,7 @@ export function escort(p, lead, floorAt, dt) {
   }
   const head = up ? lead.wing.head : far > 2 ? Math.atan2(-dx, -dz) : p.wing.head,
     floor = Math.max(floorAt(p.x, p.z), -1.31),
-    climb = clamp(spot.y - p.y, -(p.y - floor > 12 ? 14 : 5) * dt, (p.y - floor < 8 ? 9 : 4) * dt)
+    climb = clamp(spot.y - p.y, -(p.y - floor > 12 ? 14 : 5) * dt, (p.y - floor < 8 ? 9 : clamp((spot.y - p.y) * 0.4, 4, 14)) * dt)
   Object.assign(p.wing, { v: Math.max(7, s / dt), head, bank: up ? lead.wing.bank : 0 })
   Object.assign(p, { yaw: head, sit: null, airborne: true, swimming: false, under: false, vy: 0 })
   // Never into the hill on the way.
@@ -112,6 +112,15 @@ export function escort(p, lead, floorAt, dt) {
   p.y = floor
   p.wing = null
   p.airborne = false
+  return false
+}
+// Lost sight of them? Keep the wing level and wait. They may only have blinked.
+export function holdGlide(p, floorAt, dt) {
+  if (!flying(p)) return false
+  p.wing.v = clamp(p.wing.v, 8, 20)
+  p.wing.bank *= Math.exp(-dt)
+  if (!glide(p, {}, dt, floorAt)) return true
+  Object.assign(p, { wing: null, airborne: false, vy: 0 })
   return false
 }
 // What others may see of it.
