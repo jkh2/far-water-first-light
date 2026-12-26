@@ -33,6 +33,9 @@ tex.generateMipmaps = true
 tex.needsUpdate = true
 export const uniforms = {
   grain: { value: tex },
+  detailedFirs: { value: 0 },
+  canopyMap: { value: null },
+  canopyCenter: { value: new T.Vector2() },
   time: { value: 0 },
   sun: { value: new T.Vector3(0.55, 0.287, -0.79).normalize() },
   mirror: { value: null },
@@ -76,12 +79,25 @@ vec3 firelight(vec3 c,vec3 p){
 }
 float cloud(vec2 p){return texture2D(grain,p).r;}
 float grit(vec2 p){return texture2D(grain,p).g;}
+uniform sampler2D canopyMap;
+uniform vec2 canopyCenter;
+float underTrees(vec3 p){
+ vec2 at=p.xz-canopyCenter;
+ float fade=1.-smoothstep(38.,54.,length(p.xz-cameraPosition.xz));
+ if(fade<=.0)return 1.;
+ vec2 uv=at/128.+.5;
+ vec2 beam=sun.xz*.043/(.65+max(0.,sun.y));
+ float contact=texture2D(canopyMap,uv).a;
+ float shadowDensity=.35*texture2D(canopyMap,uv+beam*.46).a+.65*texture2D(canopyMap,uv+beam).a;
+ float dapples=smoothstep(.21,.78,cloud(p.xz*.064)+.12*grit(p.xz*.014));
+ return 1.-fade*min(.69,.47*contact+.5*shadowDensity*(.53+.62*dapples)*(1.-night));
+}
 vec3 amber=vec3(1.,.77,.48);
 vec3 horizon(vec3 d){
  float t=pow(max(0.,dot(d,sun)),4.);
- vec3 day=mix(vec3(.78,.865,.9),vec3(1.02,.86,.66),t);
- vec3 edge=mix(vec3(.55,.48,.63),vec3(1.,.55,.32),sqrt(t));
- return mix(mix(day,edge,dusk),vec3(.14,.21,.33)*(.13+.87*moonlight),night);
+ vec3 day=mix(vec3(.694,.831,.913),vec3(1.08,.925,.73),t);
+ vec3 edge=mix(vec3(.64,.44,.58),vec3(1.27,.55,.215),sqrt(t));
+ return mix(mix(day,edge,dusk),vec3(.127,.228,.383)*(.13+.87*moonlight),night);
 }
 // Under a full moon you can walk by it. With none there are only stars.
 vec3 moonlit(vec3 c){
@@ -98,8 +114,13 @@ vec3 mist(vec3 c,vec3 p){
     vec3 hue=vec3(.025,.235,.27)*(.66+.34*falloff);
     return moonlit(mix(hue,(c*vec3(.52,.9,1.)+rays*.17)*falloff,exp(-.072*t)));
  }
- float k=1.-exp(-max(t-16.,0.)*.00155*exp(-max(p.y,0.)*.0025));
- return firelight(c,p)+mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.005,.008,.061)),horizon(normalize(d))*vec3(.89,.955,1.),k);
+ float k=1.-exp(-max(t-16.,0.)*.00127*exp(-max(p.y,0.)*.0031));
+ // Warm low-angle light and a cool veil between the valley and distant ridges.
+ float back=pow(max(0.,dot(normalize(d),sun)),6.);
+ k+=dusk*(.085+.24*back)*smoothstep(35.,430.,t)*exp(-max(0.,p.y)*.012);
+ c*=mix(vec3(1.),vec3(1.32,.94,.80),dusk);
+ 
+ return firelight(c,p)+mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.012,.006,.043)),horizon(normalize(d))*vec3(.89,.955,1.),k);
 }
 `
 const vertexShader = `
@@ -119,51 +140,92 @@ function shader(fragment, vert = vertexShader) {
 export const sky = shader(
   `
 uniform float cloudDrift;
+// Stereographic coordinates keep the stars fixed when a camera moves or turns.
+// Each cell has a margin. Filtering tracks pixel footprint, even in binoculars.
+vec3 starlight(vec2 sky, float scale, float cutoff){
+ vec2 cell=sky*scale;
+ vec3 seed=texelFetch(grain,ivec2(mod(floor(cell),512.)),0).gbr;
+ vec2 off=fract(cell)-(.2+.60*vec2(seed.x,fract(seed.z*17.23)));
+ float px=clamp(length(fwidth(cell))*.67,.025,.44);
+ float l=length(off);
+ float power=smoothstep(cutoff,1.,seed.y);
+ float core=exp(-l*l/(px*px*.56));
+ float halo=exp(-l*l/(px*px*3.4));
+ vec3 hue=mix(vec3(.63,.8,1.),vec3(1.,.88,.69),seed.x);
+ return hue*(core+.08*halo)*power*min(1.,.28/px);
+}
+float vapor(vec2 u){
+ return cloud(u)+.27*cloud(u*3.7)+.092*cloud(u*13.);
+}
 void main(){
  vec3 d=normalize(wp-cameraPosition);
  if(under>.5){gl_FragColor=vec4(moonlit(vec3(.018,.19,.236)),1.);return;}
- float mu=max(dot(d,sun),0.);
- float h=max(d.y,0.);
- vec3 zenith=mix(mix(vec3(.085,.392,.637),vec3(.135,.16,.35),dusk),vec3(.009,.017,.071)*(.45+.55*moonlight),night);
- vec3 c=mix(horizon(d),zenith,1.-exp(-h*3.55));
- // Pin stars to directions in the sky, behind the drifting cloud layer.
+ float mu=clamp(dot(d,sun),0.,1.),h=max(d.y,0.);
+ vec3 zenith=mix(mix(vec3(.034,.25,.505),vec3(.096,.124,.29),dusk),vec3(.008,.016,.057)*(.48+.52*moonlight),night);
+ vec3 c=mix(horizon(d),zenith,1.-exp(-h*3.25));
+ c+=vec3(.06,.109,.133)*sin(3.14*h)*(1.-dusk)*(1.-night);
+ float m=clamp(dot(d,moon),-1.,1.);
  if(night>.001){
-   vec2 grid=d.xz/(1.+h)*155.;
-   vec2 id=floor(grid);
-   vec3 seed=texelFetch(grain,ivec2(mod(id,512.)),0).rgb;
-   vec2 offset=fract(grid)-(.22+.56*vec2(seed.b,fract(seed.r*13.)));
-   float star=1.-smoothstep(.015,.17,length(offset));
-   c+=vec3(.78,.86,1.)*night*smoothstep(.06,.32,h)*star*smoothstep(.90,1.,seed.g);
+   vec2 plane=d.xz/(1.+h);
+   // A faint irregular ribbon with dusty dark lanes. It stays put behind clouds.
+   float dust=cloud(plane*.81+.37)+.32*cloud(plane*3.)+.13*grit(plane*.34);
+   float latitude=dot(d,normalize(vec3(.85,-.53,-.12)))+.07*(dust-.7);
+   float belt=exp(-latitude*latitude*32.);
+   float lane=1.-.68*exp(-pow(abs(latitude*41.+(dust-.75)*6.),2.));
+   vec3 nebula=mix(vec3(.09,.18,.31),vec3(.39,.24,.25),smoothstep(.5,1.1,dust));
+   vec3 stars=starlight(plane,77.,.934)*1.34+starlight(plane+.31,193.,.884)*(.47+.63*belt);
+   vec3 dustLight=nebula*belt*lane*smoothstep(.36,1.16,dust)+vec3(.02,.047,.073)*belt;
+   c+=night*smoothstep(.018,.28,h)*(stars+dustLight*(1.-.5*moonlight))*(1.-.92*pow(max(0.,m),58.)*moonlight);
  }
- vec2 uv=d.xz/(h+.055)*vec2(.072,.115)+cloudDrift;
- float n=cloud(uv)+.23*cloud(uv*3.7)+.09*cloud(uv*13.);
- float q=smoothstep(.67,.9,n)*smoothstep(.025,.22,h);
- vec3 cloudTint=mix(vec3(.85,.85,.86),vec3(1.,.97,.89),smoothstep(.72,1.,n))-dusk*vec3(.13,.29,.29);
- c=mix(c,mix(cloudTint,vec3(.115,.16,.25)*(.16+.84*moonlight),night),q*.9);
- // The moon itself: a small sphere, lit from the side its month says.
- float m=dot(d,moon);
- // Bright enough to burn through a thin cloud, dimmed by a thick one.
- float veil=1.-.38*q;
- if(m>.9 && moon.y>-.12){
-   float full=.5+.5*cos(moonAge*6.28318);
-   vec3 tint=mix(vec3(1.,.7,.38),vec3(.8,.89,1.),smoothstep(.06,.46,moon.y));
-   c+=night*full*tint*(veil*(.2*pow(m,90.)+.34*pow(m,900.))+q*(.13*pow(m,30.)+.2*pow(m,220.)));
+ // Broad, cool undersides and a thin sunward edge. All drift ratios repeat
+ // cleanly after ten wraps of the room clock's cloud offset.
+ vec2 uv=d.xz/(h+.095)*vec2(.086,.101)+cloudDrift;
+ float n=vapor(uv);
+ float side=vapor(uv+sun.xz*.013);
+ float q=smoothstep(.675,.91,n)*smoothstep(.012,.18,h);
+ float rim=clamp((n-side)*3.7+.39,0.,1.);
+ float glow=pow(mu,7.);
+ vec3 shade=mix(vec3(.48,.61,.74),vec3(.29,.25,.42),dusk);
+ vec3 edge=mix(vec3(1.,.99,.955),vec3(1.,.48,.225),dusk);
+ vec3 tint=mix(shade,edge,clamp(.18+.68*rim+.35*glow+.18*(n-.8),0.,1.));
+ tint+=dusk*vec3(.48,.17,.045)*glow;
+ float wisps=smoothstep(.59,.84,cloud(vec2(uv.x*1.7,uv.y*5.1))+.12*cloud(uv*9.))*smoothstep(.05,.29,h);
+ c=mix(c,edge,wisps*.24*(1.-night));
+ c=mix(c,mix(tint,vec3(.12,.18,.295)*(.15+.85*moonlight)*(.68+.45*rim),night),q*mix(.96,.77,night));
+ if(m>.83 && moon.y>-.12){
+   float phase=moonAge*6.283185;
+   float lit=.5+.5*cos(phase),veil=1.-.58*q;
+   vec3 ice=mix(vec3(1.,.69,.38),vec3(.87,.925,1.),smoothstep(.045,.43,moon.y));
+   c+=night*lit*ice*(veil*(.116*pow(m,30.)+.22*pow(m,210.)+.38*pow(m,830.))+q*.19*pow(m,45.));
    vec3 r=normalize(cross(vec3(0.,1.,0.),moon)),u=cross(moon,r);
-   vec2 at=vec2(dot(d,r),dot(d,u))/.031;
-   float l=dot(at,at);
-   if(l<1.){
-     vec3 n=vec3(at,sqrt(1.-l));
-     float t=moonAge*6.28318;
-     float day=smoothstep(-.05,.16,dot(n,vec3(sin(t),0.,cos(t))));
-     float seas=smoothstep(.42,.75,cloud(at*.052+.31)+.2*cloud(at*.19+.7));
-     float rim=1.-smoothstep(.86,1.,l);
-     vec3 face=tint*(1.16-.4*seas)*(.82+.18*n.z);
-     c=mix(c,mix(c*.35+vec3(.012,.016,.026)*night,mix(c+face*.3,face,night),day),rim*veil);
+   vec2 at=vec2(dot(d,r),dot(d,u))/.041;
+   float l=length(at);
+   float aa=clamp(fwidth(l),.002,.12);
+   if(l<1.+aa){
+     vec3 normal=vec3(at,sqrt(max(0.,1.-l*l)));
+     vec2 st=at/(normal.z+.95);
+     float sea=cloud(st*.264+.52)+.27*cloud(st*.68)+.12*grit(st*.21);
+     float highland=smoothstep(.47,.81,sea);
+     float pits=0.;
+     for(int i=0;i<3;i++){
+       vec2 v=st*(4.+float(i*i)*5.);
+       vec3 f=texelFetch(grain,ivec2(mod(floor(v)+93.,512.)),0).gbr;
+       float radius=.07+.17*f.y;
+       float rr=length(fract(v)-.27-.45*f.xz)/radius;
+       pits+=(smoothstep(.66,.99,rr)-smoothstep(1.,1.4,rr)-.58*(1.-smoothstep(.55,.94,rr)))*.115;
+     }
+     float diffuse=dot(normal,vec3(sin(phase),0.,cos(phase)));
+     float day=smoothstep(-.018,.057,diffuse+.15*pits);
+     vec3 face=ice*(.61+.44*highland+pits+.105*(sea-.5))*(.88+.12*normal.z);
+     vec3 shadow=mix(c,vec3(.034,.052,.084),night*.85);
+     c=mix(c,mix(shadow,mix(c+face*.28,face,night),day),(1.-smoothstep(1.-aa,1.+aa,l))*veil);
    }
  }
- c+=(1.-night)*vec3(1.,.7,.34)*(.19*pow(mu,6.)+.35*pow(mu,64.)+.48*pow(mu,620.)+1.1*smoothstep(.99981,.9999,mu));
+ vec3 gold=mix(vec3(1.,.91,.68),vec3(1.,.49,.16),dusk);
+ c+=(1.-night)*gold*(.14*pow(mu,5.)+.36*pow(mu,55.)+.51*pow(mu,690.)+1.8*smoothstep(.99974,.99988,mu))*(1.-q*.67);
  gl_FragColor=vec4(c,1.);
-}`,
+}
+`,
   `varying vec3 wp;void main(){wp=cameraPosition+position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);gl_Position.z=gl_Position.w;}`,
 )
 sky.depthWrite = false
@@ -185,16 +247,29 @@ void main(){
  float strata=cloud(vec2(p.x*.008,p.y*.113+p.x*.024+p.z*.014));
  k+=.52*(cracks-.61)+.34*(strata-.49);
  float s=smoothstep(.07,.34,slope+(r-.72)*.35);
- vec3 meadow=mix(vec3(.266,.365,.146),vec3(.75,.635,.296),smoothstep(.41,.97,r+smoothstep(125.,300.,p.x)*.3));
- meadow=mix(meadow,vec3(.098,.206,.119),smoothstep(.27,.75,forest)*.83);
- vec3 gravel=mix(vec3(.196,.2,.225),vec3(.67,.594,.5),smoothstep(.21,.85,k+.26*(r-.65)));
+ vec3 meadow=mix(vec3(.19,.297,.133),vec3(.595,.54,.251),smoothstep(.41,.97,r+smoothstep(125.,300.,p.x)*.3));
+ meadow=mix(meadow,vec3(.112,.176,.098),smoothstep(.27,.75,forest)*.83);
+ vec3 gravel=mix(vec3(.15,.167,.2),vec3(.59,.536,.47),smoothstep(.21,.85,k+.26*(r-.65)));
  vec3 albedo=mix(meadow,gravel,max(s,smoothstep(66.,136.,p.y+24.*r)));
  float snow=smoothstep(98.,157.,p.y+67.*(k-.48)+32.*(r-.7)-slope*126.);
  albedo=mix(albedo,vec3(.94,.956,1.),snow);
  albedo=mix(vec3(.72,.606,.423),albedo,smoothstep(.35,1.85,p.y+.8*(k-.5)));
  float l=mix(dot(sun,n),dot(moon,n),night)+.23*(fine-.45);
  vec3 shade=vec3(.41,.545,.735)+max(0.,l)*vec3(1.12,.851,.551)+.18*smoothstep(-.09,.14,l)*vec3(1.,.84,.6);
- vec3 c=albedo*shade*(.65+.68*fine);
+ // Fine grit, moss, exposed mineral and veins in the cliff follow global
+ // position, so they continue across tile edges and levels of detail.
+ float closeUp=1.-smoothstep(3.,42.,distance(cameraPosition,p));
+ float chips=cloud(uv*.37+vec2(.24,.7))+.26*grit(uv*.15);
+ float seam=1.-smoothstep(.009,.067,abs(chips-.64));
+ float soil=smoothstep(.54,.83,chips+.16*(k-.5))*(1.-snow);
+ vec3 duff=mix(vec3(.127,.089,.048),vec3(.455,.357,.204),smoothstep(.28,.84,fine));
+ albedo=mix(albedo,duff,soil*closeUp*(.41+.38*forest));
+ float shards=cloud(vec2(p.x+p.z,p.y*2.+p.z*.48)*.11+.055*cracks);
+ float face=smoothstep(.08,.47,slope)*(1.-snow);
+ albedo*=1.+face*(.64*(shards-.5)-.23*(1.-smoothstep(.014,.068,abs(strata-.49))));
+ albedo*=1.+closeUp*(.62*(chips-.63)-.13*seam+.19*(grit(uv*.24)-.5));
+ vec3 c=albedo*shade*(.65+.68*fine)*underTrees(p);
+ c*=1.-.19*smoothstep(65.,190.,p.y)*max(0.,l);
  // The ground shader writes display colours directly. Roll off the brightest
  // sunlit facets before the lake haze, preserving texture on snow at noon.
  float highSun=smoothstep(.42,.93,sun.y)*smoothstep(50.,125.,p.y);
@@ -202,41 +277,80 @@ void main(){
  vec3 excess=max(noon-.82,vec3(0.));
  vec3 shoulder=min(noon,vec3(.82))+.18*excess/(.18+excess);
  c=mix(c,shoulder,highSun);
- c*=mix(.67,1.,smoothstep(-.02,.29,p.y));
+  // Shore transitions follow signed elevation, even on remote procedural lakes.
+ float dry=smoothstep(-.025,.36,p.y+.12*(fine-.5));
+ c*=mix(vec3(.51,.59,.63),vec3(1.),dry);
+ if(p.y<0. && under<.5){
+   float path=-p.y/max(.19,normalize(cameraPosition-p).y);
+   vec3 transmission=exp(-path*vec3(.89,.49,.43));
+   vec3 bottom=mix(vec3(.13,.25,.23),vec3(.87,.81,.64),smoothstep(.24,.84,fine));
+   float caustic=cloud(p.xz*.037+time*.004)+cloud(p.zx*.059-time*.006);
+   float lace=1.-smoothstep(.0,.055,abs(caustic-1.02));
+   bottom*=vec3(.81,.97,.98)*(.94+lace*.34);
+   c=mix(vec3(.012,.172,.212),bottom,transmission);
+   c+=vec3(.008,.13,.10)*exp(-.35*path);
+ }
+
  gl_FragColor=vec4(mist(c,p),1.);
 }`,
   `attribute float cover;varying vec3 wp,norm;varying float forest;void main(){wp=position;norm=normal;forest=cover;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
 )
 export const water = shader(
   `
-uniform sampler2D mirror;uniform vec2 size;
+uniform sampler2D mirror;
+uniform vec2 size;
 void main(){
- vec3 p=wp;vec3 d=normalize(p-cameraPosition);
+ vec3 p=wp;
+ vec3 d=normalize(p-cameraPosition);
+ float dist=distance(cameraPosition,p);
  vec2 uv=gl_FragCoord.xy/size;
- float t=time*.024;
- float s=cloud(p.xz*vec2(.063,.31)+t)+.6*cloud(p.zx*vec2(.22,.12)-t)+.38*cloud(p.xz*vec2(.18,.8)-t);
- float rip=s-.94;
+ float t=time*.027;
+ // Crossed wave trains travel in world metres. Preserve broad swells in the distance.
+ vec2 a=p.xz;
+ vec2 b=mat2(.84,.543,-.543,.84)*a;
+ vec2 swell=texture2D(grain,a*vec2(.021,.087)+vec2(.31,-1.)*t).rg-.5;
+ vec2 riff=texture2D(grain,b*vec2(.046,.19)+vec2(.42,1.1)*t).rg-.5;
+ vec2 detail=texture2D(grain,a*vec2(.108,.42)+vec2(-.65,1.45)*t).rg-.5;
+ float billow=sin(dot(a,vec2(.47,2.14))+time*1.87+4.*swell.x);
+ float crossing=sin(dot(a,vec2(-2.39,3.08))-time*2.4+6.*riff.x);
+ float nearWave=1.-smoothstep(3.,76.,dist);
+ vec2 slope=vec2(.074*riff.x+.045*swell.x,.16*swell.x-.11*riff.x);
+ slope+=nearWave*(vec2(.039,.09)*detail.x+.012*vec2(crossing,1.7*billow+crossing));
+ vec3 n=normalize(vec3(slope.x,1.,slope.y));
  if(under>.5){
-   float windowLight=smoothstep(.59,.71,d.y+rip*.14);
-   vec3 surface=mix(vec3(.035,.25,.28),vec3(.62,.89,.88),windowLight);
-   surface+=vec3(.82,.9,.76)*pow(max(0.,dot(d,normalize(vec3(sun.x,.93,sun.z)))),64.)+rip*.18;
-   gl_FragColor=vec4(moonlit(mix(vec3(.018,.19,.236),surface,exp(-distance(p,cameraPosition)*.049))),1.);return;
+   float windowLight=smoothstep(.60,.72,dot(n,d));
+   vec3 surface=mix(vec3(.028,.23,.265),vec3(.6,.875,.91),windowLight);
+   surface+=vec3(.82,.9,.76)*pow(max(0.,dot(d,normalize(vec3(sun.x,.93,sun.z)))),64.)+slope.y;
+   gl_FragColor=vec4(moonlit(mix(vec3(.018,.19,.236),surface,exp(-dist*.049))),1.);return;
  }
- vec2 q=clamp(vec2(1.-uv.x,uv.y)+vec2(.015,.042)*rip,0.002,.998);
- vec3 ref=texture2D(mirror,q).rgb;
- float f=pow(1.-abs(d.y),4.);
- vec3 seabed=mix(vec3(.074,.462,.428),vec3(.03,.28,.36),smoothstep(3.,53.,distance(cameraPosition,p)));
- vec3 c=mix(moonlit(seabed)*(1.+rip*.35),ref*vec3(.79,.997,1.),.17+.79*f);
- vec3 ray=reflect(d,normalize(vec3(.085*rip,1.,.21*rip)));
- c+=(1.-night)*vec3(1.,.845,.544)*pow(max(0.,dot(ray,sun)),480.)*2.;
- c+=night*moonlight*vec3(.35,.46,.65)*pow(max(0.,dot(ray,moon)),350.);
- gl_FragColor=vec4(mix(c,horizon(d),smoothstep(300.,1700.,distance(p,cameraPosition))),1.);
-}`,
+ vec2 q=vec2(1.-uv.x,uv.y);
+ vec2 shift=vec2(slope.x*.19,slope.y*.58)*(.52+.48*nearWave);
+ vec3 ref=texture2D(mirror,clamp(q+shift,.002,.998)).rgb;
+ vec3 ray=reflect(d,n);
+ float grazing=clamp(1.+dot(d,n),0.,1.);
+ float f=.048+.895*pow(grazing,4.);
+ // The real ground beneath the lake supplies depth colour. Let it through
+ // between glints, then hide it towards the horizon.
+ vec3 tint=moonlit(vec3(.018,.255,.292))*(.94+slope.y);
+ vec3 c=mix(tint,ref*vec3(.86,.982,1.),f);
+ float solar=max(0.,dot(ray,sun)),lunar=max(0.,dot(ray,moon));
+ vec3 spark=mix(vec3(1.,.94,.77),vec3(1.,.605,.278),dusk)*(1.-night)
+   *(.34*pow(solar,220.)+2.15*pow(solar,3100.));
+ spark+=night*moonlight*vec3(.72,.84,1.)*(.23*pow(lunar,220.)+.94*pow(lunar,2400.));
+ float haze=smoothstep(220.,1300.,dist);
+ float alpha=clamp(.14+.86*f+.36*smoothstep(8.,64.,dist)+spark.g+haze,0.,1.);
+ c=mix(c,horizon(d),haze);
+ gl_FragColor=vec4(c+spark/max(.28,alpha),alpha);
+}
+`,
   vertexShader.replace(
     'wp=position',
     'wp=position+vec3(cameraPosition.x,0.,cameraPosition.z)',
   ),
 )
+// Keep the lake in front of the bottom but behind the duck and fish rings.
+water.transparent = true
+water.forceSinglePass = true
 // Fish, and the log they lie under. Bent along its length by its own swimming.
 export const fishSkin = shader(
   `

@@ -10,7 +10,7 @@ import {
   signsNear,
   swing,
 } from './src/build.js'
-import { travel } from './src/contact.js'
+import { hike } from './src/contact.js'
 import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { stepWarmth, byFire } from './src/cold.js'
@@ -836,7 +836,7 @@ function agent(d) {
         // Creeping, a step is a short one.
         let dist = Math.min(len, p.low ? 2 : 12)
         p.yaw = Math.atan2(-dx, -dz)
-        const move = travel(
+        const move = hike(
           p,
           (dx / len) * dist,
           (dz / len) * dist,

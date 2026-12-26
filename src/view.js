@@ -1,3 +1,4 @@
+import { canSeePlane, frameMeter } from './render-budget.js'
 import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
@@ -40,7 +41,7 @@ import { hearths } from './fire.js'
 import { lately } from './wild.js'
 import { smallView } from './smallgame.js'
 import { fireNear, heatOf, tend, fireplaces, reachOf } from './hearth.js'
-import { travel, cameraLimit } from './contact.js'
+import { hike, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio, sounds, loudOf } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
@@ -125,6 +126,7 @@ function makeRenderer() {
   }
 }
 const renderer = makeRenderer()
+const meter = frameMeter(renderer), mirrorDirection = new T.Vector3()
 renderer.domElement.id = 'view'
 // One plane, always there and usually out of the way, so nothing is recompiled.
 const surfaceOnly = new T.Plane(new T.Vector3(0, 1, 0), 1e6)
@@ -234,14 +236,15 @@ window.onresize = resize
 resize()
 const dome = new T.Mesh(new T.SphereGeometry(1200, 32, 20), sky)
 dome.frustumCulled = false
-dome.renderOrder = -10
+// Shade only sky pixels left over after opaque terrain and trees.
+dome.renderOrder = 10
 scene.add(dome)
 const lake = new T.Mesh(
   new T.PlaneGeometry(3800, 3800).rotateX(-Math.PI / 2),
   water,
 )
 lake.frustumCulled = false
-lake.renderOrder = 2
+lake.renderOrder = 1
 scene.add(lake)
 U.mirror.value = target.texture
 const light = new T.DirectionalLight(0xffdfaa, 2.1)
@@ -1345,7 +1348,7 @@ function move(dt) {
               : 4.2) *
         Math.min(1, v)) /
       Math.hypot(1, me.swimming || me.airborne ? 0 : slope)
-    const { distance } = travel(
+    const { distance } = hike(
       me,
       step * dx,
       step * dz,
@@ -1364,7 +1367,7 @@ function move(dt) {
         // Down among the branches, a trunk is as solid as ever.
         if (p.y - height(x, z) > 9) return false
         const try1 = { x: p.x, z: p.z, airborne: true }
-        return travel(try1, x - p.x, z - p.z, bench.walls, bench.onDeck).blocked
+        return hike(try1, x - p.x, z - p.z, bench.walls, bench.onDeck).blocked
       })
       if (down) {
         toast(down.says, 4)
@@ -1643,9 +1646,15 @@ function draw(now) {
   }
   draw.at = now
   draw.sig = signature
+  meter?.begin()
+  let reflected = false
+  cam.updateMatrixWorld()
+  stream.frame(cam)
+  const axes = cam.matrixWorld.elements
   if (skip % 6 === 0 || soft) hud()
   if (
     !me.under &&
+    canSeePlane(-axes[9], axes[5], axes[1], 1 / cam.projectionMatrix.elements[5], cam.aspect) &&
     (high ||
       soft ||
       dial.open ||
@@ -1653,7 +1662,8 @@ function draw(now) {
       Math.abs(me.yaw - (draw.lastYaw || 0)) > 0.05)
   ) {
     draw.lastYaw = me.yaw
-    let dir = cam.getWorldDirection(new T.Vector3())
+    reflected = true
+    const dir = cam.getWorldDirection(mirrorDirection)
     dir.y *= -1
     mirrorCam.position.copy(cam.position)
     mirrorCam.position.y *= -1
@@ -1669,6 +1679,7 @@ function draw(now) {
     lake.visible = true
   }
   renderer.render(scene, cam)
+  meter?.end(now, reflected)
   if (shutter) {
     shutter = false
     // The nearest waypoint you named is a better title than "Backcountry".
