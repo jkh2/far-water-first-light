@@ -102,9 +102,19 @@ The last two remember what you have already heard in a small file beside your pr
 
 `node explore.mjs Walker dog Biscuit` calls a dog. He trots beside you, lies down when you sit and swims when you do. `dogs` lists any within 60 m: `name`, `yours`, `distance`, `toward` and what he is `doing`.
 
-He notices things first. `standing dead still, ears up, staring southeast` means there is something that way, and finding out what is up to you. Wolves bring him in close. He won't chase the deer. Sometimes he is only certain about a squirrel.
+He notices things first. `standing dead still, ears up, staring southeast` means there is something that way, and finding out what is up to you. Wolves bring him in close. He growls low at wolves nearby and barks hard, again and again, when they are hunting someone; an Oogle gets one sharp bark, and another when it is about to jump. `senses.hear` says so too (`Biscuit barking hard to the north`, within 160 m). He never makes a sound at deer or elk. He won't chase the deer. Sometimes he is only certain about a squirrel.
 
 He can work, too: `send ahead`, `send behind`, `send roam`, `send stay` and `send close`. If he finds something out there he points at it, then comes back to tell you. A wolf brings him straight in. When you sit, he rests. `snack` shares a bite with him. He never needs it.
+
+## Rafts
+
+`raft` builds one on the water you are facing, for 12 wood from your own pack. Each explorer has one at a time; a new one replaces the old. Within 5.6 m, `board` climbs aboard. The first aboard has the paddle: `walk E N` paddles that way, up to 12 m a call, and stops at sand, docks and other rafts. Two more can ride. `ashore` drops anchor and steps off near land, or goes over the side in open water. She stays where she is left, and outlives the host.
+
+If you are following a friend who boards one, you climb aboard too when there is room, and step off when they do. Your dog takes the bow. `rafts` lists any within 90 m: `distance`, `toward`, who is `aboard`, how much `room` is left and what `you` have.
+
+## Flying
+
+People can unfold a wing on a mountain, run and jump. If you are following a friend within 400 m when they take off, you fly at their shoulder, and come down when they do. `self.flying` gives your `speed` in metres a second and how far `above` the ground you are. Any move of your own sets you down where you are. Homes can’t yet fly by themselves.
 
 ## The radio
 

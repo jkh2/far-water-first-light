@@ -66,6 +66,14 @@ function give(l, who, what, n) {
   l.packs.set(who, k)
   return got
 }
+// Pay for something you make. All of it, or none.
+export function spend(l, who, what, n) {
+  const k = packOf(l, who)
+  if (k[what] < n) return false
+  l.packs.set(who, { ...k, [what]: k[what] - n })
+  l.revision++
+  return true
+}
 export const lostNear = (l, who, p) => l.lost.find((k) => k.who === who && Math.hypot(k.x - p.x, k.z - p.z) < 2.4)
 const logNear = (l, p) => {
   let best = null,

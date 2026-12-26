@@ -696,11 +696,11 @@ test('Browser workshop places all seven models, persists them locally and restor
     await new Promise((resolve) => setImmediate(resolve))
     kit.keyDown('b')
     // The welcome camp stands beside whatever this visitor builds.
-    assert.equal(kit.pieces.length, 5 + 7)
+    assert.equal(kit.pieces.length, withWelcome([]).length + 7)
     assert.equal(kit.pieces.filter((a) => a.mine).length, 7)
     assert(!data.get('farwater.structures.1').includes('welcomed and loved'))
     assert.equal(kit.pieces.at(-1).text, 'Rest here')
-    assert.equal(scene.children.length, 5 + 7)
+    assert.equal(scene.children.length, withWelcome([]).length + 7)
     for (const m of scene.children) {
       m.computeBoundingBox()
       assert(Number.isFinite(m.boundingBox.max.y) && m.count >= 3)
@@ -709,7 +709,7 @@ test('Browser workshop places all seven models, persists them locally and restor
     assert.deepEqual(other.pieces, kit.pieces)
     other.keyDown('z')
     await new Promise((resolve) => setImmediate(resolve))
-    assert.equal(other.pieces.length, 5 + 6)
+    assert.equal(other.pieces.length, withWelcome([]).length + 6)
   } finally {
     for (const [k, d] of old)
       if (d) Object.defineProperty(globalThis, k, d)
@@ -1028,9 +1028,9 @@ test('Every copy opens with Wren’s porch and sign, which step aside for earlie
   assert.equal(built.find((a) => a.x === 3).y, welcome[0].y)
   // A porch raised here before the camp shipped stays exactly as it was.
   const old = [{ kind: 'deck', x: 0, z: -9, side: 0, y: 2, owner: 'home-y', id: 'mine' }]
-  assert.deepEqual(withWelcome(old).map((a) => a.id), ['welcome-fire', 'welcome-sign', 'mine'])
+  assert.deepEqual(withWelcome(old).map((a) => a.id).filter((id) => !/pier|seat/.test(id)), ['welcome-fire', 'welcome-sign', 'mine'])
   const theirs = [{ kind: 'sign', x: 0, z: -6, side: 0, y: 1, text: 'Hi', owner: 'home-y', id: 'hi' }]
-  assert.equal(withWelcome(theirs).filter((a) => a.kind === 'sign').length, 1)
+  assert.equal(withWelcome(theirs).filter((a) => a.kind === 'sign' && !/pier/.test(a.id)).length, 1)
   assert.match(alter([], { undo: true }, p, [], 'x').error, /undoId/)
 })
 

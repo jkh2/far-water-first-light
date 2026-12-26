@@ -94,23 +94,30 @@ export function pup(wolf = null) {
   let gait = 0,
     low = 0,
     up = 0,
-    tilt = 0
+    tilt = 0,
+    said = 0,
+    woof = 0
   p.pose = (d, dt, t) => {
     const ease = 1 - Math.exp(-dt * 8),
       alert = d.mood === 'alert' || d.mood === 'uneasy',
       sniffing = d.mood === 'working',
       down = d.mood === 'lying down',
       speed = d.swimming ? 2.4 : d.pace || 0
+    // Every bark goes through the whole of him, back feet included.
+    if (d.says && d.says.n !== said) woof = d.says.how === 'bark' ? 1.1 : d.says.how === 'yap' ? 0.3 : 0
+    said = d.says?.n ?? said
+    woof = Math.max(0, woof - dt)
+    const jolt = woof > 0 ? Math.max(0, Math.sin((woof * Math.PI * 2) / 0.35)) : 0
     gait += dt * (speed ? 5 + speed * 3.1 : 0)
     low += ((down ? 1 : 0) - low) * (1 - Math.exp(-dt * 3))
     up += ((alert ? 1 : 0) - up) * ease
     // The head tilt. You know the one.
     tilt += ((d.mood === 'here' && Math.sin(t * 0.6) > 0.75 ? 0.42 : 0) - tilt) * ease
-    body.position.y = -0.135 * low + Math.abs(Math.sin(gait)) * Math.min(0.045, speed * 0.008) + 0.004 * Math.sin(t * 2.2)
+    body.position.y = -0.135 * low + Math.abs(Math.sin(gait)) * Math.min(0.045, speed * 0.008) + 0.004 * Math.sin(t * 2.2) + 0.035 * jolt
     legs.forEach((l, i) => {
       l.rotation.x = Math.min(0.75, speed * 0.17) * Math.sin(gait + (i === 0 || i === 3 ? 0 : Math.PI)) + low * (i < 2 ? 1.45 : -1.45)
     })
-    head.rotation.set(d.mood === 'uneasy' ? -0.25 : d.mood === 'reporting' ? 0.45 : sniffing ? -0.6 + 0.12 * Math.sin(t * 6) : -0.42 * low + 0.1 * up + 0.05 * Math.sin(t * 0.9), 0, tilt)
+    head.rotation.set(d.mood === 'uneasy' ? -0.25 : d.mood === 'reporting' ? 0.45 : sniffing ? -0.6 + 0.12 * Math.sin(t * 6) : -0.42 * low + 0.1 * up + 0.05 * Math.sin(t * 0.9) + 0.6 * jolt, 0, tilt)
     head.position.y = 0.35 - 0.05 * low
     // One ear stands. The other means to.
     ears[0].rotation.set(0.1 - 0.15 * up, 0, 0.35 - 0.3 * up)

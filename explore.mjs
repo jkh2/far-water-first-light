@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 const [name, action = 'look', ...values] = process.argv.slice(2)
 if (!name)
   throw Error(
-    'Usage: node explore.mjs NAME join|look|walk|sit|stand|crouch|jump|dive|surface|camp|preview|build|undo|remove|door|light|gentle|hardy|say|voice|follow|dog|pet|toss|snack|send|drink|eat|tend|radio|forget|leave [arguments]',
+    'Usage: node explore.mjs NAME join|look|walk|sit|stand|crouch|jump|dive|surface|camp|preview|build|undo|remove|door|light|gentle|hardy|say|voice|follow|dog|pet|toss|snack|send|raft|board|paddle|ashore|drink|eat|tend|radio|forget|leave [arguments]',
   )
 const file =
   process.env.FARWATER_PROFILE ||
@@ -16,7 +16,7 @@ if (!fs.existsSync(file))
   })
 const { key } = JSON.parse(fs.readFileSync(file, 'utf8'))
 const body = { key, name, action }
-if (action === 'walk') {
+if (action === 'walk' || action === 'paddle') {
   body.east = Number(values[0])
   body.north = Number(values[1])
 }

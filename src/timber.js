@@ -120,6 +120,18 @@ export function timber(a, ghost = false, ok = true) {
       beam(0, 0.1, 0.16 * s, 0.7, 0.095, 0.095, s > 0 ? bark : trim, 0.06 * s)
     }
     beam(0.02, 0.2, 0, 0.1, 0.09, 0.66, 0x4a2a1b)
+  } else if (a.kind === 'bench') {
+    // Low and deep, for staying a while. A blue blanket over one arm.
+    for (let i = 0; i < 4; i++) beam(0, 0.1, -0.22 + i * 0.17, 1.74, 0.05, 0.15, board())
+    for (let i = 0; i < 4; i++) beam(0, 0.27 + i * 0.165, 0.48 + i * 0.035, 1.74, 0.14, 0.045, board())
+    for (const s of [-1, 1]) {
+      beam(s * 0.92, 0.36, 0.08, 0.13, 0.05, 0.86, edge)
+      beam(s * 0.92, 0.18, -0.26, 0.09, 0.36, 0.09, bark)
+      beam(s * 0.92, 0.45, 0.5, 0.09, 0.9, 0.09, bark)
+    }
+    beam(-0.92, 0.395, 0.1, 0.2, 0.025, 0.5, 0x3d6f93)
+    beam(-1.03, 0.25, 0.1, 0.02, 0.3, 0.5, 0x3d6f93)
+    beam(-1.045, 0.17, 0.1, 0.02, 0.05, 0.5, 0xe9dcc0)
   } else if (a.kind === 'sign') {
     beam(0, 0.82, 0, 0.13, 2.2, 0.075, bark)
     beam(0, 1.42, 0, 1.62, 0.98, 0.1, trim)

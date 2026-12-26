@@ -161,6 +161,7 @@ export function attachOogles(scene, me, floor, { world, caught: tell }) {
     get list() {
       return list
     },
+    lurking: () => solo?.list ?? [],
     // How hard they are pulling on your light.
     hunger: () => hunger(list, me),
     draw(dt, t, pitch = 0) {

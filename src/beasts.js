@@ -2,7 +2,7 @@
 // alone, this browser runs the same rules for itself.
 import * as T from 'three'
 import { height, clamp } from './land.js'
-import { createRange, stepRange, rangeView, bitesOn, sprayAt } from './range.js'
+import { createRange, stepRange, rangeView, bitesOn, sprayAt, wolvesUpTo } from './range.js'
 import { createGlide } from './glide.js'
 import { deer } from './deer.js'
 import { pup } from './pup.js'
@@ -77,6 +77,8 @@ export function attachBeasts(scene, me, { walls, time, safe }) {
     get stamp() {
       return stamp
     },
+    // For a dog to judge, when there is no host to ask.
+    wolves: () => (solo ? wolvesUpTo(solo) : []),
     start(room) {
       if (!room) solo = createRange({ seed: Date.now() >>> 0 })
     },

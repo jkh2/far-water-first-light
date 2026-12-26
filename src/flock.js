@@ -114,6 +114,7 @@ export function attachDucks(scene, me, hour) {
       loud = how
     },
     get stamp() { return stamp },
+    flock: () => (solo ? ducksView(solo) : []),
     draw(dt, t, others) {
       if (solo) {
         stepDucks(solo, others(), dt, hour())

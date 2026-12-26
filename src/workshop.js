@@ -19,7 +19,10 @@ import {
 } from './build.js'
 const $ = (id) => document.getElementById(id)
 // The number row, left to right.
-const keys = '1234567890-'
+const keys = '1234567890-='
+// Not a piece of a building: it goes on the water, and it costs wood.
+const raft = parts.length,
+  wares = [...names, 'Log raft']
 const icons = [
   'M2 15 13 9 30 15 19 22Z M2 15v4l17 7 11-7v-4M7 12l17 7M13 10l16 6',
   'M4 5h24v22H4Z M4 11h24M4 16h24M4 21h24M8 5v22M24 5v22',
@@ -32,8 +35,9 @@ const icons = [
   'M8 28V4h16v24M4 28h24M13 4v24M18.5 4v24M8 9h16M8 23h16M21 17v-2',
   'M4 5h24v22H4Z M16 5v22M4 16h24M7 13l5-5M19 24l6-6',
   'M3 23 16 8 29 23Z M9 16v7M13 12v11M19 12v11M23 16v7M3 27h26',
+  'M4 12h24v4H4Z M4 16h24v4H4Z M4 20h24v4H4Z M9 10v16M23 10v16M20 4 26 10',
 ]
-export function workshop(scene, me, profile, guests, toast, heard = () => {}, pitch = () => 0) {
+export function workshop(scene, me, profile, guests, toast, heard = () => {}, pitch = () => 0, rafts = null) {
   const key = 'farwater.structures.1'
   const authKey = 'farwater.builder.1:' + profile
   let builder = localStorage.getItem(authKey)
@@ -87,6 +91,7 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}, pi
     return { ...target(me, here), kind: parts[choice], side, ...words }
   }
   function clear() {
+    rafts?.preview(false)
     if (ghost) {
       scene.remove(ghost)
       ghost.dispose()
@@ -95,8 +100,22 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}, pi
     signature = ''
     stamp++
   }
+  function drawRaft() {
+    const sig = ['raft', Math.round(me.x * 4), Math.round(me.z * 4), Math.round(me.yaw * 20), busy].join(':')
+    if (signature === sig) return
+    clear()
+    signature = sig
+    const spot = rafts.preview(true)
+    $('buildHint').textContent = spot ? `F builds her · ${rafts.cost} wood · You have ${rafts.wood()}` : 'Face the water, close to the edge'
+    $('buildHint').classList.toggle('blocked', !spot || rafts.wood() < rafts.cost)
+    $('buildInfo').textContent = 'Holds three, and a dog'
+    $('words').hidden = true
+    $('takeDown').setAttribute('aria-pressed', false)
+    for (const [i, b] of Array.from($('cuts').children).entries()) b.setAttribute('aria-pressed', i === choice)
+  }
   function draw() {
     if (!active) return
+    if (choice === raft && !taking) return drawRaft()
     const mine = taking && aim(pieces, me, pitch())
     const { piece, error } = taking ? { piece: mine, error: 'x' } : plan(pieces, request(), me, guests())
     const sig = [
@@ -149,6 +168,7 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}, pi
   }
   async function apply(undo = false) {
     if (!active || busy) return
+    if (choice === raft && !taking && !undo) return rafts.build()
     if (mode === 'loading') return toast('Connecting to the world…', 2)
     const cmd = undo
       ? { undo: true, undoId: pieces.findLast((a) => a.mine)?.id }
@@ -239,7 +259,7 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}, pi
       else apply()
     }
     else if (k === 'z') apply(true)
-    else if (keys.includes(k)) {
+    else if (k.length === 1 && keys.includes(k) && (rafts || k !== '=')) {
       choice = keys.indexOf(k)
       taking = false
     } else return false
@@ -254,7 +274,8 @@ export function workshop(scene, me, profile, guests, toast, heard = () => {}, pi
     $('words').blur()
     if (e.key === 'Enter') apply()
   }
-  names.forEach((name, i) => {
+  wares.forEach((name, i) => {
+    if (i === raft && !rafts) return
     const b = document.createElement('button')
     b.innerHTML =
       '<b>' +

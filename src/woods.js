@@ -1,7 +1,7 @@
 // This browser's side of cutting, gathering and carrying. A shared room keeps the
 // ledger and we follow it; walking alone, the browser keeps its own.
 import * as T from 'three'
-import { createLedger, savedLedger, gatherView, work, regrow, within, laden, emptyPack, logLength } from './gather.js'
+import { createLedger, savedLedger, gatherView, packOf, work, spend, regrow, within, laden, emptyPack, logLength } from './gather.js'
 import { felled, trunkBeside } from './contact.js'
 import { loneFir, dispose } from './flora.js'
 import { taken } from './stones.js'
@@ -180,6 +180,15 @@ export function attachWoods(scene, profile, { stream, near, post, say }) {
     },
     get pack() {
       return pack
+    },
+    // Alone, pay out of your own pack. In a room the host takes it.
+    pay(n) {
+      if (!solo || !spend(ledger, me1, 'wood', n)) return false
+      pack = packOf(ledger, me1)
+      try {
+        localStorage.setItem(key, JSON.stringify(savedLedger(ledger)))
+      } catch {}
+      return true
     },
     // Moves with every step of a falling tree, for renderers that skip still frames.
     get stamp() {
