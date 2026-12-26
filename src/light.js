@@ -239,13 +239,23 @@ void main(){
  vec3 n=normalize(norm);
  vec3 tri=pow(abs(n),vec3(4.));tri/=tri.x+tri.y+tri.z;
  vec2 uv=p.xz;
- float r=cloud(uv*.014)+.42*cloud(uv*.14)+.1*cloud(uv*.68);
- float k=tri.x*cloud(p.zy*.029)+tri.y*cloud(uv*.031)+tri.z*cloud(p.xy*.031);
+ // Warp in world metres, independent of the tile and camera. Different
+ // scales and headings break up the repeated squares of the grain texture.
+ mat2 turn=mat2(.819,.574,-.574,.819);
+ vec2 basin=turn*uv;
+ vec2 drift=vec2(cloud(basin*.0023),cloud(uv*.0037+vec2(.37,.68)))-.5;
+ vec2 soilUV=basin+drift*29.;
+ float r=.65*cloud(soilUV*.0107)+.37*cloud(turn*soilUV*.0321)+.38*cloud(uv*.137)+.12*cloud(basin*.68);
+ // Fold the beds gently along the ridge. Project the fracture pattern
+ // onto all three faces so rock holds its detail on near-vertical walls.
+ vec3 rock=p+vec3(drift.x*14.,drift.y*11.,drift.y*16.);
+ float k=tri.x*cloud(turn*rock.zy*.027)+tri.y*cloud(soilUV*.031)+tri.z*cloud(turn*rock.xy*.029);
  float fine=grit(uv*.077)*.17+.34*cloud(uv*.32)+.49*k;
  float slope=1.-n.y;
- float cracks=cloud(vec2(p.x*.064+.12*k,p.y*.009+p.z*.031))+.24*cloud(vec2(p.x*.31,p.y*.083));
- float strata=cloud(vec2(p.x*.008,p.y*.113+p.x*.024+p.z*.014));
- k+=.52*(cracks-.61)+.34*(strata-.49);
+ vec2 faceUV=vec2(dot(rock.xz,vec2(.73,.46)),rock.y+dot(p.xz,vec2(.13,-.07)));
+ float cracks=cloud(turn*faceUV*vec2(.061,.023)+.14*k)+.24*cloud(vec2(p.x-.62*p.z,p.y)*vec2(.31,.083));
+ float strata=cloud(faceUV*vec2(.014,.071)+vec2(.21*k,.18*cracks));
+ k+=.61*(cracks-.61)+.28*(strata-.49);
  float s=smoothstep(.07,.34,slope+(r-.72)*.35);
  vec3 meadow=mix(vec3(.19,.297,.133),vec3(.595,.54,.251),smoothstep(.41,.97,r+smoothstep(125.,300.,p.x)*.3));
  meadow=mix(meadow,vec3(.112,.176,.098),smoothstep(.27,.75,forest)*.83);
@@ -264,9 +274,9 @@ void main(){
  float soil=smoothstep(.54,.83,chips+.16*(k-.5))*(1.-snow);
  vec3 duff=mix(vec3(.127,.089,.048),vec3(.455,.357,.204),smoothstep(.28,.84,fine));
  albedo=mix(albedo,duff,soil*closeUp*(.41+.38*forest));
- float shards=cloud(vec2(p.x+p.z,p.y*2.+p.z*.48)*.11+.055*cracks);
+ float shards=cloud(vec2(p.x+.73*p.z,faceUV.y*1.8)*.112+.18*cracks);
  float face=smoothstep(.08,.47,slope)*(1.-snow);
- albedo*=1.+face*(.64*(shards-.5)-.23*(1.-smoothstep(.014,.068,abs(strata-.49))));
+ albedo*=1.+face*(.73*(shards-.5)-.16*(1.-smoothstep(.014,.086,abs(strata-.49))));
  albedo*=1.+closeUp*(.62*(chips-.63)-.13*seam+.19*(grit(uv*.24)-.5));
  vec3 c=albedo*shade*(.65+.68*fine)*underTrees(p);
  c*=1.-.19*smoothstep(65.,190.,p.y)*max(0.,l);
