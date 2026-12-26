@@ -287,7 +287,7 @@ export function stepOogles(w, visitors, flames, dt, time, { pieces = [], walls =
 // creep and stare, but nobody is jumped on for reading the map.
 const alone = 'me'
 export function stepAlone(w, me, flames, dt, time, { busy = false, ...world } = {}) {
-  stepOogles(w, [{ id: alone, x: me.x, z: me.z, y: me.y, yaw: me.yaw, look: me.look, light: me.light, gentle: me.gentle || busy, swimming: me.swimming || me.under }], flames, dt, time, world)
+  stepOogles(w, [{ id: alone, x: me.x, z: me.z, y: me.y, yaw: me.yaw, look: me.look, light: me.light, gentle: me.gentle || busy, swimming: me.swimming || me.under || !!me.afloat }], flames, dt, time, world)
   return caughtBy(w, alone)
 }
 const r2 = (n) => Math.round(n * 100) / 100

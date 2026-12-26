@@ -17,6 +17,7 @@ export function attachDogs(scene, me, floor, world) {
     solo = null,
     alone = false,
     from = null,
+    carried = () => null,
     smells = [],
     place = null,
     sniffed = 0,
@@ -72,13 +73,16 @@ export function attachDogs(scene, me, floor, world) {
         smells = noseFor(solo, nose)
       }
       from = { x: me.x, z: me.z }
-      stepDog(solo, { x: me.x, z: me.z, yaw: me.yaw, seated: Number.isFinite(me.sit), pace }, smells, { ...place, floor }, dt)
+      stepDog(solo, { x: me.x, z: me.z, yaw: me.yaw, seated: Number.isFinite(me.sit), pace }, smells, { ...place, raft: place.raft && { id: place.raft, ...carried(place.raft) }, floor }, dt)
       glide.feed([{ id: 'biscuit', ...dogView(solo) }], performance.now() - solo.left * 1000)
     }
     let close = false
     const here = new Set()
     list = glide.list()
     for (const d of list) {
+      // Aboard, he is wherever the raft is drawn.
+      const berth = d.aboard && carried(d.aboard)
+      if (berth) Object.assign(d, berth)
       here.add(d.id)
       let m = models.get(d.id)
       if (!m) {
@@ -90,7 +94,7 @@ export function attachDogs(scene, me, floor, world) {
       }
       m.position.x = d.x
       m.position.z = d.z
-      m.position.y = d.swimming ? d.y + 0.03 * Math.sin(t * 5) : floor(m.position.x, m.position.z)
+      m.position.y = berth ? d.y + 0.03 : d.swimming ? d.y + 0.03 * Math.sin(t * 5) : floor(m.position.x, m.position.z)
       const turn = Math.atan2(Math.sin(d.yaw - m.rotation.y), Math.cos(d.yaw - m.rotation.y))
       m.rotation.y += clamp(turn, -1.5, 1.5) * (1 - Math.exp(-dt * 8))
       const far = Math.hypot(m.position.x - me.x, m.position.z - me.z)
@@ -126,6 +130,8 @@ export function attachDogs(scene, me, floor, world) {
     near,
     // Alone, the hand is held out right here. In a room, the host answers.
     hand: (what) => solo && (what === 'snack' ? treat : pet)(solo, me),
+    // Where a raft would have him.
+    carry: (how) => (carried = how),
     // As the small animals see him.
     about: () => (solo ? [{ id: 'dog-biscuit', x: solo.x, z: solo.z, pace: solo.pace }] : []),
     get stamp() { return stamp },

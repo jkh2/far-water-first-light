@@ -15,7 +15,7 @@ import { kinds, pick, resting, ripeNear } from './src/forage.js'
 import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth.js'
 import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
-import { createLedger, savedLedger, gatherView, work, regrow, within, packOf } from './src/gather.js'
+import { createLedger, savedLedger, gatherView, work, regrow, within, packOf, spend } from './src/gather.js'
 import { createRange, stepRange, rangeView, wolvesUpTo, rangeSeen, bitesOn, sprayAt } from './src/range.js'
 import { press, puffs, empty as noSpray } from './src/spray.js'
 import { fill, sip, sips } from './src/flask.js'
@@ -54,6 +54,7 @@ import { openVoices } from './voice.mjs'
 import { openSongs, tidy } from './songs.mjs'
 import { createRadio, radioAt, inReach, hearing, videoOf, settleRadio, putOn, ended, skip, turnOff, radioView } from './src/radio.js'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
+import { createRafts, savedRafts, raftView, launch, board, leave, aboard, paddle, report, muster, onRaft, landing, seats, bow, deckAt } from './src/raft.js'
 import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, dogsHeard, noseFor, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
@@ -118,6 +119,47 @@ if (raised.some((a) => !isHolder(a.owner)))
 let pieces = furnish(known)
 let walls = barriers(pieces)
 const surface = (x, z) => floorAt(pieces, x, z)
+// Rafts wait where they were left, and outlive the host.
+const raftFile = db + '.rafts',
+  rafts = createRafts(existsSync(raftFile) ? JSON.parse(readFileSync(raftFile, 'utf8')) : {}),
+  footing = (p) => (aboard(rafts, p.id) ? deckAt : surface(p.x, p.z))
+let raftsKept = JSON.stringify(savedRafts(rafts))
+function keepRafts() {
+  const next = JSON.stringify(savedRafts(rafts))
+  if (next === raftsKept) return
+  keep(raftFile, next)
+  raftsKept = next
+}
+setInterval(keepRafts, 5000).unref()
+// Three things to do with a raft. `who` pays for a new one.
+function boating(what, p, who) {
+  if (what === 'board') return board(rafts, p.id, p)
+  if (what === 'leave') {
+    const off = leave(rafts, p.id, pieces)
+    keepRafts()
+    return off
+  }
+  if (aboard(rafts, p.id)) return { error: 'You are already aboard one' }
+  const done = launch(rafts, who, p, pieces, (n) => spend(ledger, who, 'wood', n))
+  if (done.raft) {
+    keep(gatherFile, JSON.stringify(savedLedger(ledger)))
+    keepRafts()
+  }
+  return done
+}
+// Keep a Home in its place aboard. A person's own screen does this for them.
+function seated(p) {
+  const r = aboard(rafts, p.id)
+  if (!r) return false
+  Object.assign(p, onRaft(r, seats[r.crew.indexOf(p.id)]), { y: deckAt, vy: 0, sit: r.yaw, yaw: r.yaw, swimming: false, under: false, airborne: false })
+  return true
+}
+const raftsNear = (x, z, id) =>
+  rafts.list
+    .map((r) => ({ r, d: Math.hypot(r.x - x, r.z - z) }))
+    .filter(({ d }) => d < 90)
+    .sort((a, b) => a.d - b.d)
+    .map(({ r, d }) => ({ distance: Math.round(d), toward: d < 0.5 ? 'here' : direction(bearing(r.x - x, r.z - z)), x: r.x, z: r.z, aboard: r.crew.filter(Boolean).map((o) => people.get(o)?.name || 'someone'), room: r.crew.filter((o) => !o).length, ...(r.crew.includes(id) && { you: r.crew[0] === id ? 'have the paddle' : 'are aboard' }) }))
 const builderId = (d) => {
   if (
     typeof d.builder !== 'string' ||
@@ -192,6 +234,24 @@ function keepCompany(now) {
     const dt = Math.min(1, (now - (p.bodyAt ?? now)) / 1000)
     p.bodyAt = now
     if (dt <= 0) continue
+    // Where a friend goes by raft, go along if there is room.
+    const friend = people.get(p.follow.id),
+      theirs = friend && aboard(rafts, p.follow.id),
+      ours = aboard(rafts, p.id)
+    if (ours && theirs !== ours && friend) {
+      const off = leave(rafts, p.id, pieces)
+      Object.assign(p, { x: off.x, z: off.z, sit: null })
+      resetMotion(p, surface(p.x, p.z))
+    } else if (theirs && !ours && theirs.crew.includes(null) && Math.hypot(theirs.x - p.x, theirs.z - p.z) < 5.6 && !p.airborne) {
+      if (p.under) p.y = surface(p.x, p.z) < -1.31 ? -1.31 : surface(p.x, p.z)
+      p.under = false
+      board(rafts, p.id, p)
+    }
+    if (seated(p)) {
+      tick(p, dt, false)
+      Object.assign(p.follow, { x: friend?.x ?? p.x, z: friend?.z ?? p.z, gone: 0 })
+      continue
+    }
     const why = keepStep(p, p.follow, people.get(p.follow.id), { walls, floor: surface, onDeck: (x, z) => findDeck(pieces, x, z), seat: (o) => seat(o, pieces, walls) }, dt)
     tick(p, dt, p.follow.moving)
     const { died } = stepHealth(p, dt, comfort(p, now))
@@ -227,6 +287,7 @@ function runDogs(dt) {
   const here = new Set(),
     rings = fireplaces(pieces),
     wolves = wolvesUpTo(range)
+  const ids = new Map([...people].map(([id, p]) => [p, id]))
   for (const p of people.values()) {
     if (!p.owner || !named.has(p.owner) || here.has(p.owner)) continue
     here.add(p.owner)
@@ -243,7 +304,8 @@ function runDogs(dt) {
       oogles: oogles.list,
       wolves,
     })
-    stepDog(d, friend, around, { walls, fires: rings, floor: surface }, dt)
+    const r = aboard(rafts, p.id ?? ids.get(p))
+    stepDog(d, friend, around, { ...(r && { raft: { id: r.id, ...onRaft(r, bow), y: deckAt, yaw: r.yaw } }), walls, fires: rings, floor: surface }, dt)
   }
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
 }
@@ -262,6 +324,7 @@ function settle() {
     dt = (now - herdAt) / 1000
   herdAt = now
   present()
+  muster(rafts, (id) => people.has(id))
   keepCompany(now)
   settleRadio(radio, now)
   regrow(ledger, now, (x, z) => pieces.some((a) => Math.hypot(a.x - x, a.z - z) < 2.8) || [...people.values(), ...[...camps.values()].map((tent) => ({ tent }))].some((o) => [o, o.tent].some((s) => s && Math.hypot(s.x - x, s.z - z) < 2.8)))
@@ -294,7 +357,7 @@ function settle() {
   )
   stepOogles(
     oogles,
-    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, gentle: p.gentle, swimming: p.swimming || p.under })),
+    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, gentle: p.gentle, swimming: p.swimming || p.under || !!aboard(rafts, id) })),
     fireplaces(pieces)
       .map((a) => ({ x: a.x, z: a.z, reach: reachOf(fires.get(a.id), now) }))
       .filter((f) => f.reach > 0),
@@ -309,7 +372,7 @@ function settle() {
       const was = paces.get(id),
         pace = was && dt > 0 ? Math.min(12, Math.hypot(p.x - was.x, p.z - was.z) / dt) : 0
       paces.set(id, { x: p.x, z: p.z })
-      return { id, x: p.x, z: p.z, yaw: p.yaw, under: p.under, swimming: p.swimming, seated: Number.isFinite(p.sit), crouch: p.crouch, pace, gentle: p.gentle, light: p.light, safe: byFire(pieces, fires, p.x, p.z, now) || !!shelterAt(pieces, p.x, p.z) }
+      return { id, x: p.x, z: p.z, yaw: p.yaw, under: p.under, swimming: p.swimming, seated: Number.isFinite(p.sit), crouch: p.crouch, pace, gentle: p.gentle, light: p.light, safe: !!aboard(rafts, id) || byFire(pieces, fires, p.x, p.z, now) || !!shelterAt(pieces, p.x, p.z) }
     }),
     dt,
     worldTime(elapsedMs()),
@@ -536,6 +599,9 @@ function human(d) {
       id: clean(d.say.id, 64),
       when: Math.min(+d.say.when, Date.now()),
     }
+  const was = people.get(d.id)
+  if (d.helm) report(rafts, d.id, d.helm, was ? (p.at - was.at) / 1000 : 0.25, pieces)
+  if (aboard(rafts, d.id)) Object.assign(p, { swimming: false, under: false, airborne: false, y: deckAt })
   remember(p, d.id)
   people.set(d.id, p)
   return present()
@@ -578,7 +644,8 @@ function agent(d) {
   dt = (now - (p.bodyAt ?? p.at)) / 1000
   p.at = p.bodyAt = now
   // Looking up from the grass is not standing up.
-  stepMotion(p, surface(p.x, p.z), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
+  seated(p)
+  stepMotion(p, footing(p), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
   const gone = mindLight(p, now)
   if (gone) result = gone
   // A Home is told once, whatever it was doing.
@@ -598,12 +665,12 @@ function agent(d) {
       hurt(p, b.amount, 'Wolves got you')
       p.startled = 'A wolf bit you! Get to a fire, a roof or water, or `spray`'
     }
-  const washed = soak(p, dt, p.swimming || surface(p.x, p.z) < -0.35)
+  const washed = soak(p, dt, p.swimming || footing(p) < -0.35)
   if (washed) p.startled = washed
   // Away from a call for a while, a Home feels at most a minute of it.
   const felt = stepWarmth(p, Math.min(dt, 60), {
     ground: height(p.x, p.z),
-    wet: p.swimming || surface(p.x, p.z) < -0.35,
+    wet: p.swimming || footing(p) < -0.35,
     night: sunlight(worldTime(elapsedMs()).hour).night,
     fire: byFire(pieces, fires, p.x, p.z, now),
     roof: shelterAt(pieces, p.x, p.z),
@@ -621,7 +688,11 @@ function agent(d) {
     result = 'Respawned'
   } else {
     // Your own feet always win over a habit.
-    if (['walk', 'sit', 'stand', 'jump', 'dive', 'surface', 'camp', 'crouch'].includes(d.action)) p.follow = null
+    if (['walk', 'sit', 'stand', 'jump', 'dive', 'surface', 'camp', 'crouch', 'ashore'].includes(d.action)) p.follow = null
+    const ship = aboard(rafts, p.id)
+    // With a raft under you, walking is paddling, and the rest can wait for land.
+    if (ship && ['sit', 'stand', 'jump', 'dive', 'surface', 'camp', 'crouch', 'chop', 'log', 'stone'].includes(d.action)) d.action = 'afloat'
+    if (ship && d.action === 'walk') d.action = 'paddle'
     if (['sit', 'stand', 'jump', 'follow', 'camp'].includes(d.action)) p.low = false
     switch (d.action) {
       case 'crouch':
@@ -639,6 +710,49 @@ function agent(d) {
         const cmd = { ...d.piece, undo: d.action === 'undo', undoId: d.undoId, remove: d.action === 'remove' ? clean(d.remove, 60) || 'nothing' : undefined }
         const reply = building(cmd, p, mine, d.action === 'preview')
         result = reply.error ?? reply.result ?? 'Ready to build'
+        break
+      }
+      case 'afloat':
+        result = 'You are on a raft. `walk` paddles her, `ashore` gets off'
+        break
+      case 'raft':
+      case 'board':
+      case 'ashore': {
+        const done = boating({ raft: 'launch', board: 'board', ashore: 'leave' }[d.action], p, mine)
+        result = done.error || done.result
+        if (Number.isFinite(done.x)) {
+          Object.assign(p, { x: done.x, z: done.z, sit: null })
+          resetMotion(p, surface(p.x, p.z))
+        }
+        seated(p)
+        break
+      }
+      case 'paddle': {
+        const east = Number(d.east || 0),
+          north = Number(d.north || 0),
+          len = Math.hypot(east, north)
+        if (!Number.isFinite(len) || len === 0) throw Error('Specify east and/or north in metres')
+        if (!ship) {
+          result = 'You are not aboard a raft'
+          break
+        }
+        if (ship.crew[0] !== p.id) {
+          result = 'A friend has the paddle'
+          break
+        }
+        // One stretch of paddling: come round to it, then pull.
+        const from = { x: ship.x, z: ship.z },
+          want = Math.atan2(-east, north),
+          far = Math.min(len, 12)
+        let hit = false
+        for (let i = 0; i < 80 && !hit && Math.hypot(ship.x - from.x, ship.z - from.z) < far; i++) {
+          const off = Math.atan2(Math.sin(want - ship.yaw), Math.cos(want - ship.yaw))
+          hit = paddle(ship, Math.abs(off) > 0.9 ? 0.15 : 1, clamp(-off * 2, -1, 1), 0.1, pieces, rafts)
+        }
+        seated(p)
+        const covered = Math.hypot(ship.x - from.x, ship.z - from.z)
+        moved = { requested: Math.round(far * 100) / 100, covered: Math.round(covered * 100) / 100 }
+        result = hit || covered < 0.5 ? 'She bumps and stops' : 'You paddle on'
         break
       }
       case 'hardy':
@@ -849,7 +963,7 @@ function agent(d) {
     stopped = p.stopped,
     startled = p.startled
   p.stopped = p.startled = null
-  const floor = surface(x, z)
+  const floor = footing(p)
   return {
     result,
     ...(moved && { moved }),
@@ -916,6 +1030,7 @@ function agent(d) {
       .filter((a) => !p.eaten[a.id] || now - p.eaten[a.id] > 120000)
       .slice(0, 4),
     wildlife: [...sightings(herd, p.trail, x, z), ...(p.under ? [] : rangeSeen(range, id, p)), ...(p.under ? [] : [...smallSightings(small, id, x, z), ...ducksSeen(ducks, x, z, p.y).wildlife]), ...fishSeen(fish, x, z, p.y)].sort((a, b) => a.distance - b.distance),
+    rafts: raftsNear(x, z, id),
     dogs: [...pack]
       .map(([owner, d]) => dogSeen(d, x, z, owner === mine))
       .filter((d) => d.distance < 60)
@@ -1028,6 +1143,7 @@ const server = http.createServer(async (req, res) => {
           beasts: rangeView(range, d),
           bites: bitesOn(range, d.id),
           caught: caughtBy(oogles, d.id),
+          rafts: raftView(rafts),
           dogs: [...pack].map(([owner, d]) => ({ id: createHmac('sha256', wild.salt).update('dog' + owner).digest('hex').slice(0, 12), ...dogView(d) })),
           picked: [...resting(picked, Date.now()).keys()],
           fires: burning(),
@@ -1062,6 +1178,14 @@ const server = http.createServer(async (req, res) => {
         human(d)
         const result = await tune({ ...people.get(d.id) }, d)
         return send({ result, radio: radioView(radio, Date.now()) })
+      }
+      if (req.url === '/trail/raft') {
+        const who = claim(d)
+        human(d)
+        const p = { ...people.get(d.id), id: d.id },
+          what = ['launch', 'board', 'leave'].includes(d.what) ? d.what : 'board',
+          { error, result, x, z } = boating(what, p, who)
+        return send({ result: error || result, ...(Number.isFinite(x) && { x, z }), rafts: raftView(rafts), gathered: gatherView(ledger, who) })
       }
       if (req.url === '/trail/pet') {
         claim(d)

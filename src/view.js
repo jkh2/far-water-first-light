@@ -2,6 +2,8 @@ import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
 import { attachDogs } from './dogs.js'
+import { attachRafts } from './float.js'
+import { raftWood, landing } from './raft.js'
 import { drawTracks } from './tracks.js'
 import { attachSmall } from './critters.js'
 import { attachDucks } from './flock.js'
@@ -266,6 +268,7 @@ function campModel(o, b) {
   o.rotation.y = b.yaw
 }
 function go(x, z, yaw = 0) {
+  if (me.afloat) rafts.act('leave').then(() => Object.assign(me, { x, z, sit: null }))
   Object.assign(me, { x, z, yaw, sit: null })
   resetMotion(me, height(x, z))
   jumpPending = false
@@ -308,6 +311,7 @@ const bench = workshop(
     knock(audio, door.open, { gain: (0.6 * (prefs.sound.all / 100) ** 1.6) / (1 + (d / 4) ** 2), side: 0.7 * across })
   },
   () => pitch,
+  { cost: raftWood, wood: () => woods.pack.wood, build: () => rafts.act('launch'), preview: (on) => rafts.preview(on) },
 )
 const herd = attachHerd(scene, me, profile, () => bench.walls, () => clock.read().hour)
 drawTracks(scene)
@@ -318,6 +322,7 @@ const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z), () => {
   const rings = fireplaces(bench.pieces),
     now = elapsedAt(clock.read())
   return {
+    raft: rafts.riding && rafts.riding.id,
     walls: bench.walls,
     fires: rings,
     nose: {
@@ -331,6 +336,7 @@ const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z), () => {
   }
 })
 small.mind(dogs.about)
+dogs.carry((id) => rafts.place(id, 'bow'))
 const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z), {
   world: () => ({
     time: clock.read(),
@@ -346,7 +352,7 @@ const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z), {
 const beasts = attachBeasts(scene, me, {
   walls: () => bench.walls,
   time: () => clock.read(),
-  safe: () => byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
+  safe: () => !!me.afloat || byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
 })
 const score = attachScore({ storage, key: 'farwater.moments.1:' + profile, loud: () => 0.9 * loudOf(prefs, 'music') })
 const radio = attachRadio(scene, me, {
@@ -371,11 +377,26 @@ const woods = attachWoods(scene, profile, {
     if (words && what === 'chop' && sound && audio) knock(audio, false, { gain: 0.8 * (prefs.sound.all / 100) ** 1.6 })
   },
 })
+const rafts = attachRafts(scene, me, {
+  profile,
+  pieces: () => bench.pieces,
+  pay: (n) => woods.pay(n),
+  toast,
+  post: async (body) => {
+    const res = await fetch('/trail/raft', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, ...body, builder: bench.builder }) })
+    if (!res.ok) throw Error()
+    const done = await res.json()
+    woods.update(done.gathered)
+    return done
+  },
+})
+window.addEventListener('pagehide', () => rafts.keep())
 const greens = thicket(scene, high ? 85 : 45),
   wild = basket(profile)
 let job = null,
   gate = null,
   plant = null,
+  craft = null,
   ring = null,
   flicker = 0
 const fires = new Map(),
@@ -393,7 +414,7 @@ function setFires(list) {
 campModel(tent, me.tent)
 home()
 function camp() {
-  if (me.airborne || me.swimming)
+  if (me.airborne || me.swimming || me.afloat)
     return toast('Stand on dry ground to pitch your tent')
   let site = campSite(me)
   if (!site) return toast('Find flat, dry ground clear of trunks')
@@ -429,14 +450,20 @@ function resources() {
   for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
   plant = me.under || me.airborne ? null : ripeNear(wild.picked, me.x, me.z, arm, Date.now())[0]
   ring = me.under || me.airborne ? null : fireNear(bench.pieces, me.x, me.z)
-  gate = me.under || me.airborne ? null : bench.door()
+  if (me.afloat) box = plant = null
+  gate = me.under || me.airborne || me.afloat ? null : bench.door()
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
-  job = woods.within(me)
+  job = me.afloat ? null : woods.within(me)
+  craft = me.under || me.airborne ? null : rafts.near()
   if (performance.now() > timer)
     show(
       'notice',
       me.under
         ? ''
+        : rafts.riding
+          ? (rafts.riding.seat ? '' : 'W A S D  ·  Paddle   ·   ') + 'E  ·  ' + (ashore() ? 'Step ashore' : 'Over the side')
+        : craft && !box
+          ? rafts.full(craft) ? 'The raft is full' : 'E  ·  Climb aboard'
         : job?.what === 'recover'
           ? 'E  ·  Pick up your pack'
         : gate
@@ -528,9 +555,15 @@ async function gather({ id, kind }) {
   wild.save()
   toast('You ate ' + kinds[got].name, 2)
 }
+const ashore = () => {
+  const r = rafts.riding && rafts.place(rafts.riding.id, 'middle')
+  return r && landing(r, bench.pieces)
+}
 function interact() {
   if (me.under || me.airborne) return
   resources()
+  if (rafts.riding) return rafts.act('leave')
+  if (craft && !box) return rafts.act('board')
   if (job?.what === 'recover') {
     woods.act('recover', me)
   } else if (gate) {
@@ -641,6 +674,7 @@ $('tuneOut').onclick = () => {
   showRadio()
 }
 function rest() {
+  if (me.afloat) return
   if (Number.isFinite(me.sit)) {
     me.sit = null
     return
@@ -1176,19 +1210,21 @@ async function host() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         ...me,
+        helm: rafts.helm,
         builder: bench.builder,
         revision: bench.revision,
         gathered: woods.revision,
       }),
     })
     if (!res.ok) throw Error()
-    const { players, site, picked, fires: list, gathered, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, beasts: roaming, bites, radio: tuned, elapsedMs } = await res.json()
+    const { players, site, picked, fires: list, gathered, wildlife, dogs: pack, moved, small: little, snacks, ducks: flock, fish: shoal, oogles: eyes, caught, beasts: roaming, bites, radio: tuned, rafts: floating, elapsedMs } = await res.json()
     clock.sample(elapsedMs, sent)
     roomClock.hear(moved, performance.now())
     players.forEach(receive)
     bench.update(site)
     herd.update(wildlife, moved)
     dogs.update(pack, moved)
+    rafts.update(floating, moved)
     small.update(little, snacks, moved)
     ducks.update(flock, moved)
     fish.update(shoal, moved)
@@ -1212,6 +1248,7 @@ async function connect() {
   small.start(room)
   ducks.start(room)
   dogs.start(room)
+  rafts.start(room)
   fish.start(room)
   beasts.start(room)
   oogles.start(room)
@@ -1246,11 +1283,17 @@ function move(dt) {
   let f = key('w') - key('s') + key('arrowup') - key('arrowdown') + stick[1],
     a = key('d') - key('a') + stick[0],
     v = Math.hypot(f, a)
+  // Aboard, your keys are the paddle and the raft is your floor.
+  const planks = rafts.ride(dt, dial.open ? {} : { f: clamp(f, -1, 1), a: clamp(a, -1, 1) })
+  if (planks !== null) {
+    v = 0
+    jumpPending = false
+  }
   const sx = Math.sin(me.yaw),
     cz = Math.cos(me.yaw)
-  let h = bench.floor(me.x, me.z),
+  let h = planks ?? bench.floor(me.x, me.z),
     stride = 0
-  const down = key('c') || key('control')
+  const down = planks === null && (key('c') || key('control'))
   if ((v > 0.01 || jumpPending) && !dial.open) me.sit = null
   if (v > 0.01 && !dial.open) {
     let dx = (a * cz - f * sx) / v,
@@ -1294,6 +1337,7 @@ function move(dt) {
       me.landed = 0
     }
   }
+  rafts.draw(dt, t)
   bench.draw()
   drawPointers()
   for (const p of woods.draw()) {
@@ -1321,7 +1365,7 @@ function move(dt) {
     dt,
     {
       ground: height(me.x, me.z),
-      wet: me.swimming || bench.floor(me.x, me.z) < -0.35,
+      wet: !me.afloat && (me.swimming || bench.floor(me.x, me.z) < -0.35),
       night: sunlight(clock.read().hour).night,
       fire: byFire(bench.pieces, fires, me.x, me.z, Date.now()),
       roof: shelterAt(bench.pieces, me.x, me.z),
@@ -1449,6 +1493,10 @@ function move(dt) {
     const { avatar: o, tag } = p,
       d = p.track.read(p.clock.then(performance.now())),
       k = 1 - Math.exp(-dt * 14)
+    // A friend aboard is wherever the raft is drawn, not where they last said.
+    const berthed = rafts.seatOf(p.data.id),
+      on = berthed && rafts.place(berthed.id, berthed.seat)
+    if (on) Object.assign(d, on, { sit: on.yaw, pace: 0 })
     o.position.x = d.x
     o.position.z = d.z
     const floor = height(o.position.x, o.position.z)
@@ -1503,6 +1551,7 @@ function draw(now) {
     ducks.stamp,
     fish.stamp,
     dogs.stamp,
+    rafts.stamp,
     radio.stamp,
     greens.stamp,
     lamps.stamp,

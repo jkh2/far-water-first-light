@@ -193,6 +193,14 @@ function tick(d, friend, around, world, dt) {
   if (d.swimming && d.mood !== 'happy') d.mood = 'swimming'
 }
 export function stepDog(d, friend, around, world, dt) {
+  // On a raft the bow is his, and nobody has ever taken a job more seriously.
+  if (world.raft) {
+    const { id, x, z, y, yaw } = world.raft
+    for (const a of around) d.known.set(a.id, 0)
+    d.happy = Math.max(0, d.happy - dt)
+    return void Object.assign(d, { x, z, y, yaw, aboard: id, pace: 0, swimming: false, watch: null, report: null, voice: null, fx: friend.x, fz: friend.z, mood: d.happy > 0 ? 'happy' : 'here' })
+  }
+  d.aboard = null
   // The way you are going, or the way you face when you stop.
   const mx = friend.x - (d.fx ?? friend.x),
     mz = friend.z - (d.fz ?? friend.z)
@@ -213,7 +221,7 @@ export function pet(d, hand) {
 }
 // Every dog has a voice of his own, the same one always. 1 is Biscuit's.
 export const pitchOf = (d) => (/^biscuit$/i.test(d.name) ? 1 : Math.round((0.62 + 0.5 * hash([...d.name.toLowerCase()].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 99991, 7), 41)) * 100) / 100)
-export const dogView = (d) => ({ name: d.name, x: d.x, z: d.z, y: d.y, yaw: d.yaw, pace: d.pace, mood: d.mood, swimming: !!d.swimming, pitch: pitchOf(d), ...(d.voice?.ago < spoken && { says: { n: d.voice.n, how: d.voice.how } }) })
+export const dogView = (d) => ({ name: d.name, x: d.x, z: d.z, y: d.y, yaw: d.yaw, pace: d.pace, mood: d.mood, swimming: !!d.swimming, pitch: pitchOf(d), ...(d.aboard && { aboard: d.aboard }), ...(d.voice?.ago < spoken && { says: { n: d.voice.n, how: d.voice.how } }) })
 // In words, for a Home standing at (x, z). Where he looks, never what he saw.
 export function dogSeen(d, x, z, mine) {
   const work = { ahead: 'scouting ahead, nose down', behind: 'padding along behind, looking back', roam: 'circling wide' }[d.job],
@@ -224,7 +232,7 @@ export function dogSeen(d, x, z, mine) {
     ...(mine && { yours: true }),
     distance: Math.round(far * 10) / 10,
     toward: far < 0.5 ? 'here' : direction(bearing(d.x - x, d.z - z)),
-    doing: looks
+    doing: d.aboard ? 'standing in the bow, nose in the wind' : looks
       ? (d.mood === 'uneasy' ? (d.voice?.ago < 4 && d.voice.how !== 'growl' ? 'barking, hackles up, staring ' : 'pressed close, growling low, staring ') : 'standing dead still, ears up, staring ') + direction(bearing(d.watch.x - d.x, d.watch.z - d.z))
       : { happy: 'wagging all over', working: work, reporting: d.report && 'back at your side, looking up at you, then ' + direction(bearing(d.report.x - d.x, d.report.z - d.z)), 'with you': 'trotting along', 'lying down': 'lying down, chin on paws', swimming: 'paddling hard, nose up' }[d.mood] || 'standing by',
   }

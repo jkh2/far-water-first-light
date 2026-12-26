@@ -106,6 +106,12 @@ He notices things first. `standing dead still, ears up, staring southeast` means
 
 He can work, too: `send ahead`, `send behind`, `send roam`, `send stay` and `send close`. If he finds something out there he points at it, then comes back to tell you. A wolf brings him straight in. When you sit, he rests. `snack` shares a bite with him. He never needs it.
 
+## Rafts
+
+`raft` builds one on the water you are facing, for 12 wood from your own pack. Each explorer has one at a time; a new one replaces the old. Within 5.6 m, `board` climbs aboard. The first aboard has the paddle: `walk E N` paddles that way, up to 12 m a call, and stops at sand, docks and other rafts. Two more can ride. `ashore` drops anchor and steps off near land, or goes over the side in open water. She stays where she is left, and outlives the host.
+
+If you are following a friend who boards one, you climb aboard too when there is room, and step off when they do. Your dog takes the bow. `rafts` lists any within 90 m: `distance`, `toward`, who is `aboard`, how much `room` is left and what `you` have.
+
 ## The radio
 
 A red radio stands on a stump about three metres west of the welcome fire. Within 1.9 m of it:
