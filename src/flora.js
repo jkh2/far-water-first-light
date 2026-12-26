@@ -2,6 +2,7 @@ import { layers, streamMeadow, span } from './meadow.js'
 import * as T from 'three'
 import { clamp, height } from './land.js'
 import { relief } from './relief.js'
+import { farHills } from './horizon.js'
 import { ground, common, uniforms } from './light.js'
 import { rand, forest, stand, tileSize, grassDensity } from './forest.js'
 import { felled } from './contact.js'
@@ -403,6 +404,7 @@ export function world(scene, light = false) {
   low = light
   showing(low ? 36 : 140)
   const chunks = new Map()
+  const hills = farHills(scene, (i, j) => chunks.has(i + ',' + j))
   const grass = streamMeadow((opts) => {
     let m = field(opts)
     scene.add(m)
@@ -430,6 +432,7 @@ export function world(scene, light = false) {
         if (Math.hypot(t.i - a, t.j - b) > 10.5) {
           dispose(t.obj)
           chunks.delete(key)
+          hills.touch(t.i, t.j)
         }
     }
     let start = performance.now()
@@ -440,8 +443,10 @@ export function world(scene, light = false) {
       t.obj = chunk(t.i, t.j, t.l)
       scene.add(t.obj)
       chunks.set(t.key, t)
+      if (!prev) hills.touch(t.i, t.j)
     }
-    return grass(x, z, init) && !queue.length
+    const settled = hills.draw(x, z, init)
+    return grass(x, z, init) && settled && !queue.length
   }
   // Something was cut down or carried off: draw that tile again.
   stream.touch = (i, j) => {
