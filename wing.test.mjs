@@ -220,3 +220,37 @@ test('In a shared room: a Home and a dog fly beside you, and all land together',
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+import { PerspectiveCamera, Vector3 } from 'three'
+import { flightNear, reflectCamera } from './src/render-budget.js'
+
+test('Depth precision increases aloft and returns to normal by the treetops', () => {
+  for (const clearance of [-2, 0, 8, 12]) assert.equal(flightNear(clearance, 9, false), .055)
+  assert.equal(flightNear(100, 8.5, false), 1.5)
+  assert.equal(flightNear(100, 8.5, true), .32)
+  assert.equal(flightNear(100, 4, false), .055)
+  let previous = .055
+  for (let h = 0; h < 100; h += .25) {
+    const next = flightNear(h, 8.5, false)
+    assert(next >= previous && next - previous < .02)
+    previous = next
+  }
+  for (let d = 4.9; d <= 9; d += .05)
+    assert(flightNear(90, d, false) <= d - 4.8)
+})
+
+test('Reflections stay registered with the lake through a banking turn', () => {
+  const cam = new PerspectiveCamera(62, 16/9, 1.5, 2400), mirror = cam.clone()
+  cam.position.set(-350, 143, 370)
+  for (const roll of [0, -.35, .35]) {
+    cam.rotation.set(-.31, 1.25, roll, 'YXZ')
+    cam.updateMatrixWorld()
+    reflectCamera(cam, mirror, new Vector3())
+    mirror.updateMatrixWorld()
+    for (const point of [new Vector3(-690, 0, 280), new Vector3(-760, 0, 240)]) {
+      const a = point.clone().project(cam), b = point.clone().project(mirror)
+      assert(Math.abs(a.x + b.x) < 1e-9)
+      assert(Math.abs(a.y - b.y) < 1e-9)
+    }
+  }
+})

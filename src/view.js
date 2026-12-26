@@ -1,4 +1,4 @@
-import { canSeePlane, frameMeter } from './render-budget.js'
+import { canSeePlane, frameMeter, closeNear, flightNear, reflectCamera } from './render-budget.js'
 import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
@@ -109,12 +109,19 @@ function save() {
   )
 }
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(62, 1, 0.055, 2400),
+  cam = new T.PerspectiveCamera(62, 1, closeNear, 2400),
   mirrorCam = cam.clone()
+// WebGL fixes sample count at context creation. Use the saved quality at
+// startup, with a per-load switch for comparing the same route on a GPU.
+let savedPrefs
+try {
+  savedPrefs = JSON.parse(storage.getItem(settingsKey))
+} catch {}
+const aa = new URLSearchParams(location.search).get('aa')
 function makeRenderer() {
   try {
     return new T.WebGLRenderer({
-      antialias: false,
+      antialias: aa === '1' || (aa !== '0' && preferences(savedPrefs, innerWidth > 750).high),
       powerPreference: 'high-performance',
     })
   } catch (e) {
@@ -142,10 +149,7 @@ let soft =
     gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
   )
 const defaultHigh = innerWidth > 750 && !soft
-let prefs = preferences({}, defaultHigh)
-try {
-  prefs = preferences(JSON.parse(storage.getItem(settingsKey)), defaultHigh)
-} catch {}
+let prefs = preferences(savedPrefs, defaultHigh)
 let high = prefs.high
 for (const k in sounds) {
   const label = document.createElement('label'),
@@ -1552,6 +1556,17 @@ function move(dt) {
     tilt -= 0.15 * (1 - ramp(2.8, 3.4, actualRange))
     tilt += (pitch - tilt) * close
   }
+  let clip = closeNear
+  if (flying(me)) {
+    const pilotGap = me.y - Math.max(0, bench.floor(me.x, me.z))
+    const cameraGap = cam.position.y - Math.max(0, bench.floor(cam.position.x, cam.position.z))
+    clip = flightNear(Math.min(pilotGap, cameraGap), cam.position.distanceTo(own.sail.position), eyes)
+  }
+  if (cam.near !== clip) {
+    cam.near = mirrorCam.near = clip
+    cam.updateProjectionMatrix()
+    mirrorCam.updateProjectionMatrix()
+  }
   cam.rotation.set(tilt, me.yaw, -roll * 0.4)
   cam.updateMatrixWorld()
   for (let p of peers.values()) {
@@ -1612,6 +1627,7 @@ function draw(now) {
     high,
     prefs.resolution,
     cam.fov,
+    cam.near,
     peers.size,
     crates.size,
     bench.stamp,
@@ -1656,6 +1672,7 @@ function draw(now) {
     !me.under &&
     canSeePlane(-axes[9], axes[5], axes[1], 1 / cam.projectionMatrix.elements[5], cam.aspect) &&
     (high ||
+      flying(me) ||
       soft ||
       dial.open ||
       skip % 2 === 0 ||
@@ -1663,12 +1680,7 @@ function draw(now) {
   ) {
     draw.lastYaw = me.yaw
     reflected = true
-    const dir = cam.getWorldDirection(mirrorDirection)
-    dir.y *= -1
-    mirrorCam.position.copy(cam.position)
-    mirrorCam.position.y *= -1
-    mirrorCam.up.set(0, -1, 0)
-    mirrorCam.lookAt(dir.add(mirrorCam.position))
+    reflectCamera(cam, mirrorCam, mirrorDirection)
     lake.visible = false
     renderer.setRenderTarget(target)
     // A mirror shows what stands above it, never the feet of the posts below.
@@ -1679,7 +1691,7 @@ function draw(now) {
     lake.visible = true
   }
   renderer.render(scene, cam)
-  meter?.end(now, reflected)
+  meter?.end(now, reflected, cam.near)
   if (shutter) {
     shutter = false
     // The nearest waypoint you named is a better title than "Backcountry".
