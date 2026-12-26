@@ -126,6 +126,9 @@ function makeRenderer() {
 }
 const renderer = makeRenderer()
 renderer.domElement.id = 'view'
+// One plane, always there and usually out of the way, so nothing is recompiled.
+const surfaceOnly = new T.Plane(new T.Vector3(0, 1, 0), 1e6)
+renderer.clippingPlanes = [surfaceOnly]
 document.body.prepend(renderer.domElement)
 const view = $('view'),
   target = new T.WebGLRenderTarget(800, 450)
@@ -694,7 +697,9 @@ function rest() {
   if (!place) return toast('Find dry ground to sit')
   Object.assign(me, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
   toast(
-    place.fire
+    place.bench
+      ? 'Settled on the pier · Move to stand'
+      : place.fire
       ? 'Settled by the fire · Move to stand'
       : place.against
       ? 'Settled against the fir · Move to stand'
@@ -1656,7 +1661,10 @@ function draw(now) {
     mirrorCam.lookAt(dir.add(mirrorCam.position))
     lake.visible = false
     renderer.setRenderTarget(target)
+    // A mirror shows what stands above it, never the feet of the posts below.
+    surfaceOnly.constant = 0
     renderer.render(scene, mirrorCam)
+    surfaceOnly.constant = 1e6
     renderer.setRenderTarget(null)
     lake.visible = true
   }

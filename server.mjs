@@ -814,7 +814,7 @@ function agent(d) {
         }
         Object.assign(p, { x: place.x, z: place.z, yaw: place.sit, sit: place.sit })
         stepMotion(p, surface(p.x, p.z), 0)
-        result = place.fire ? 'Seated facing the fire' : place.against ? 'Seated against a fir' : 'Seated'
+        result = place.bench ? 'Seated on the pier, looking out over the water' : place.fire ? 'Seated facing the fire' : place.against ? 'Seated against a fir' : 'Seated'
         break
       }
       case 'stand':

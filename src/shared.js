@@ -52,6 +52,9 @@ export function seat(p, pieces = [], walls = []) {
     if (findDeck(pieces, x, z) || height(x, z) > 0.1)
       return { x, z, sit: Math.atan2(dx, dz), against: false, fire: true }
   }
+  // A bench holds two, side by side, looking where it looks.
+  const bench = pieces.find((b) => b.kind === 'bench' && Math.hypot(b.x - p.x, b.z - p.z) < 1.9)
+  if (bench) return { x: bench.x + (p.x < bench.x ? -0.42 : 0.42), z: bench.z + 0.2, sit: 0, against: false, bench: true }
   // The deck is our floor, even above a lake or beside a fir outside a rail.
   if (findDeck(pieces, p.x, p.z)) return here
   if (height(p.x, p.z) < 0.1) return null

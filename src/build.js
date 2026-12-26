@@ -36,7 +36,8 @@ export const offsets = [
   [0, 1],
   [-1, 0],
 ]
-export const maxPieces = 192
+// James's lake house took 93, and he has said he never wants to limit big houses.
+export const maxPieces = 480
 export const maxWords = 240
 // A sign orients. It is short, plain text, and nothing in it can hide or
 // rearrange itself: control and direction-changing characters are dropped.
@@ -99,7 +100,7 @@ export function edge(a) {
 }
 // A door hangs in a doorway and glass sits in a window. Neither stands alone.
 const frames = { door: 'doorway', glass: 'window' }
-const onEdge = (a) => !['deck', 'roof', 'sign', 'fire', 'door', 'glass', 'gable'].includes(a.kind)
+const onEdge = (a) => !['deck', 'roof', 'sign', 'fire', 'door', 'glass', 'gable', 'bench'].includes(a.kind)
 // The same edge can be named from the square on either side of it.
 const sameEdge = (a, b) => {
   const [x, z] = edge(a),
