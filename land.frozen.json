@@ -1,0 +1,101 @@
+{
+  "First Light": {
+    "stands": 2.776,
+    "ground": "ad90ffa3a7e77c64",
+    "woods": "c9ca69dc152d1bee",
+    "trees": "925 f939c924c5f9e069",
+    "stones": "418 04f945c48ad29a9d",
+    "food": "718222645f55c800",
+    "plants": "3b91c014bc09d5f3"
+  },
+  "Willow Run": {
+    "stands": 0.658,
+    "ground": "3afa6259b778b74e",
+    "woods": "ac1c0ef68ed3c179",
+    "trees": "925 f939c924c5f9e069",
+    "stones": "418 04f945c48ad29a9d",
+    "food": "57c06ef23fd6acaa",
+    "plants": "22c8ffad0aba300e"
+  },
+  "West Bluff": {
+    "stands": 15.489,
+    "ground": "f3fe7a599b490069",
+    "woods": "2691a0a749b03d16",
+    "trees": "1069 c1a9430530d54ba1",
+    "stones": "549 e01a4ecd4501b614",
+    "food": "e065c52bc0d6e18f",
+    "plants": "9bdd839ecb2d48da"
+  },
+  "Crown Peak": {
+    "stands": 303.448,
+    "ground": "4b454d854e515787",
+    "woods": "6ae6c3258a4a8e3d",
+    "trees": "163 5921cfee11a5573e",
+    "stones": "1260 fde2ada7a5ad0815",
+    "food": "2e97bc6e35bb22d3",
+    "plants": "e3b0c44298fc1c14"
+  },
+  "Loch Sentinel": {
+    "stands": -22.04,
+    "ground": "df9ef1233afdcaad",
+    "woods": "05982582aa114c08",
+    "trees": "3 1791782249093dd3",
+    "stones": "27 a4331ab93f609d5e",
+    "food": "ce22923d7c733f47",
+    "plants": "e3b0c44298fc1c14"
+  },
+  "the lake house shore": {
+    "stands": 0.311,
+    "ground": "6b0c43f92b1e05fd",
+    "woods": "fd08c7caf6bc7bf6",
+    "trees": "522 3c4b5310bdfbd25b",
+    "stones": "209 43cbd97b0983a9a9",
+    "food": "5b48cb2b9dabd75f",
+    "plants": "2feaa8cb3c2556d8"
+  },
+  "the peak southwest of it": {
+    "stands": 369.039,
+    "ground": "6fe8c1307d58ed46",
+    "woods": "6cf42296fa3f0274",
+    "trees": "0 e3b0c44298fc1c14",
+    "stones": "1260 18b52e725393f088",
+    "food": "f8924a1a2dc5149f",
+    "plants": "e3b0c44298fc1c14"
+  },
+  "30 km out": {
+    "stands": 59.06,
+    "ground": "f3a27d368d4d8041",
+    "woods": "29d0cc2107af9253",
+    "trees": "1597 effd49a43aa792c6",
+    "stones": "831 7d7d55b90ef22cdc",
+    "food": "7cf0094f559b084f",
+    "plants": "ee796c653ec57b7a"
+  },
+  "100 km out": {
+    "stands": 39.113,
+    "ground": "aac3a3d66c8aab3a",
+    "woods": "ef1744ff3058a1e3",
+    "trees": "2392 f3b3cea35f44309c",
+    "stones": "423 5e38421075df048f",
+    "food": "61cb4b098c652486",
+    "plants": "9815e4ec75bcca44"
+  },
+  "1,000 km out": {
+    "stands": 59.834,
+    "ground": "f7ab4f071849440e",
+    "woods": "ca4222e0002f9d73",
+    "trees": "1320 6cd48caf4d0153ef",
+    "stones": "888 5267cae54a138032",
+    "food": "a118d3089ef68418",
+    "plants": "612ad2d7df8434ba"
+  },
+  "the far edge": {
+    "stands": -18.843,
+    "ground": "d5dbb625cec6ed50",
+    "woods": "d6d892db220dfefa",
+    "trees": "970 b4eff73428d5c997",
+    "stones": "264 8844f0b7c1e2d087",
+    "food": "e3d34a556b33ed1e",
+    "plants": "e3b0c44298fc1c14"
+  }
+}
