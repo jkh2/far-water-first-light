@@ -246,7 +246,7 @@ dome.frustumCulled = false
 dome.renderOrder = 10
 scene.add(dome)
 const lake = new T.Mesh(
-  new T.PlaneGeometry(3800, 3800).rotateX(-Math.PI / 2),
+  new T.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2),
   water,
 )
 lake.frustumCulled = false
