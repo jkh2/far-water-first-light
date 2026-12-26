@@ -229,8 +229,12 @@ export function shelter() {
   seep(p, 0, 2.2, 0, 7)
   return p
 }
+// Food drops come and go all day as you travel. They are all alike, so there is
+// one, and the rest are copies that share its shapes.
+let drop = null
 export function parcel() {
-  let p = new T.Group()
+  if (drop) return drop.clone()
+  const p = (drop = new T.Group())
   shade(p, 0.49)
   box(p, 0xab693c, 0, 0.274, 0, 0.74, 0.53, 0.62)
   for (let s of [-1, 1]) box(p, 0xf4d294, 0.24 * s, 0.278, 0, 0.072, 0.55, 0.64)
@@ -238,5 +242,5 @@ export function parcel() {
   box(p, 0xff763b, 0.46, 1.47, 0, 0.42, 0.24, 0.02)
   box(p, 0xfff0cf, 0.465, 1.47, 0, 0.135, 0.038, 0.024)
   box(p, 0xfff0cf, 0.465, 1.47, 0, 0.038, 0.135, 0.024)
-  return p
+  return p.clone()
 }
