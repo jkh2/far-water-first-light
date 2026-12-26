@@ -164,6 +164,7 @@ export function attachSmall(scene, me, walls, hour) {
   let snacks = []
   let solo = null,
     list = [],
+    dogs = () => [],
     stamp = 0,
     voice = null,
     loud = () => 1
@@ -179,6 +180,8 @@ export function attachSmall(scene, me, walls, hour) {
     // Alone, the marshmallow is yours to toss. In a room, the host throws it.
     get solo() { return solo },
     others: () => solo?.others ?? [],
+    // Whose dog is about, when there is no host to say.
+    mind: (pack) => (dogs = pack),
     toss: () => toss(solo, me),
     listen(audio, how) {
       voice ??= chatter(audio)
@@ -188,7 +191,7 @@ export function attachSmall(scene, me, walls, hour) {
     draw(dt, t) {
       if (solo) {
         solo.walls = walls()
-        stepSmall(solo, [{ id: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], [], dt, hour())
+        stepSmall(solo, [{ id: 'you', x: me.x, z: me.z, under: me.under, seated: Number.isFinite(me.sit) }], dogs(), dt, hour())
         glide.feed(smallView(solo), performance.now() - solo.left * 1000)
         snacks = snackView(solo)
       }

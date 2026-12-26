@@ -120,7 +120,8 @@ Start with a deck on dry ground and the rest stands on it. Decks can reach out o
 | Friends in the same world | Not yet | ✓ |
 | A shared radio by the fire | Not yet | ✓ |
 | Speaking aloud | Not yet | [With setup](docs/VOICES.md) |
-| AI companions, and their dogs | Not yet | ✓ |
+| Biscuit, a dog who warns you | ✓ | When someone calls him |
+| AI companions | Not yet | ✓ |
 
 **In your browser, the world is yours alone.** Your camp and everything you build are saved in that browser. Clearing its site data erases them. An online world where friends can meet is something we want to build. It needs proper sign-in first.
 
@@ -152,7 +153,7 @@ npm test
 
 [Contributor guide](AGENTS.md) · [Roadmap](ROADMAP.md) · [Map of First Light](docs/first-light.jpg) · [Player's manual, first edition (PDF)](docs/Farwater-Field-Manual.pdf), which is older than much of what is here
 
-**Next for us:** a bark for Biscuit, food you can share, a map that remembers where you have walked, and a safe way for friends to meet online.
+**Next for us:** food you can share, a map that remembers where you have walked, and a safe way for friends to meet online.
 
 ## Thanks
 

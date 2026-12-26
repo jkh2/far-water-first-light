@@ -16,7 +16,7 @@ import { heatOf, looks, fireplaces, fireNear, tend, reachOf } from './src/hearth
 import { stepWarmth, byFire } from './src/cold.js'
 import { takeLight, mindLight, lights } from './src/carry.js'
 import { createLedger, savedLedger, gatherView, work, regrow, within, packOf } from './src/gather.js'
-import { createRange, stepRange, rangeView, rangeSeen, bitesOn, sprayAt } from './src/range.js'
+import { createRange, stepRange, rangeView, wolvesUpTo, rangeSeen, bitesOn, sprayAt } from './src/range.js'
 import { press, puffs, empty as noSpray } from './src/spray.js'
 import { fill, sip, sips } from './src/flask.js'
 import { stepHealth, hurt, fallHurt, mended } from './src/health.js'
@@ -54,7 +54,7 @@ import { openVoices } from './voice.mjs'
 import { openSongs, tidy } from './songs.mjs'
 import { createRadio, radioAt, inReach, hearing, videoOf, settleRadio, putOn, ended, skip, turnOff, radioView } from './src/radio.js'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
-import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, nameOf } from './src/dog.js'
+import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, dogsHeard, noseFor, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
 const db = process.env.CAMP_FILE || './camps.json'
@@ -225,7 +225,8 @@ function fetchDog(owner, p) {
 }
 function runDogs(dt) {
   const here = new Set(),
-    rings = fireplaces(pieces)
+    rings = fireplaces(pieces),
+    wolves = wolvesUpTo(range)
   for (const p of people.values()) {
     if (!p.owner || !named.has(p.owner) || here.has(p.owner)) continue
     here.add(p.owner)
@@ -234,31 +235,14 @@ function runDogs(dt) {
       last = d.last || p
     const friend = { x: p.x, z: p.z, yaw: p.yaw, seated: Number.isFinite(p.sit), pace: dt > 0 ? Math.hypot(p.x - last.x, p.z - last.z) / dt : 0 }
     d.last = { x: p.x, z: p.z }
-    const around = herd.deer
-      .map((a) => ({ id: 'deer', kind: 'deer', x: a.x, z: a.z, far: Math.hypot(a.x - d.x, a.z - d.z) }))
-      .filter((a) => a.far < 60 && inView(d.x, d.z, a.x, a.z))
-      .sort((a, b) => a.far - b.far)
-      .slice(0, 1)
-    // Something small and close matters more to him than any number of deer.
-    around.unshift(
-      ...smallView(small)
-        .map((a) => ({ id: a.id, kind: a.kind, x: a.x, z: a.z, far: Math.hypot(a.x - d.x, a.z - d.z) }))
-        .filter((a) => a.far < 13)
-        .sort((a, b) => a.far - b.far),
-    )
-    // Ducks he can see out on the water are worth a long look.
-    const [duck] = ducksView(ducks)
-    if (duck && Math.hypot(duck.x - d.x, duck.z - d.z) < 45) around.push({ id: 'ducks', kind: 'duck', x: duck.x, z: duck.z })
-    for (const c of lately(elapsedMs(), d.x, d.z, 12000))
-      if (/wol/.test(c.heard)) {
-        const a = compass(c.toward)
-        around.unshift({ id: 'wolf', kind: 'wolf', x: d.x + Math.sin(a) * 50, z: d.z - Math.cos(a) * 50 })
-      }
-    // He hates them. He won't leave your side while one is close.
-    const [goo] = oogles.list.filter((o) => Math.hypot(o.x - d.x, o.z - d.z) < 14)
-    if (goo) around.unshift({ id: 'oogles', kind: 'wolf', x: goo.x, z: goo.z })
-    const [grey] = rangeView(range, d, 70).filter((o) => o.kind === 'wolf').sort((a, b) => Math.hypot(a.x - d.x, a.z - d.z) - Math.hypot(b.x - d.x, b.z - d.z))
-    if (grey) around.unshift({ id: 'wolves', kind: 'wolf', x: grey.x, z: grey.z })
+    const around = noseFor(d, {
+      deer: herd.deer,
+      small: smallView(small),
+      ducks: ducksView(ducks),
+      howls: lately(elapsedMs(), d.x, d.z, 12000).filter((c) => /wol/.test(c.heard)),
+      oogles: oogles.list,
+      wolves,
+    })
     stepDog(d, friend, around, { walls, fires: rings, floor: surface }, dt)
   }
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
@@ -269,7 +253,6 @@ function moonNow() {
     { x, y, z, light } = moonAt(time)
   return { tonight: moonTonight(time), up: y > 0, ...(y > 0 && { toward: direction(bearing(x, z)) }), light: Math.round(light * 100) / 100 }
 }
-const compass = (word) => (['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'].indexOf(word) * Math.PI) / 4
 function petDog(p, how = pet) {
   const near = [...pack.values()].sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]
   return near ? how(near, p) : 'There is no dog here'
@@ -437,7 +420,7 @@ function feel(x, z, y, now) {
     under = y < -eye
   if (song && far < hearing && !under) s.hear.push((far < 12 ? 'music playing to the ' : 'faint music to the ') + way)
   const eyes = under ? { oogles: [], hear: [] } : ooglesSeen(oogles, x, z)
-  if (!under) s.hear.push(...scolding(small, x, z), ...ducksSeen(ducks, x, z, y).hear, ...eyes.hear)
+  if (!under) s.hear.push(...scolding(small, x, z), ...ducksSeen(ducks, x, z, y).hear, ...eyes.hear, ...dogsHeard([...pack.values()], x, z))
   if (!under && s.sky === 'under firs' && birdsong(worldTime(elapsedMs()).hour) > 0.2) s.hear.push('birds singing in the firs')
   // Under water, none of it reaches you.
   const calls = y < -eye ? [] : lately(elapsedMs(), x, z)

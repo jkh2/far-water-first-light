@@ -78,5 +78,5 @@ export function attachHerd(scene, me, profile, walls, hour) {
     // Software rendering skips identical frames. Keep a slow pulse near the herd.
     stamp = close ? Math.floor(t * 4) : 0
   }
-  return { update, start, draw, forget, get stamp() { return stamp } }
+  return { deer: () => solo?.deer ?? [], update, start, draw, forget, get stamp() { return stamp } }
 }

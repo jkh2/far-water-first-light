@@ -33,6 +33,8 @@ import { attachHerd } from './herd.js'
 import { thicket, basket } from './thicket.js'
 import { kinds, ripeNear, pick, reach as arm } from './forage.js'
 import { hearths } from './fire.js'
+import { lately } from './wild.js'
+import { smallView } from './smallgame.js'
 import { fireNear, heatOf, tend, fireplaces, reachOf } from './hearth.js'
 import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio, sounds, loudOf } from './settings.js'
@@ -312,7 +314,23 @@ drawTracks(scene)
 const small = attachSmall(scene, me, () => bench.walls, () => clock.read().hour)
 const ducks = attachDucks(scene, me, () => clock.read().hour)
 const fish = attachFish(scene, me, () => clock.read().hour)
-const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z))
+const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z), () => {
+  const rings = fireplaces(bench.pieces),
+    now = elapsedAt(clock.read())
+  return {
+    walls: bench.walls,
+    fires: rings,
+    nose: {
+      deer: herd.deer(),
+      small: small.solo ? smallView(small.solo) : [],
+      ducks: ducks.flock(),
+      howls: lately(now, me.x, me.z, 12000).filter((c) => /wol/.test(c.heard)),
+      oogles: oogles.lurking(),
+      wolves: beasts.wolves(),
+    },
+  }
+})
+small.mind(dogs.about)
 const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z), {
   world: () => ({
     time: clock.read(),
@@ -564,6 +582,8 @@ async function share() {
   } catch {}
 }
 async function offerHand(what = 'pet') {
+  const here = dogs.hand(what)
+  if (here) return toast(here, 3)
   try {
     const res = await fetch('/trail/' + what, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...me, builder: bench.builder }) })
     toast((await res.json()).result, 3)
@@ -772,6 +792,7 @@ $('sound').onclick = () => {
     ducks.listen(audio, () => loudOf(prefs, 'animals'))
     oogles.listen(audio, () => loudOf(prefs, 'animals'))
     beasts.listen(audio, () => loudOf(prefs, 'animals'))
+    dogs.listen(audio, () => loudOf(prefs, 'animals'))
     outside = openAir(audio, (k) => loudOf(prefs, k))
     voice.listen(audio)
     score.listen(audio)
@@ -1190,6 +1211,7 @@ async function connect() {
   herd.start(room)
   small.start(room)
   ducks.start(room)
+  dogs.start(room)
   fish.start(room)
   beasts.start(room)
   oogles.start(room)
@@ -1282,7 +1304,7 @@ function move(dt) {
   herd.draw(dt, t)
   small.draw(dt, t)
   ducks.draw(dt, t, small.others)
-  fish.draw(dt, t)
+  fish.draw(dt, t, dogs.about())
   dogs.draw(dt, t)
   oogles.draw(dt, t, pitch)
   beasts.draw(dt, t)

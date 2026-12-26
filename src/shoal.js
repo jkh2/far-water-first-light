@@ -278,9 +278,9 @@ export function attachFish(scene, me, hour) {
       news = next.rises
     },
     get stamp() { return stamp },
-    draw(dt, t) {
+    draw(dt, t, dogs = []) {
       if (solo) {
-        stepFish(solo, [{ id: 'you', x: me.x, y: me.y, z: me.z }], dt, hour())
+        stepFish(solo, [{ id: 'you', x: me.x, y: me.y, z: me.z }, ...dogs.map((d) => ({ ...d, y: 0, dog: true }))], dt, hour())
         const v = fishView(solo)
         glide.feed(v.fish, performance.now() - solo.left * 1000)
         news = v.rises

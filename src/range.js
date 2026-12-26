@@ -515,6 +515,11 @@ export const rangeView = (r, p, reach = 520) =>
   awake(r)
     .filter(({ m }) => dist(m, p) < reach)
     .map(({ m }) => ({ id: m.id, kind: m.kind, x: r2(m.x), z: r2(m.z), y: 0, yaw: r2(m.yaw), pace: r2(m.pace), mood: m.mood, size: r2(m.size), ...(m.lying && { lying: true }) }))
+// What each wolf is up to, for a dog to judge.
+export const wolvesUpTo = (r) =>
+  awake(r)
+    .filter(({ m }) => m.kind === 'wolf')
+    .map(({ g, m }) => ({ x: m.x, z: m.z, threat: g.spooked > 0 ? 'leaving' : g.hunt?.who ? 'hunting' : m.lying ? 'resting' : 'about' }))
 const elkDoing = { grazing: 'grazing', drinking: 'drinking', watching: 'watching you, ready to go', alert: 'on watch', walking: 'walking', leaving: 'running', calm: 'standing' }
 // What someone could tell by looking: how they behave, never the numbers.
 export function rangeSeen(r, id, p, far = 230) {

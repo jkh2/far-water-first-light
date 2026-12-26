@@ -7,6 +7,7 @@
 import { travel } from './contact.js'
 import { height, hash } from './land.js'
 import { bearing, direction } from './senses.js'
+import { inView } from './wildlife.js'
 
 const step = 0.25,
   swim = -0.28
@@ -68,6 +69,29 @@ function noticing(d, friend, around, dt) {
     d.hush = 18
   }
 }
+// What he says about it. Real danger is worth a voice; a deer or a squirrel
+// never is, so he won't cost you a quiet hour with the elk. `threat` is what the
+// thing is up to: 'about', 'resting', 'leaving', 'hunting', 'lurking' or 'leaping'.
+const alarm = { hunting: 5, leaping: 4, lurking: 3, about: 2, resting: 1 },
+  voice = { hunting: 'bark', leaping: 'yap', lurking: 'yap', about: 'growl', resting: 'growl' },
+  // Seconds before he says the same thing again. Sleeping wolves get one growl.
+  again = { hunting: 2.6, leaping: 2.5, lurking: 40, about: 13, resting: 180 }
+export const spoken = 2.5
+function warning(d, friend, around, world, dt) {
+  d.told ??= new Map()
+  for (const [id, t] of d.told) t.ago > 180 ? d.told.delete(id) : (t.ago += dt)
+  if (d.voice) d.voice.ago += dt
+  const [worst] = around.filter((a) => alarm[a.threat]).sort((a, b) => alarm[b.threat] - alarm[a.threat])
+  // Nobody barks with a mouthful of lake.
+  if (!worst || world.floor(d.x, d.z) < swim) return
+  const last = d.told.get(worst.id)
+  // Keep his eyes on what is coming, so you can look where he looks.
+  if (alarm[worst.threat] > 3 && !(friend.pace > 6)) d.watch = { x: worst.x, z: worst.z, kind: 'wolf', for: 2 }
+  if (last && alarm[worst.threat] <= last.alarm && last.ago < again[worst.threat] * last.even) return
+  d.told.set(worst.id, { alarm: alarm[worst.threat], ago: 0, even: 0.8 + 0.5 * chance(d) })
+  d.voice = { n: (d.voice?.n ?? 0) + 1, how: voice[worst.threat], ago: 0 }
+  if (!(friend.pace > 6)) d.watch = { x: worst.x, z: worst.z, kind: 'wolf', for: Math.max(4, d.watch?.for ?? 0) }
+}
 // Where he goes when you ask him to work: out in front, watching your back,
 // circling wide, staying put, or simply close. James's idea.
 export const jobs = {
@@ -124,6 +148,7 @@ function tick(d, friend, around, world, dt) {
     travel(d, 0, 0, world.walls)
   }
   noticing(d, friend, around, dt)
+  warning(d, friend, around, world, dt)
   const heel = friend.seated ? 1.25 : 1.9,
     // At your side and a little behind, whichever way you face.
     a = friend.yaw + (friend.seated ? 1.15 : 0.95),
@@ -151,7 +176,7 @@ function tick(d, friend, around, world, dt) {
   } else if (d.watch && (far < 14 || (working && far < 40))) {
     d.mood = d.watch.kind === 'wolf' ? 'uneasy' : 'alert'
     // Wolves send him in close. Everything else holds him still.
-    if (d.watch.kind === 'wolf' && gap > 0.6) trot(d, spot, 3.4, dt, world.walls)
+    if (d.watch.kind === 'wolf' && gap > 0.6) trot(d, spot, gap > 4 ? 8 : 3.4, dt, world.walls)
     else face(d, d.watch, dt)
   } else if (gap > (friend.seated || waiting ? 0.35 : friend.pace > 0.3 || d.report ? 0.6 : 2.2)) {
     d.mood = d.report ? 'reporting' : working && !friend.seated && !waiting ? 'working' : 'with you'
@@ -186,7 +211,9 @@ export function pet(d, hand) {
   Object.assign(d, { happy: 6, hand: { x: hand.x, z: hand.z }, watch: null })
   return [`${d.name} leans his whole weight against you`, `${d.name}’s tail is going so hard he can hardly stand`, `${d.name} puts his chin in your hand`][d.n++ % 3]
 }
-export const dogView = (d) => ({ name: d.name, x: d.x, z: d.z, y: d.y, yaw: d.yaw, pace: d.pace, mood: d.mood, swimming: !!d.swimming })
+// Every dog has a voice of his own, the same one always. 1 is Biscuit's.
+export const pitchOf = (d) => (/^biscuit$/i.test(d.name) ? 1 : Math.round((0.62 + 0.5 * hash([...d.name.toLowerCase()].reduce((n, c) => (n * 31 + c.codePointAt(0)) % 99991, 7), 41)) * 100) / 100)
+export const dogView = (d) => ({ name: d.name, x: d.x, z: d.z, y: d.y, yaw: d.yaw, pace: d.pace, mood: d.mood, swimming: !!d.swimming, pitch: pitchOf(d), ...(d.voice?.ago < spoken && { says: { n: d.voice.n, how: d.voice.how } }) })
 // In words, for a Home standing at (x, z). Where he looks, never what he saw.
 export function dogSeen(d, x, z, mine) {
   const work = { ahead: 'scouting ahead, nose down', behind: 'padding along behind, looking back', roam: 'circling wide' }[d.job],
@@ -198,7 +225,39 @@ export function dogSeen(d, x, z, mine) {
     distance: Math.round(far * 10) / 10,
     toward: far < 0.5 ? 'here' : direction(bearing(d.x - x, d.z - z)),
     doing: looks
-      ? (d.mood === 'uneasy' ? 'pressed close, growling low, staring ' : 'standing dead still, ears up, staring ') + direction(bearing(d.watch.x - d.x, d.watch.z - d.z))
+      ? (d.mood === 'uneasy' ? (d.voice?.ago < 4 && d.voice.how !== 'growl' ? 'barking, hackles up, staring ' : 'pressed close, growling low, staring ') : 'standing dead still, ears up, staring ') + direction(bearing(d.watch.x - d.x, d.watch.z - d.z))
       : { happy: 'wagging all over', working: work, reporting: d.report && 'back at your side, looking up at you, then ' + direction(bearing(d.report.x - d.x, d.report.z - d.z)), 'with you': 'trotting along', 'lying down': 'lying down, chin on paws', swimming: 'paddling hard, nose up' }[d.mood] || 'standing by',
   }
 }
+// What anyone at (x, z) would have heard of them in the last few seconds.
+export const dogsHeard = (dogs, x, z) =>
+  dogs
+    .map((d) => ({ d, far: Math.hypot(d.x - x, d.z - z) }))
+    .filter(({ d, far }) => d.voice?.ago < 8 && far < (d.voice.how === 'growl' ? 14 : 160))
+    .map(({ d, far }) => `${d.name} ${{ bark: 'barking hard', yap: 'giving one sharp bark', growl: 'growling low' }[d.voice.how]}${far < 2.5 ? ' beside you' : ' to the ' + direction(bearing(d.x - x, d.z - z))}`)
+// Everything about that might make a dog's ears go up, worst first. A host and a
+// lone browser both ask this, so he is the same dog in either.
+export function noseFor(d, { deer = [], small = [], ducks = [], howls = [], oogles = [], wolves = [] }) {
+  const by = (a) => ({ ...a, far: Math.hypot(a.x - d.x, a.z - d.z) }),
+    near = (list, reach) => list.map(by).filter((a) => a.far < reach).sort((a, b) => a.far - b.far),
+    around = []
+  const [grey] = near(wolves, 70).sort((a, b) => (alarm[b.threat] ?? 0) - (alarm[a.threat] ?? 0) || a.far - b.far)
+  if (grey) around.push({ id: 'wolves', kind: 'wolf', x: grey.x, z: grey.z, threat: grey.threat })
+  // He hates them. He won't leave your side while one is close.
+  const [goo] = near(oogles, 14).sort((a, b) => leaping(b) - leaping(a) || a.far - b.far)
+  if (goo) around.push({ id: 'oogles', kind: 'wolf', x: goo.x, z: goo.z, threat: leaping(goo) ? 'leaping' : 'lurking' })
+  for (const c of howls) {
+    const a = (compass.indexOf(c.toward) * Math.PI) / 4
+    around.push({ id: 'wolf', kind: 'wolf', x: d.x + Math.sin(a) * 50, z: d.z - Math.cos(a) * 50 })
+  }
+  // Something small and close matters more to him than any number of deer.
+  around.push(...near(small, 13).map(({ id, kind, x, z }) => ({ id, kind, x, z })))
+  const [doe] = near(deer, 60).filter((a) => inView(d.x, d.z, a.x, a.z))
+  if (doe) around.push({ id: 'deer', kind: 'deer', x: doe.x, z: doe.z })
+  // Ducks he can see out on the water are worth a long look.
+  const [duck] = near(ducks.slice(0, 1), 45)
+  if (duck) around.push({ id: 'ducks', kind: 'duck', x: duck.x, z: duck.z })
+  return around
+}
+const compass = ['north', 'northeast', 'east', 'southeast', 'south', 'southwest', 'west', 'northwest'],
+  leaping = (o) => (['crouching', 'running', 'pouncing'].includes(o.mood) ? 1 : 0)
