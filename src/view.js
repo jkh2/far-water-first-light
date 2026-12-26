@@ -242,6 +242,10 @@ const lake = new T.Mesh(
 )
 lake.frustumCulled = false
 lake.renderOrder = 2
+// The land wins any tie at the water's edge. See the ground shader.
+water.polygonOffset = true
+water.polygonOffsetFactor = 0
+water.polygonOffsetUnits = 6
 scene.add(lake)
 U.mirror.value = target.texture
 const light = new T.DirectionalLight(0xffdfaa, 2.1)

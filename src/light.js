@@ -173,7 +173,9 @@ varying vec3 norm;
 varying float forest;
 void main(){
  vec3 p=wp;
- if(under<.5 && cameraPosition.y<0. && p.y<0.)discard;
+ // Far off, depth is too coarse to say which of the lake and its bed is in front,
+ // and the shoreline flickers. So the bed gives way, and the lake sits a hair back.
+ if(under<.5 && p.y<0. && (cameraPosition.y<0. || distance(p,cameraPosition)>45.))discard;
  vec3 n=normalize(norm);
  vec3 tri=pow(abs(n),vec3(4.));tri/=tri.x+tri.y+tri.z;
  vec2 uv=p.xz;
