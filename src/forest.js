@@ -59,3 +59,16 @@ export function stand(i, j, r = rand(i + 658, j), count = 395) {
   }
   return roots
 }
+
+// Appearance gets its own hash. Consuming a draw from stand() here would
+// move every tree and loose stone after this one, including in old camps.
+export function crown(tree) {
+  const a = Math.round(tree.x * 100), b = Math.round(tree.z * 100)
+  const type = hash(a + 48, b - 29)
+  const spread = type < .32 ? .168 : type < .72 ? .216 : .254
+  return {
+    spread: spread * (.94 + .12 * hash(b, a)),
+    skirt: type < .32 ? .19 : type < .72 ? .125 : .095,
+    turn: tree.angle + hash(b + 371, a) * Math.PI,
+  }
+}

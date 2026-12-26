@@ -106,7 +106,9 @@ export function cloudOffset({ day, hour }) {
   )
 }
 
+export const skyHour = (time, preview) => preview === 1 ? 17.5 : preview === 2 ? startHour : time.hour
+
 export function skyView(time, preview = 0) {
-  const hour = preview === 1 ? 17.5 : preview === 2 ? startHour : time.hour
+  const hour = skyHour(time, preview)
   return { ...sunlight(hour), drift: cloudOffset(time), moon: moonAt({ day: time.day, hour }) }
 }

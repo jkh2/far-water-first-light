@@ -1,9 +1,12 @@
+import { ridgeLight } from './atmosphere.js'
+import { localForest, fallingBranches } from './canopy.js'
 import { layers, streamMeadow, span } from './meadow.js'
 import * as T from 'three'
 import { clamp, height } from './land.js'
 import { relief } from './relief.js'
+import { farHills } from './horizon.js'
 import { ground, common, uniforms } from './light.js'
-import { rand, forest, stand, tileSize, grassDensity } from './forest.js'
+import { rand, forest, stand, crown, tileSize, grassDensity } from './forest.js'
 import { felled } from './contact.js'
 import { boulders, taken, showing } from './stones.js'
 // Needle sprays are drawn once and shared by all firs.
@@ -65,15 +68,19 @@ function fir() {
 const pine = new T.ShaderMaterial({
   uniforms: { ...uniforms, tree: { value: fir() } },
   side: T.DoubleSide,
-  vertexShader: `varying vec2 v;varying vec3 wp;varying float k; attribute float shade;
- void main(){v=uv;wp=(modelMatrix*vec4(position,1.)).xyz;k=shade;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+  vertexShader: ridgeLight + `varying vec2 v;varying vec3 wp;varying float k,shadow; attribute float shade;
+ void main(){v=uv;wp=(modelMatrix*vec4(position,1.)).xyz;k=shade;shadow=sunBehindRidge(wp);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
   fragmentShader:
     common +
-    `varying vec2 v;varying vec3 wp;varying float k;uniform sampler2D tree;
- void main(){vec4 a=texture2D(tree,v);if(a.a<.32||distance(cameraPosition,wp)<1.7)discard;
- vec3 c=mix(vec3(.05,.108,.103),vec3(.25,.392,.174),k)*(.46+a.g*1.14)*(.63+.58*v.y);
- c+=vec3(.19,.13,.038)*smoothstep(.52,1.,v.x)*v.y*k;
+    `varying vec2 v;varying vec3 wp;varying float k,shadow;uniform sampler2D tree;uniform float detailedFirs;
+ void main(){vec4 a=texture2D(tree,v);float closeFir=cameraPosition.y<0.?0.:detailedFirs*(1.-smoothstep(10.,25.,distance(cameraPosition.xz,wp.xz)));
+ float core=smoothstep(.07,.30,abs(v.x-.5));
+ if(a.a<.32+(.38+.31*core)*closeFir||distance(cameraPosition,wp)<.55)discard;
+ vec3 c=mix(vec3(.060,.155,.148),vec3(.225,.313,.132),k)*(.46+a.g*1.14)*(.63+.58*v.y);
+ c+=vec3(.12,.097,.039)*smoothstep(.52,1.,v.x)*v.y*k;
+ c*=.76+.37*v.y+.12*cloud(wp.xz*.1+wp.y*.044);
  if(v.y<.12)c=vec3(.24,.17,.12);
+ c*=mix(vec3(1.),vec3(.63,.76,.91),shadow);
  gl_FragColor=vec4(mist(c,wp),1.);}`,
 })
 // The needles can fade near the camera, but bark remains visible at arm’s length.
@@ -91,12 +98,15 @@ const bark = new T.ShaderMaterial({
     `
   varying vec2 v; varying vec3 wp,n;
   void main(){
-    vec2 p=vec2(v.x,wp.y*.048);
+    vec2 p=vec2(v.x,wp.y*.104);
+    float ridges=cloud(p*vec2(3.,1.2)+.048*cloud(p*.72));
+    float notch=1.-smoothstep(.016,.093,abs(ridges-.39));
+    float fleck=cloud(p*vec2(6.,8.));
     float fissure=cloud(p*1.5+cloud(p*.64)*.08);
     float grainLight=.62+.42*fissure+.24*grit(p*vec2(2.,8.));
     float light=.74+.47*max(mix(dot(normalize(n),sun),dot(normalize(n),moon)*moonlight,night),0.);
-    vec3 wood=mix(vec3(.115,.074,.051),vec3(.35,.255,.173),smoothstep(.28,.75,fissure));
-    gl_FragColor=vec4(mist(wood*grainLight*light,wp),1.);
+    vec3 wood=mix(vec3(.092,.066,.048),vec3(.375,.291,.21),smoothstep(.28,.75,fissure));
+    gl_FragColor=vec4(mist(wood*(.81+.72*fleck-.51*notch)*grainLight*light,wp),1.);
   }`,
 })
 const object = new T.Object3D()
@@ -154,10 +164,30 @@ function instances(g, mat, rows) {
   mesh.computeBoundingSphere()
   return mesh
 }
-const rock = new T.MeshStandardMaterial({
-  color: 0x82786b,
-  flatShading: true,
-  roughness: 1,
+// Shore stones must share the fog and light of the bank behind them.
+const rock = new T.ShaderMaterial({
+  uniforms,
+  vertexShader: ridgeLight + `
+  varying vec3 wp;
+  varying float shadow;
+  void main(){
+    wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+    shadow=sunBehindRidge(wp);
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+  }`,
+  fragmentShader: common + `
+  varying vec3 wp;
+  varying float shadow;
+  void main(){
+    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
+    vec2 uv=wp.xz+wp.y*vec2(.57,-.79);
+    float l=max(0.,dot(n,mix(sun,moon,night)))*(1.-shadow);
+    float fleck=cloud(uv*.52)+.22*grit(uv*.13);
+    vec3 base=mix(vec3(.21,.20,.19),vec3(.51,.47,.42),fleck);
+    base*=mix(.57,1.,smoothstep(.0,.36,wp.y));
+    vec3 col=base*(vec3(.6,.67,.76)+vec3(1.08,.82,.55)*l);
+    gl_FragColor=vec4(mist(col,wp),1.);
+  }`,
 })
 const cutWood = new T.MeshLambertMaterial({ color: 0xc9a56b })
 const shadow = new T.MeshBasicMaterial({
@@ -167,12 +197,19 @@ const shadow = new T.MeshBasicMaterial({
   depthWrite: false,
 })
 // One whole fir on its own, standing at the origin, so that it can go over.
-export function loneFir({ size, angle, shade, radius }) {
+function silhouettes(t,x,y,z) {
+  const {spread,skirt,turn}=crown(t)
+  const h=t.size*(1-skirt)/.875
+  return [0,1].map(i=>[x,y+t.size-h,z,t.size*spread*2.5,h,t.size,turn+i*Math.PI*.5,t.shade])
+}
+export function loneFir(tree) {
+  const {size,angle,radius}=tree
   const g = new T.Group()
   g.add(
-    instances(new T.CylinderGeometry(0.12, 1.05, 0.88, 10, 1, true).translate(0, 0.44, 0), bark, [[0, 0, 0, radius, size, radius, angle]]),
-    instances(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pine, [0, 1].map((a) => [0, 0, 0, size * 0.54, size, size, angle + a * 1.57, shade])),
+    instances(new T.CylinderGeometry(0.055, 1.05, 0.989, 10, 1, true).translate(0, 0.4945, 0), bark, [[0, 0, 0, radius, size, radius, angle]]),
+    instances(new T.PlaneGeometry(1, 1).translate(0, 0.5, 0), pine, silhouettes(tree,0,0,0)),
   )
+  if (!low) g.add(fallingBranches(tree))
   for (const m of g.children) m.frustumCulled = false
   return g
 }
@@ -238,35 +275,26 @@ function chunk(i, j, l) {
     trunks = [],
     stumps = [],
     r = rand(i + 658, j)
-  for (const { id, x, y, z, size, angle, shade, planted, radius } of stand(
+  for (const tree of stand(
     i,
     j,
     r,
     l === 2 ? 250 : 395,
   )) {
+    const { id, x, y, z, size, angle, radius } = tree
     if (felled.has(id)) {
       if (l < 2) stumps.push([x, y, z, radius * 1.15, 1, radius * 1.15, angle])
       continue
     }
-    for (let a = 0; a < 2; a++)
-      trees.push([
-        x,
-        y,
-        z,
-        size * (planted ? 0.53 : 0.54),
-        size,
-        size,
-        angle + a * (planted ? 1.5 : 1.57),
-        shade,
-      ])
+    trees.push(...silhouettes(tree,x,y,z))
     if (l === 0) trunks.push([x, y, z, radius, size, radius, angle])
   }
   if (trunks.length)
     group.add(
       instances(
-        new T.CylinderGeometry(0.12, 1.05, 0.88, 10, 1, true).translate(
+        new T.CylinderGeometry(0.055, 1.05, 0.989, 10, 1, true).translate(
           0,
-          0.44,
+          0.4945,
           0,
         ),
         bark,
@@ -301,7 +329,7 @@ const grassMat = new T.ShaderMaterial({
  gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
   fragmentShader:
     common +
-    `varying vec3 tint,wp;void main(){gl_FragColor=vec4(mist(tint,wp),1.);}`,
+    `varying vec3 tint,wp;void main(){gl_FragColor=vec4(mist(tint*underTrees(wp),wp),1.);}`,
 })
 function field({ i: cx, j: cz, layer }) {
   const x0 = cx * span,
@@ -336,8 +364,8 @@ function field({ i: cx, j: cz, layer }) {
       green = clamp(1.46 - f)
     let a = [0.27 * green, 0.29, 0.08],
       b = [
-        (0.46 + 0.32 * dens) * green * light,
-        (0.53 + 0.32 * dens) * light,
+        (0.43 + 0.29 * dens) * green * light,
+        (0.52 + 0.26 * dens) * light,
         0.16 + 0.15 * dens,
       ]
     let flower = r() < 0.15,
@@ -349,33 +377,33 @@ function field({ i: cx, j: cz, layer }) {
             ? [1, 0.78, 0.18]
             : [1, 0.98, 0.86]
     for (let k = 0; k < 6; k++) {
-      let X = x + r() * 0.37 - 0.18,
-        Z = z + r() * 0.37 - 0.18,
-        H = s * (0.35 + r() * 0.86),
+      let X = x + r() * 0.58 - 0.29,
+        Z = z + r() * 0.58 - 0.29,
+        H = s * (0.31 + r() * 0.83),
         ang = r() * 6.28,
-        w = 0.018 + r() * 0.033,
+        w = 0.012 + r() * 0.018,
         dx = Math.sin(ang) * w,
         dz = Math.cos(ang) * w
       vertex(X - dx, y - 0.12, Z - dz, a, 0)
       vertex(X + dx, y - 0.12, Z + dz, a, 0)
-      vertex(X + dz * 3, y + H, Z - dx * 3, b, 1)
+      vertex(X + dz * 6, y + H, Z - dx * 6, b, 1)
       if (flower && k === 1) {
         for (let t = 0; t < 5; t++) {
           let A = t * 1.256,
             B = A + 1.05,
             D = 0.06
-          vertex(X + dz * 3, y + H, Z - dx * 3, [1, 0.68, 0.1], 1)
+          vertex(X + dz * 6, y + H, Z - dx * 6, [1, 0.68, 0.1], 1)
           vertex(
-            X + dz * 3 + D * Math.cos(A),
+            X + dz * 6 + D * Math.cos(A),
             y + H + 0.044,
-            Z - dx * 3 + D * Math.sin(A),
+            Z - dx * 6 + D * Math.sin(A),
             col,
             1,
           )
           vertex(
-            X + dz * 3 + D * Math.cos(B),
+            X + dz * 6 + D * Math.cos(B),
             y + H + 0.029,
-            Z - dx * 3 + D * Math.sin(B),
+            Z - dx * 6 + D * Math.sin(B),
             col,
             1,
           )
@@ -403,14 +431,21 @@ export function world(scene, light = false) {
   low = light
   showing(low ? 36 : 140)
   const chunks = new Map()
+  const overhead = localForest(scene,low)
+  let dirty = true
+  const patches = new Set()
+  const hills = farHills(scene, (i, j) => chunks.has(i + ',' + j))
   const grass = streamMeadow((opts) => {
     let m = field(opts)
     scene.add(m)
+    patches.add(m)
     return m
-  }, dispose)
+  }, m => { patches.delete(m); dispose(m) })
   let old = '',
     queue = []
   const stream = (x, z, init = false) => {
+    overhead(x,z,dirty)
+    dirty=false
     let a = Math.floor(x / 96),
       b = Math.floor(z / 96)
     if (old !== a + ',' + b) {
@@ -430,6 +465,7 @@ export function world(scene, light = false) {
         if (Math.hypot(t.i - a, t.j - b) > 10.5) {
           dispose(t.obj)
           chunks.delete(key)
+          hills.touch(t.i, t.j)
         }
     }
     let start = performance.now()
@@ -440,13 +476,23 @@ export function world(scene, light = false) {
       t.obj = chunk(t.i, t.j, t.l)
       scene.add(t.obj)
       chunks.set(t.key, t)
+      if (!prev) hills.touch(t.i, t.j)
     }
-    return grass(x, z, init) && !queue.length
+    const settled = hills.draw(x, z, init)
+    return grass(x, z, init) && settled && !queue.length
   }
   // Something was cut down or carried off: draw that tile again.
   stream.touch = (i, j) => {
+    dirty=true
     const t = chunks.get(i + ',' + j)
     if (t && t.l < 3 && !queue.some((q) => q.key === t.key)) queue.push({ ...t })
+  }
+  stream.frame = camera => {
+    overhead.frame(camera)
+    for (const patch of patches) {
+      const { x, z, radius } = patch.userData.patch
+      patch.visible = (x-camera.position.x)**2 + (z-camera.position.z)**2 < radius*radius
+    }
   }
   return stream
 }

@@ -12,6 +12,7 @@ const me1 = 'me',
   topple = 1700
 export const lean = (age) => (Math.min(1, age / topple) ** 2.6 * Math.PI) / 2
 export function attachWoods(scene, profile, { stream, near, post, say }) {
+  const flake = new T.Object3D()
   const key = 'farwater.gathered.1:' + profile,
     packs = new Map(),
     logs = new Map(),
@@ -78,7 +79,14 @@ export function attachWoods(scene, profile, { stream, near, post, say }) {
       pivot.position.set(t.x, t.y + 0.5, t.z)
       fir.position.y = -0.5
       const way = Math.atan2(g.x - t.x, g.z - t.z)
-      falling.set(g.tree, { pivot, at: g.at, axis: new T.Vector3(Math.cos(way), 0, -Math.sin(way)) })
+      // A short spray of fresh splinters at the hinge. The saved log ledger
+      // remains the only authority on what can be carried away.
+      const chips = new T.InstancedMesh(new T.BoxGeometry(.056,.014,.023), grain, 14)
+      chips.position.set(t.x, t.y + .96, t.z)
+      chips.frustumCulled = false
+      chips.layers.set(1)
+      scene.add(chips)
+      falling.set(g.tree, { chips, pivot, at: g.at, axis: new T.Vector3(Math.cos(way), 0, -Math.sin(way)) })
       scene.add(pivot)
     }
   }
@@ -169,7 +177,21 @@ export function attachWoods(scene, profile, { stream, near, post, say }) {
       const landed = []
       for (const [id, f] of falling) {
         f.pivot.quaternion.setFromAxisAngle(f.axis, lean(now - f.at))
+        const age = Math.max(0, (now - f.at) / 1000)
+        f.chips.visible = age < .57
+        if (f.chips.visible) {
+          for (let i = 0; i < f.chips.count; i++) {
+            const a = 2.4*i, r = .16 + age*(.8 + i%4*.45)
+            flake.position.set(r*Math.sin(a), age*(1.25+i%5*.22-4.905*age), r*Math.cos(a))
+            flake.rotation.set(a+age*7, age*14, i+age*11)
+            flake.scale.setScalar(1 - age/.57)
+            flake.updateMatrix()
+            f.chips.setMatrixAt(i,flake.matrix)
+          }
+          f.chips.instanceMatrix.needsUpdate = true
+        }
         if (now - f.at < topple) continue
+        dispose(f.chips)
         scene.remove(f.pivot)
         dispose(f.pivot)
         falling.delete(id)

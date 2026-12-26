@@ -1,3 +1,4 @@
+import { canSeePlane, frameMeter, closeNear, flightNear, reflectCamera } from './render-budget.js'
 import { detectRoom } from './room.js'
 import { openAir } from './air.js'
 import { attachVoice } from './voice.js'
@@ -47,7 +48,7 @@ import { attachLook } from './look.js'
 import { spawn, campSite, seat, drinkable, tick } from './shared.js'
 import * as T from 'three'
 import { height, noise, clamp, biome, points, food, ramp, onLoch } from './land.js'
-import { sky, water, uniforms as U } from './light.js'
+import { sky, water, uniforms as U, updateValley } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
@@ -108,12 +109,19 @@ function save() {
   )
 }
 const scene = new T.Scene(),
-  cam = new T.PerspectiveCamera(62, 1, 0.055, 2400),
+  cam = new T.PerspectiveCamera(62, 1, closeNear, 2400),
   mirrorCam = cam.clone()
+// WebGL fixes sample count at context creation. Use the saved quality at
+// startup, with a per-load switch for comparing the same route on a GPU.
+let savedPrefs
+try {
+  savedPrefs = JSON.parse(storage.getItem(settingsKey))
+} catch {}
+const aa = new URLSearchParams(location.search).get('aa')
 function makeRenderer() {
   try {
     return new T.WebGLRenderer({
-      antialias: false,
+      antialias: aa === '1' || (aa !== '0' && preferences(savedPrefs, innerWidth > 750).high),
       powerPreference: 'high-performance',
     })
   } catch (e) {
@@ -124,7 +132,10 @@ function makeRenderer() {
     throw e
   }
 }
+// Approximate the low layer on stock materials (animals, people and props).
+scene.fog = new T.FogExp2(0xffffff, 0)
 const renderer = makeRenderer()
+const meter = frameMeter(renderer), mirrorDirection = new T.Vector3()
 renderer.domElement.id = 'view'
 // One plane, always there and usually out of the way, so nothing is recompiled.
 const surfaceOnly = new T.Plane(new T.Vector3(0, 1, 0), 1e6)
@@ -140,10 +151,7 @@ let soft =
     gl.getParameter(debug.UNMASKED_RENDERER_WEBGL),
   )
 const defaultHigh = innerWidth > 750 && !soft
-let prefs = preferences({}, defaultHigh)
-try {
-  prefs = preferences(JSON.parse(storage.getItem(settingsKey)), defaultHigh)
-} catch {}
+let prefs = preferences(savedPrefs, defaultHigh)
 let high = prefs.high
 for (const k in sounds) {
   const label = document.createElement('label'),
@@ -234,14 +242,15 @@ window.onresize = resize
 resize()
 const dome = new T.Mesh(new T.SphereGeometry(1200, 32, 20), sky)
 dome.frustumCulled = false
-dome.renderOrder = -10
+// Shade only sky pixels left over after opaque terrain and trees.
+dome.renderOrder = 10
 scene.add(dome)
 const lake = new T.Mesh(
-  new T.PlaneGeometry(3800, 3800).rotateX(-Math.PI / 2),
+  new T.PlaneGeometry(5200, 5200).rotateX(-Math.PI / 2),
   water,
 )
 lake.frustumCulled = false
-lake.renderOrder = 2
+lake.renderOrder = 1
 scene.add(lake)
 U.mirror.value = target.texture
 const light = new T.DirectionalLight(0xffdfaa, 2.1)
@@ -809,6 +818,11 @@ function updateSky() {
   U.sun.value.set(x, y, z).normalize()
   U.night.value = night
   U.dusk.value = dusk
+  updateValley(time, preview, prefs.high, cam.position)
+  const low = 1 - ramp(4, 44, cam.position.y)
+  scene.fog.density = me.under ? 0 : low * U.weather.value.x * .006
+  scene.fog.color.setRGB(.81-.21*dusk, .86-.34*dusk, .88-.27*dusk, T.SRGBColorSpace)
+  scene.fog.color.lerp(nightSky, night).multiplyScalar(1-night*(.98-.12*high.light))
   light.position.copy(U.sun.value)
   light.color.copy(warm).lerp(gold, dusk)
   light.intensity = (2.1 - 1.15 * dusk) * (1 - night)
@@ -1549,6 +1563,17 @@ function move(dt) {
     tilt -= 0.15 * (1 - ramp(2.8, 3.4, actualRange))
     tilt += (pitch - tilt) * close
   }
+  let clip = closeNear
+  if (flying(me)) {
+    const pilotGap = me.y - Math.max(0, bench.floor(me.x, me.z))
+    const cameraGap = cam.position.y - Math.max(0, bench.floor(cam.position.x, cam.position.z))
+    clip = flightNear(Math.min(pilotGap, cameraGap), cam.position.distanceTo(own.sail.position), eyes)
+  }
+  if (cam.near !== clip) {
+    cam.near = mirrorCam.near = clip
+    cam.updateProjectionMatrix()
+    mirrorCam.updateProjectionMatrix()
+  }
   cam.rotation.set(tilt, me.yaw, -roll * 0.4)
   cam.updateMatrixWorld()
   for (let p of peers.values()) {
@@ -1609,6 +1634,7 @@ function draw(now) {
     high,
     prefs.resolution,
     cam.fov,
+    cam.near,
     peers.size,
     crates.size,
     bench.stamp,
@@ -1643,22 +1669,25 @@ function draw(now) {
   }
   draw.at = now
   draw.sig = signature
+  meter?.begin()
+  let reflected = false
+  cam.updateMatrixWorld()
+  stream.frame(cam)
+  const axes = cam.matrixWorld.elements
   if (skip % 6 === 0 || soft) hud()
   if (
     !me.under &&
+    canSeePlane(-axes[9], axes[5], axes[1], 1 / cam.projectionMatrix.elements[5], cam.aspect) &&
     (high ||
+      flying(me) ||
       soft ||
       dial.open ||
       skip % 2 === 0 ||
       Math.abs(me.yaw - (draw.lastYaw || 0)) > 0.05)
   ) {
     draw.lastYaw = me.yaw
-    let dir = cam.getWorldDirection(new T.Vector3())
-    dir.y *= -1
-    mirrorCam.position.copy(cam.position)
-    mirrorCam.position.y *= -1
-    mirrorCam.up.set(0, -1, 0)
-    mirrorCam.lookAt(dir.add(mirrorCam.position))
+    reflected = true
+    reflectCamera(cam, mirrorCam, mirrorDirection)
     lake.visible = false
     renderer.setRenderTarget(target)
     // A mirror shows what stands above it, never the feet of the posts below.
@@ -1669,6 +1698,7 @@ function draw(now) {
     lake.visible = true
   }
   renderer.render(scene, cam)
+  meter?.end(now, reflected, cam.near)
   if (shutter) {
     shutter = false
     // The nearest waypoint you named is a better title than "Backcountry".
