@@ -65,6 +65,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 4. Invitations and presence
 
+- [ ] Try a private online world for a month on a small rented server, for family and friends by invitation. No rush: it opens when it is ready. Before anyone is invited it needs an invite code, HTTPS, rate limits, daily backups and a safe way in for visiting Homes. It runs the same code as the browser version, so there is still one world. In a local test, 100 simulated players used about 80 MB of memory and 98 Mbit/s, so a small server should do.
 - [ ] Prototype one private room for two remote browsers and one independently operated Home. Compare a persistent server with a managed real-time service. Decide on deployment after measuring latency, operating cost and reconnect behavior.
 - [ ] Separate public names, authenticated identities and avatar permissions. Support scoped invitations, expiry, revocation, blocking and a clear disconnect action.
 - [ ] Replace client-reported positions with validated movement. Interpolate remote avatars and handle stale connections without duplicate residents.
