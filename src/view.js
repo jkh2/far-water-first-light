@@ -48,7 +48,7 @@ import { attachLook } from './look.js'
 import { spawn, campSite, seat, drinkable, tick } from './shared.js'
 import * as T from 'three'
 import { height, noise, clamp, biome, points, food, ramp, onLoch } from './land.js'
-import { sky, water, uniforms as U } from './light.js'
+import { sky, water, uniforms as U, updateValley } from './light.js'
 import { world } from './flora.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
@@ -132,6 +132,8 @@ function makeRenderer() {
     throw e
   }
 }
+// Approximate the low layer on stock materials (animals, people and props).
+scene.fog = new T.FogExp2(0xffffff, 0)
 const renderer = makeRenderer()
 const meter = frameMeter(renderer), mirrorDirection = new T.Vector3()
 renderer.domElement.id = 'view'
@@ -816,6 +818,11 @@ function updateSky() {
   U.sun.value.set(x, y, z).normalize()
   U.night.value = night
   U.dusk.value = dusk
+  updateValley(time, preview, prefs.high, cam.position)
+  const low = 1 - ramp(4, 44, cam.position.y)
+  scene.fog.density = me.under ? 0 : low * U.weather.value.x * .006
+  scene.fog.color.setRGB(.81-.21*dusk, .86-.34*dusk, .88-.27*dusk, T.SRGBColorSpace)
+  scene.fog.color.lerp(nightSky, night).multiplyScalar(1-night*(.98-.12*high.light))
   light.position.copy(U.sun.value)
   light.color.copy(warm).lerp(gold, dusk)
   light.intensity = (2.1 - 1.15 * dusk) * (1 - night)

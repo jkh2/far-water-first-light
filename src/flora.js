@@ -1,3 +1,4 @@
+import { ridgeLight } from './atmosphere.js'
 import { localForest, fallingBranches } from './canopy.js'
 import { layers, streamMeadow, span } from './meadow.js'
 import * as T from 'three'
@@ -66,11 +67,11 @@ function fir() {
 const pine = new T.ShaderMaterial({
   uniforms: { ...uniforms, tree: { value: fir() } },
   side: T.DoubleSide,
-  vertexShader: `varying vec2 v;varying vec3 wp;varying float k; attribute float shade;
- void main(){v=uv;wp=(modelMatrix*vec4(position,1.)).xyz;k=shade;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+  vertexShader: ridgeLight + `varying vec2 v;varying vec3 wp;varying float k,shadow; attribute float shade;
+ void main(){v=uv;wp=(modelMatrix*vec4(position,1.)).xyz;k=shade;shadow=sunBehindRidge(wp);gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
   fragmentShader:
     common +
-    `varying vec2 v;varying vec3 wp;varying float k;uniform sampler2D tree;uniform float detailedFirs;
+    `varying vec2 v;varying vec3 wp;varying float k,shadow;uniform sampler2D tree;uniform float detailedFirs;
  void main(){vec4 a=texture2D(tree,v);float closeFir=cameraPosition.y<0.?0.:detailedFirs*(1.-smoothstep(10.,25.,distance(cameraPosition.xz,wp.xz)));
  float core=smoothstep(.07,.30,abs(v.x-.5));
  if(a.a<.32+(.38+.31*core)*closeFir||distance(cameraPosition,wp)<.55)discard;
@@ -78,6 +79,7 @@ const pine = new T.ShaderMaterial({
  c+=vec3(.12,.097,.039)*smoothstep(.52,1.,v.x)*v.y*k;
  c*=.76+.37*v.y+.12*cloud(wp.xz*.1+wp.y*.044);
  if(v.y<.12)c=vec3(.24,.17,.12);
+ c*=mix(vec3(1.),vec3(.63,.76,.91),shadow);
  gl_FragColor=vec4(mist(c,wp),1.);}`,
 })
 // The needles can fade near the camera, but bark remains visible at arm’s length.
@@ -161,10 +163,30 @@ function instances(g, mat, rows) {
   mesh.computeBoundingSphere()
   return mesh
 }
-const rock = new T.MeshStandardMaterial({
-  color: 0x82786b,
-  flatShading: true,
-  roughness: 1,
+// Shore stones must share the fog and light of the bank behind them.
+const rock = new T.ShaderMaterial({
+  uniforms,
+  vertexShader: ridgeLight + `
+  varying vec3 wp;
+  varying float shadow;
+  void main(){
+    wp=(modelMatrix*instanceMatrix*vec4(position,1.)).xyz;
+    shadow=sunBehindRidge(wp);
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+  }`,
+  fragmentShader: common + `
+  varying vec3 wp;
+  varying float shadow;
+  void main(){
+    vec3 n=normalize(cross(dFdx(wp),dFdy(wp)));
+    vec2 uv=wp.xz+wp.y*vec2(.57,-.79);
+    float l=max(0.,dot(n,mix(sun,moon,night)))*(1.-shadow);
+    float fleck=cloud(uv*.52)+.22*grit(uv*.13);
+    vec3 base=mix(vec3(.21,.20,.19),vec3(.51,.47,.42),fleck);
+    base*=mix(.57,1.,smoothstep(.0,.36,wp.y));
+    vec3 col=base*(vec3(.6,.67,.76)+vec3(1.08,.82,.55)*l);
+    gl_FragColor=vec4(mist(col,wp),1.);
+  }`,
 })
 const cutWood = new T.MeshLambertMaterial({ color: 0xc9a56b })
 const shadow = new T.MeshBasicMaterial({

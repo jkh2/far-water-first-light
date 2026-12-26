@@ -1,4 +1,6 @@
 import * as T from 'three'
+import { ridgeLight, valleyAir } from './atmosphere.js'
+import { valleyWeather, reliefWindow } from './valley.js'
 import { noise, hash } from './land.js'
 const N = 512,
   raw = new Uint8Array(N * N * 4)
@@ -31,7 +33,21 @@ tex.magFilter = T.LinearFilter
 tex.minFilter = T.LinearMipMapLinearFilter
 tex.generateMipmaps = true
 tex.needsUpdate = true
+const windowHeights = reliefWindow()
+const ridges = new T.DataTexture(windowHeights.data, 128, 128, T.RedFormat)
+ridges.wrapS = ridges.wrapT = T.RepeatWrapping
+ridges.magFilter = ridges.minFilter = T.LinearFilter
+export function updateValley(time, preview, high, camera) {
+  const { density, wind } = valleyWeather(time, preview)
+  uniforms.weather.value.set(density, wind)
+  const strength = high ? 1 - uniforms.night.value : 0
+  uniforms.ridgeStrength.value = strength
+  if (high && windowHeights.move(camera.x, camera.z)) ridges.needsUpdate = true
+}
 export const uniforms = {
+  weather: { value: new T.Vector2() },
+  ridges: { value: ridges },
+  ridgeStrength: { value: 0 },
   grain: { value: tex },
   detailedFirs: { value: 0 },
   canopyMap: { value: null },
@@ -95,7 +111,7 @@ float underTrees(vec3 p){
 vec3 amber=vec3(1.,.77,.48);
 vec3 horizon(vec3 d){
  float t=pow(max(0.,dot(d,sun)),4.);
- vec3 day=mix(vec3(.694,.831,.913),vec3(1.08,.925,.73),t);
+ vec3 day=mix(vec3(.78,.867,.914),vec3(1.08,.914,.69),t);
  vec3 edge=mix(vec3(.64,.44,.58),vec3(1.27,.55,.215),sqrt(t));
  return mix(mix(day,edge,dusk),vec3(.127,.228,.383)*(.13+.87*moonlight),night);
 }
@@ -105,6 +121,7 @@ vec3 moonlit(vec3 c){
  vec3 dark=c*vec3(.055,.08,.13)+vec3(.004,.008,.017);
  return mix(c,mix(dark,lit,moonlight),night);
 }
+${valleyAir}
 vec3 mist(vec3 c,vec3 p){
  vec3 d=p-cameraPosition; float t=length(d);
  if(under>.5){
@@ -120,7 +137,7 @@ vec3 mist(vec3 c,vec3 p){
  k+=dusk*(.085+.24*back)*smoothstep(35.,430.,t)*exp(-max(0.,p.y)*.012);
  c*=mix(vec3(1.),vec3(1.32,.94,.80),dusk);
  
- return firelight(c,p)+mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.012,.006,.043)),horizon(normalize(d))*vec3(.89,.955,1.),k);
+ return firelight(c,p)+valleyMist(mix(moonlit(c*(1.-dusk*.34)+dusk*vec3(.012,.006,.043)),horizon(normalize(d))*vec3(.93,.966,1.),min(1.,k)),p);
 }
 `
 const vertexShader = `
@@ -155,7 +172,9 @@ vec3 starlight(vec2 sky, float scale, float cutoff){
  return hue*(core+.08*halo)*power*min(1.,.28/px);
 }
 float vapor(vec2 u){
- return cloud(u)+.27*cloud(u*3.7)+.092*cloud(u*13.);
+ vec2 swirl=vec2(cloud(u+.26),cloud(u.yx-.31))-.5;
+ u+=swirl*.125;
+ return cloud(u)+.23*cloud(mat2(3.,2.2,-2.2,3.)*u)+.052*cloud(u*10.);
 }
 void main(){
  vec3 d=normalize(wp-cameraPosition);
@@ -185,12 +204,12 @@ void main(){
  float q=smoothstep(.675,.91,n)*smoothstep(.012,.18,h);
  float rim=clamp((n-side)*3.7+.39,0.,1.);
  float glow=pow(mu,7.);
- vec3 shade=mix(vec3(.48,.61,.74),vec3(.29,.25,.42),dusk);
+ vec3 shade=mix(vec3(.755,.811,.874),vec3(.29,.25,.42),dusk);
  vec3 edge=mix(vec3(1.,.99,.955),vec3(1.,.48,.225),dusk);
- vec3 tint=mix(shade,edge,clamp(.18+.68*rim+.35*glow+.18*(n-.8),0.,1.));
+ vec3 tint=mix(shade,edge,clamp(.32+.39*rim+.31*glow+.43*(n-.77),0.,1.));
  tint+=dusk*vec3(.48,.17,.045)*glow;
  float wisps=smoothstep(.59,.84,cloud(vec2(uv.x*1.7,uv.y*5.1))+.12*cloud(uv*9.))*smoothstep(.05,.29,h);
- c=mix(c,edge,wisps*.24*(1.-night));
+ c=mix(c,edge,wisps*.11*(1.-night));
  c=mix(c,mix(tint,vec3(.12,.18,.295)*(.15+.85*moonlight)*(.68+.45*rim),night),q*mix(.96,.77,night));
  if(m>.83 && moon.y>-.12){
    float phase=moonAge*6.283185;
@@ -223,7 +242,7 @@ void main(){
  }
  vec3 gold=mix(vec3(1.,.91,.68),vec3(1.,.49,.16),dusk);
  c+=(1.-night)*gold*(.14*pow(mu,5.)+.36*pow(mu,55.)+.51*pow(mu,690.)+1.8*smoothstep(.99974,.99988,mu))*(1.-q*.67);
- gl_FragColor=vec4(c,1.);
+ gl_FragColor=vec4(valleyMist(c,wp),1.);
 }
 `,
   `varying vec3 wp;void main(){wp=cameraPosition+position;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);gl_Position.z=gl_Position.w;}`,
@@ -232,7 +251,7 @@ sky.depthWrite = false
 export const ground = shader(
   `
 varying vec3 norm;
-varying float forest;
+varying float forest,shadow;
 void main(){
  vec3 p=wp;
  if(under<.5 && cameraPosition.y<0. && p.y<0.)discard;
@@ -255,7 +274,8 @@ void main(){
  vec2 faceUV=vec2(dot(rock.xz,vec2(.73,.46)),rock.y+dot(p.xz,vec2(.13,-.07)));
  float cracks=cloud(turn*faceUV*vec2(.061,.023)+.14*k)+.24*cloud(vec2(p.x-.62*p.z,p.y)*vec2(.31,.083));
  float strata=cloud(faceUV*vec2(.014,.071)+vec2(.21*k,.18*cracks));
- k+=.61*(cracks-.61)+.28*(strata-.49);
+ float beds=1.-smoothstep(48.,280.,distance(cameraPosition,p));
+ k+=.61*(cracks-.61)+.28*beds*(strata-.49);
  float s=smoothstep(.07,.34,slope+(r-.72)*.35);
  vec3 meadow=mix(vec3(.19,.297,.133),vec3(.595,.54,.251),smoothstep(.41,.97,r+smoothstep(125.,300.,p.x)*.3));
  meadow=mix(meadow,vec3(.112,.176,.098),smoothstep(.27,.75,forest)*.83);
@@ -276,17 +296,19 @@ void main(){
  albedo=mix(albedo,duff,soil*closeUp*(.41+.38*forest));
  float shards=cloud(vec2(p.x+.73*p.z,faceUV.y*1.8)*.112+.18*cracks);
  float face=smoothstep(.08,.47,slope)*(1.-snow);
- albedo*=1.+face*(.73*(shards-.5)-.16*(1.-smoothstep(.014,.086,abs(strata-.49))));
+ albedo*=1.+face*(.73*(shards-.5)-.16*beds*(1.-smoothstep(.014,.086,abs(strata-.49))));
  albedo*=1.+closeUp*(.62*(chips-.63)-.13*seam+.19*(grit(uv*.24)-.5));
  vec3 c=albedo*shade*(.65+.68*fine)*underTrees(p);
  c*=1.-.19*smoothstep(65.,190.,p.y)*max(0.,l);
  // The ground shader writes display colours directly. Roll off the brightest
  // sunlit facets before the lake haze, preserving texture on snow at noon.
  float highSun=smoothstep(.42,.93,sun.y)*smoothstep(50.,125.,p.y);
- vec3 noon=c*vec3(.61,.65,.71);
+ vec3 noon=c*vec3(.704,.693,.724);
  vec3 excess=max(noon-.82,vec3(0.));
  vec3 shoulder=min(noon,vec3(.82))+.18*excess/(.18+excess);
  c=mix(c,shoulder,highSun);
+ // Snow still catches the last sunlight after the valley goes blue.
+ c*=mix(vec3(1.),vec3(.60,.73,.89),shadow*(.76+.24*dusk));
   // Shore transitions follow signed elevation, even on remote procedural lakes.
  float dry=smoothstep(-.025,.36,p.y+.12*(fine-.5));
  c*=mix(vec3(.51,.59,.63),vec3(1.),dry);
@@ -303,7 +325,11 @@ void main(){
 
  gl_FragColor=vec4(mist(c,p),1.);
 }`,
-  `attribute float cover;varying vec3 wp,norm;varying float forest;void main(){wp=position;norm=normal;forest=cover;gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);}`,
+  ridgeLight + `attribute float cover;varying vec3 wp,norm;varying float forest,shadow;
+  void main(){
+    wp=position;norm=normal;forest=cover;shadow=sunBehindRidge(wp);
+    gl_Position=projectionMatrix*viewMatrix*vec4(wp,1.);
+  }`,
 )
 export const water = shader(
   `
@@ -350,7 +376,7 @@ void main(){
  float haze=smoothstep(220.,1300.,dist);
  float alpha=clamp(.14+.86*f+.36*smoothstep(8.,64.,dist)+spark.g+haze,0.,1.);
  c=mix(c,horizon(d),haze);
- gl_FragColor=vec4(c+spark/max(.28,alpha),alpha);
+ gl_FragColor=vec4(valleyMist(c+spark/max(.28,alpha),p),alpha);
 }
 `,
   vertexShader.replace(

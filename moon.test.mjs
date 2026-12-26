@@ -88,3 +88,42 @@ test('A Home can look up', async () => {
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+import { height } from './src/land.js'
+import { valleyWeather, reliefWindow } from './src/valley.js'
+
+test('Mist follows the shared dawn, thins by noon and never jumps at midnight', () => {
+  const at = (day, hour, preview = 0) => valleyWeather({ day, hour }, preview)
+  for (let day = 1; day <= 40; day++) {
+    assert(at(day, 7.25).density > .45)
+    assert.equal(at(day, 12).density, 0)
+    assert(at(day, 17.5).density > .28)
+    assert(at(day, 23).density > .15)
+    assert(Math.abs(at(day, 23.99999).density - at(day+1, 0).density) < .001)
+    for (let h = 0; h < 24; h += .125) {
+      const fog = at(day, h)
+      assert(fog.density >= 0 && fog.density <= 1)
+      assert(Number.isFinite(fog.wind) && fog.wind >= 0 && fog.wind < 1)
+    }
+  }
+  assert.equal(at(5,12,2).density, at(5,7.25).density)
+  assert.equal(at(5,12,1).density, at(5,17.5).density)
+  assert.equal(at(5,12,2).wind, at(5,12).wind)
+})
+
+test('Shadow heights stay locked to land while the window scrolls in either direction', () => {
+  let samples = 0
+  const grid = reliefWindow((x,z) => { samples++; return height(x,z) })
+  for (const [x,z] of [[0,0],[-1,-1],[16,0],[-176,-630],[9656000,-9656000]]) {
+    assert(grid.move(x,z))
+    const before = samples
+    assert(!grid.move(x,z))
+    assert.equal(samples, before)
+    for (const dx of [-61, -3, 0, 43, 61]) for (const dz of [-61, 0, 55]) {
+      const i = Math.floor(x/16)+dx, j = Math.floor(z/16)+dz
+      assert.equal(grid.data[(j&127)*128+(i&127)], Math.round(Math.max(0,height(i*16,j*16))*.5))
+    }
+    grid.move(x+16,z)
+    assert.equal(samples-before,128)
+  }
+})
