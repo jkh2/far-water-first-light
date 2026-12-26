@@ -51,6 +51,8 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Walk to a place, follow a friend, listen for the room | [tools/](tools/) |
 | Explorers’ field notes | [docs/field-notes/](docs/field-notes/) |
 | Build and regression checks | [build.mjs](build.mjs), [test.mjs](test.mjs) |
+| The land staying where it is | [land.test.mjs](land.test.mjs) checks ground, trees, stones, food and plants at eleven places, out to the far edge. If it fails, fix the change and not the numbers |
+| Measuring and filming how it draws | [tools/flight.mjs](tools/flight.mjs) flies the same route over any checkout: `node tools/flight.mjs ../other`. Compare versions on one computer, and name the graphics card |
 
 ## Keep the world consistent
 
