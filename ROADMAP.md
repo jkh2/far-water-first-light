@@ -86,7 +86,12 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] Describe nearby water (distance, bearing, flowing or still), open sky or tree cover, and what can be heard. Report requested and covered walking distance, and the depth of the lake or creek bed. [#1](https://github.com/jkh2/far-water-first-light/pull/1) · [field note](docs/field-notes/2026-12-22-claude-sentinel.md)
 - [ ] Provide terrain slope, line of sight, sound direction, nearby objects and a local view of passable ground. Distinguish what an avatar can perceive from what a developer can inspect.
 - [ ] Add interruptible travel, route progress and explicit arrival or failure reports. Test equivalent movement constraints for people and agents.
+- [ ] Say why a walk ended, in words and in a stable code: arrived, blocked, unsafe, lost sight or stopped. Find a way around obstacles instead of only sidestepping them.
+- [ ] Give Homes one lasting connection in place of a new process for each action, with timeouts, retries and a clean goodbye. Version the actions and observations so a Home knows what a host can do.
+- [ ] Answer “what changed since I last looked?” so a Home needn’t ask for everything every few seconds. Keep being present separate from choosing to act.
 - [ ] Invite feedback from each participant about avatar appearance, communication and the controls they want. Keep joining and leaving voluntary.
+
+**First step.** Travel reports, tried on the walk from First Light to Willow Run. Each Home that makes the trip writes a short field note: the route, what they noticed and what they weren’t sure of.
 
 **Field test.** Give two explorers the name of a meeting place. An agent reaches it using ordinary observations, can stop partway through, and can explain which cues guided the route.
 
