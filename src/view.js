@@ -4,6 +4,8 @@ import { attachVoice } from './voice.js'
 import { attachDogs } from './dogs.js'
 import { attachRafts } from './float.js'
 import { raftWood, landing } from './raft.js'
+import { unfold, catchAir, glide as soar, flying } from './wing.js'
+import { wear, rushing } from './sail.js'
 import { drawTracks } from './tracks.js'
 import { attachSmall } from './critters.js'
 import { attachDucks } from './flock.js'
@@ -97,7 +99,8 @@ me.health = 100
 me.flask = sips
 me.spray = puffs
 me.sit = null
-let lowered = 0
+let lowered = 0,
+  boom = 4.35
 function save() {
   storage.setItem(
     saveKey,
@@ -268,6 +271,7 @@ function campModel(o, b) {
   o.rotation.y = b.yaw
 }
 function go(x, z, yaw = 0) {
+  me.wing = null
   if (me.afloat) rafts.act('leave').then(() => Object.assign(me, { x, z, sit: null }))
   Object.assign(me, { x, z, yaw, sit: null })
   resetMotion(me, height(x, z))
@@ -322,7 +326,7 @@ const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z), () => {
   const rings = fireplaces(bench.pieces),
     now = elapsedAt(clock.read())
   return {
-    raft: rafts.riding && rafts.riding.id,
+    raft: rafts.riding ? rafts.riding.id : flying(me) ? 'wing:me' : null,
     walls: bench.walls,
     fires: rings,
     nose: {
@@ -336,7 +340,12 @@ const dogs = attachDogs(scene, me, (x, z) => bench.floor(x, z), () => {
   }
 })
 small.mind(dogs.about)
-dogs.carry((id) => rafts.place(id, 'bow'))
+dogs.carry((id) => {
+  if (!String(id).startsWith('wing:')) return rafts.place(id, 'bow')
+  // Slung beneath whoever is flying him.
+  const who = id === 'wing:me' || id === 'wing:' + me.id ? me : peers.get(id.slice(5))?.shown
+  return who?.wing && { x: who.x + Math.sin(who.wing.head) * 0.2, y: who.y + 0.05, z: who.z + Math.cos(who.wing.head) * 0.2, yaw: who.wing.head }
+})
 const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z), {
   world: () => ({
     time: clock.read(),
@@ -352,7 +361,7 @@ const oogles = attachOogles(scene, me, (x, z) => bench.floor(x, z), {
 const beasts = attachBeasts(scene, me, {
   walls: () => bench.walls,
   time: () => clock.read(),
-  safe: () => !!me.afloat || byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
+  safe: () => !!me.afloat || flying(me) || byFire(bench.pieces, fires, me.x, me.z, Date.now()) || !!shelterAt(bench.pieces, me.x, me.z),
 })
 const score = attachScore({ storage, key: 'farwater.moments.1:' + profile, loud: () => 0.9 * loudOf(prefs, 'music') })
 const radio = attachRadio(scene, me, {
@@ -450,7 +459,7 @@ function resources() {
   for (let it of near) if (Math.hypot(it.x - me.x, it.z - me.z) < 3) box = it
   plant = me.under || me.airborne ? null : ripeNear(wild.picked, me.x, me.z, arm, Date.now())[0]
   ring = me.under || me.airborne ? null : fireNear(bench.pieces, me.x, me.z)
-  if (me.afloat) box = plant = null
+  if (me.afloat || me.wing) box = plant = null
   gate = me.under || me.airborne || me.afloat ? null : bench.door()
   canDrink = !me.under && !me.airborne && drinkable(me.x, me.z)
   job = me.afloat ? null : woods.within(me)
@@ -460,6 +469,8 @@ function resources() {
       'notice',
       me.under
         ? ''
+        : flying(me)
+          ? `${Math.max(0, Math.round(me.y - bench.floor(me.x, me.z)))} m up  ·  ${Math.round(me.wing.v * 2.237)} mph`
         : rafts.riding
           ? (rafts.riding.seat ? '' : 'W A S D  ·  Paddle   ·   ') + 'E  ·  ' + (ashore() ? 'Step ashore' : 'Over the side')
         : craft && !box
@@ -817,7 +828,9 @@ $('light').onclick = () => {
   toast(['Live sky', 'Evening preview · Only you', 'Morning preview · Only you'][preview], 3)
   dial.close()
 }
-let audio, outside
+let audio, outside, rush
+const own = {}
+let roll = 0
 $('sound').onclick = () => {
   if (!audio) {
     audio = new AudioContext()
@@ -828,6 +841,7 @@ $('sound').onclick = () => {
     beasts.listen(audio, () => loudOf(prefs, 'animals'))
     dogs.listen(audio, () => loudOf(prefs, 'animals'))
     outside = openAir(audio, (k) => loudOf(prefs, k))
+    rush = rushing(audio)
     voice.listen(audio)
     score.listen(audio)
   }
@@ -873,6 +887,7 @@ window.addEventListener('keydown', (e) => {
     if (k === 'f') toast(sip(me), 3)
     if (k === 'g') share()
     if (k === 'l') carry()
+    if (k === 'u') toast(unfold(me), 4)
     if (k === 'm') $('mapBtn').click()
     if (k === 'i') panel('pack', 'What you carry')
     if (k === 'o') $('options').click()
@@ -1140,7 +1155,7 @@ function receive(data) {
     $('labels').append(tag)
     scene.add(avatar, s)
     // People move as they please. A Home takes long steps, so show the walking.
-    item = { avatar, s, tag, clock: data.moved === undefined ? createClock() : roomClock, track: createTrack(14, data.kind === 'Agent' ? 5.6 : 14), walked: 0 }
+    item = { avatar, s, tag, clock: data.moved === undefined ? createClock() : roomClock, track: createTrack(32, data.kind === 'Agent' ? 5.6 : 32), walked: 0 }
     peers.set(data.id, item)
     avatar.position.set(data.x, 0, data.z)
   }
@@ -1262,6 +1277,7 @@ setInterval(() => {
   for (let [k, p] of peers)
     if (performance.now() - p.at > 5500) {
       scene.remove(p.s, p.avatar)
+      wear(scene, p, null)
       p.tag.remove()
       peers.delete(k)
     }
@@ -1277,6 +1293,12 @@ setInterval(() => {
       : 'Local trail · Open another tab here to meet. Separate devices need the shared host.',
   )
 }, 220)
+// Back on your feet, or in the lake, with the breath you had.
+function resetMotionKeep(p) {
+  const { air, airborne } = p
+  if (!airborne) resetMotion(p, bench.floor(p.x, p.z))
+  p.air = air
+}
 function move(dt) {
   const key = (k) => (pressed[k] ? 1 : 0)
   me.yaw += (key('arrowleft') - key('arrowright')) * dt * 1.55
@@ -1289,10 +1311,18 @@ function move(dt) {
     v = 0
     jumpPending = false
   }
+  // Aloft, they are the bar: forward to dive, back to slow, left and right to lean.
+  if (me.wing && (me.swimming || me.afloat || Number.isFinite(me.sit))) me.wing = null
+  const aloft = flying(me)
+  if (aloft) {
+    v = 0
+    jumpPending = false
+  }
   const sx = Math.sin(me.yaw),
     cz = Math.cos(me.yaw)
   let h = planks ?? bench.floor(me.x, me.z),
-    stride = 0
+    stride = 0,
+    step0 = 0
   const down = planks === null && (key('c') || key('control'))
   if ((v > 0.01 || jumpPending) && !dial.open) me.sit = null
   if (v > 0.01 && !dial.open) {
@@ -1317,19 +1347,36 @@ function move(dt) {
       bench.walls,
       bench.onDeck,
     )
+    step0 = step
     stride = step > 0 ? (Math.min(1, v) * distance) / step : 0
     walking += distance * 2.56
     h = bench.floor(me.x, me.z)
   }
   if (!dial.open) {
-    stepMotion(me, h, dt, {
+    const headed = me.wing?.head
+    if (aloft) {
+      const down = soar(me, { nose: clamp(f, -1, 1), lean: clamp(a, -1, 1) }, dt, bench.floor, (p, x, z) => {
+        // Down among the branches, a trunk is as solid as ever.
+        if (p.y - height(x, z) > 9) return false
+        const try1 = { x: p.x, z: p.z, airborne: true }
+        return travel(try1, x - p.x, z - p.z, bench.walls, bench.onDeck).blocked
+      })
+      if (down) {
+        toast(down.says, 4)
+        hurt(me, down.pain, 'You flew into the ground')
+        resetMotionKeep(me)
+      } else me.yaw += me.wing.head - headed
+      me.air = Math.min(breathSeconds, me.air + dt * 8)
+      tick(me, dt, 0)
+    } else if (catchAir(me, h, (stride * step0) / Math.max(dt, 1e-3))) toast('You’re flying! · W dive · S slow · A D lean · U let go', 5)
+    else stepMotion(me, h, dt, {
       jump: jumpPending,
       up: key(' '),
       down,
       crouch: down,
     })
     jumpPending = false
-    tick(me, dt, stride)
+    if (!aloft) tick(me, dt, stride)
     if (me.landed) {
       const pain = fallHurt(me.landed)
       if (pain) toast('That was a long way down', 3)
@@ -1419,7 +1466,13 @@ function move(dt) {
   let y = me.y
   player.position.set(me.x, y, me.z)
   const seated = Number.isFinite(me.sit)
-  player.rotation.y = seated ? me.sit : me.yaw
+  player.rotation.y = seated ? me.sit : flying(me) ? me.wing.head : me.yaw
+  roll += ((flying(me) ? me.wing.bank : 0) - roll) * (1 - Math.exp(-dt * 6))
+  wear(scene, own, me.wing, me)
+  player.rotation.order = 'YXZ'
+  player.rotation.z = -roll
+  if (own.sail) own.sail.visible = !(first && !flying(me))
+  rush?.(flying(me) ? me.wing.v : me.airborne ? Math.min(24, Math.abs(me.vy || 0)) : 0, sound ? loudOf(prefs, 'wind') : 0)
   lowered += ((seated ? 0.72 : 0) - lowered) * (1 - Math.exp(-dt * 5))
   player.stride(walking, stride, me, t)
   // James: "we should add binoculars!" Hold Z.
@@ -1437,15 +1490,19 @@ function move(dt) {
   $('ui').style.opacity = glass ? 1 - glass : ''
   const eyes = first || glass > 0.03 || me.under || shelterAt(bench.pieces, me.x, me.z)
   // Pull in before the boom hits bark, ease back out after passing the tree.
-  const reach = 4.35 * Math.cos(pitch)
+  // Stand back far enough to see the whole wing.
+  boom += ((me.wing ? 8.5 : 4.35) - boom) * (1 - Math.exp(-dt * 3))
+  const reach = boom * Math.cos(pitch)
   const limit = eyes
     ? 1
-    : cameraLimit(me.x, me.z, reach * sx, reach * cz, bench.walls)
+    : flying(me) && me.y - height(me.x, me.z) > 9
+      ? 1
+      : cameraLimit(me.x, me.z, reach * sx, reach * cz, bench.walls)
   cameraReach = Math.min(
     limit,
     cameraReach + (1 - cameraReach) * (1 - Math.exp(-dt * 7)),
   )
-  const dist = eyes ? 0 : 4.35 * cameraReach
+  const dist = eyes ? 0 : boom * cameraReach
   const close = 1 - ramp(0.65, 2.6, dist)
   player.visible = !eyes && dist > 0.85
   y -= Math.max(me.crouch * 0.54, lowered)
@@ -1487,7 +1544,7 @@ function move(dt) {
     tilt -= 0.15 * (1 - ramp(2.8, 3.4, actualRange))
     tilt += (pitch - tilt) * close
   }
-  cam.rotation.set(tilt, me.yaw, 0)
+  cam.rotation.set(tilt, me.yaw, -roll * 0.4)
   cam.updateMatrixWorld()
   for (let p of peers.values()) {
     const { avatar: o, tag } = p,
@@ -1497,6 +1554,7 @@ function move(dt) {
     const berthed = rafts.seatOf(p.data.id),
       on = berthed && rafts.place(berthed.id, berthed.seat)
     if (on) Object.assign(d, on, { sit: on.yaw, pace: 0 })
+    p.shown = d
     o.position.x = d.x
     o.position.z = d.z
     const floor = height(o.position.x, o.position.z)
@@ -1504,11 +1562,14 @@ function move(dt) {
       ? Math.max(floor, d.y)
       : Math.max(-1.31, floor)
     o.position.y += (targetY - o.position.y) * k
-    const facing = Number.isFinite(d.sit) ? d.sit : d.yaw
+    const facing = Number.isFinite(d.sit) ? d.sit : d.wing?.up ? d.wing.head : d.yaw
     o.rotation.y += Math.atan2(Math.sin(facing - o.rotation.y), Math.cos(facing - o.rotation.y)) * k
     // Feet that keep time with the ground, as your own do.
     p.walked += d.pace * dt * 2.56
     o.stride(p.walked, Math.min(1, d.pace / 2.2), { ...d, light: p.data.light }, t)
+    o.rotation.order = 'YXZ'
+    o.rotation.z = d.wing?.up ? -d.wing.bank : 0
+    wear(scene, p, on ? null : d.wing, { x: d.x, y: o.position.y, z: d.z, yaw: d.yaw })
     const pt = o.position.clone()
     pt.y += 2.13
     pt.project(cam)

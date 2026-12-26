@@ -55,6 +55,7 @@ import { openSongs, tidy } from './songs.mjs'
 import { createRadio, radioAt, inReach, hearing, videoOf, settleRadio, putOn, ended, skip, turnOff, radioView } from './src/radio.js'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
 import { createRafts, savedRafts, raftView, launch, board, leave, aboard, paddle, report, muster, onRaft, landing, seats, bow, deckAt } from './src/raft.js'
+import { flying, escort, readWing, wingView } from './src/wing.js'
 import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, dogsHeard, noseFor, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
   host = process.env.FARWATER_HOST || '127.0.0.1'
@@ -252,6 +253,12 @@ function keepCompany(now) {
       Object.assign(p.follow, { x: friend?.x ?? p.x, z: friend?.z ?? p.z, gone: 0 })
       continue
     }
+    // Where a friend goes by air, go at their shoulder.
+    if (friend && Math.hypot(friend.x - p.x, friend.z - p.z) < 400 && escort(p, friend, surface, dt)) {
+      tick(p, dt, false)
+      Object.assign(p.follow, { x: friend.x, z: friend.z, gone: 0, stuck: 0 })
+      continue
+    }
     const why = keepStep(p, p.follow, people.get(p.follow.id), { walls, floor: surface, onDeck: (x, z) => findDeck(pieces, x, z), seat: (o) => seat(o, pieces, walls) }, dt)
     tick(p, dt, p.follow.moving)
     const { died } = stepHealth(p, dt, comfort(p, now))
@@ -304,8 +311,9 @@ function runDogs(dt) {
       oogles: oogles.list,
       wolves,
     })
-    const r = aboard(rafts, p.id ?? ids.get(p))
-    stepDog(d, friend, around, { ...(r && { raft: { id: r.id, ...onRaft(r, bow), y: deckAt, yaw: r.yaw } }), walls, fires: rings, floor: surface }, dt)
+    const pid = p.id ?? ids.get(p),
+      r = aboard(rafts, pid)
+    stepDog(d, friend, around, { ...(flying(p) && { raft: { id: 'wing:' + pid, x: p.x, y: p.y, z: p.z, yaw: p.wing.head } }), ...(r && { raft: { id: r.id, ...onRaft(r, bow), y: deckAt, yaw: r.yaw } }), walls, fires: rings, floor: surface }, dt)
   }
   for (const owner of pack.keys()) if (!here.has(owner)) pack.delete(owner)
 }
@@ -357,7 +365,7 @@ function settle() {
   )
   stepOogles(
     oogles,
-    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, gentle: p.gentle, swimming: p.swimming || p.under || !!aboard(rafts, id) })),
+    [...people].map(([id, p]) => ({ id, x: p.x, z: p.z, y: p.y, yaw: p.yaw, look: p.look, light: p.light, gentle: p.gentle, swimming: p.swimming || p.under || !!aboard(rafts, id) || flying(p) })),
     fireplaces(pieces)
       .map((a) => ({ x: a.x, z: a.z, reach: reachOf(fires.get(a.id), now) }))
       .filter((f) => f.reach > 0),
@@ -372,7 +380,7 @@ function settle() {
       const was = paces.get(id),
         pace = was && dt > 0 ? Math.min(12, Math.hypot(p.x - was.x, p.z - was.z) / dt) : 0
       paces.set(id, { x: p.x, z: p.z })
-      return { id, x: p.x, z: p.z, yaw: p.yaw, under: p.under, swimming: p.swimming, seated: Number.isFinite(p.sit), crouch: p.crouch, pace, gentle: p.gentle, light: p.light, safe: !!aboard(rafts, id) || byFire(pieces, fires, p.x, p.z, now) || !!shelterAt(pieces, p.x, p.z) }
+      return { id, x: p.x, z: p.z, yaw: p.yaw, under: p.under, swimming: p.swimming, seated: Number.isFinite(p.sit), crouch: p.crouch, pace, gentle: p.gentle, light: p.light, safe: !!aboard(rafts, id) || flying(p) || byFire(pieces, fires, p.x, p.z, now) || !!shelterAt(pieces, p.x, p.z) }
     }),
     dt,
     worldTime(elapsedMs()),
@@ -558,6 +566,7 @@ function present() {
       crouch,
       sit,
       ...(light && { light, look: look || 0 }),
+      ...(p.wing && { wing: wingView(p) }),
       moved: (p.follow ? p.bodyAt : p.at) - dawn,
       // Still sitting there, but no word or look for a while.
       ...(p.kind === 'Agent' && Date.now() - p.at > quietAfter && { resting: true }),
@@ -585,6 +594,7 @@ function human(d) {
     crouch: clamp(Number(d.crouch) || 0),
     sit: Number.isFinite(d.sit) ? d.sit : null,
     light: lights.includes(d.light) ? d.light : null,
+    wing: readWing(d.wing),
     gentle: d.gentle !== false,
     look: Number.isFinite(d.look) ? clamp(d.look, -1.6, 1.6) : 0,
     x: d.x,
@@ -642,10 +652,17 @@ function agent(d) {
   }
   // Following a friend, the body has been moving all along.
   dt = (now - (p.bodyAt ?? p.at)) / 1000
-  p.at = p.bodyAt = now
+  p.at = now
+  // In the air, looking around must not use up the time spent flying.
+  if (!flying(p)) p.bodyAt = now
   // Looking up from the grass is not standing up.
   seated(p)
-  stepMotion(p, footing(p), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
+  // Off a friend's shoulder on its own, a Home sets down where it is.
+  if (flying(p) && (!p.follow || ['walk', 'sit', 'stand', 'jump', 'dive', 'surface', 'camp', 'crouch', 'ashore'].includes(d.action))) {
+    p.wing = null
+    resetMotion(p, surface(p.x, p.z))
+  }
+  if (!flying(p)) stepMotion(p, footing(p), dt, { crouch: p.low || (!!p.follow && p.crouch > 0.5) })
   const gone = mindLight(p, now)
   if (gone) result = gone
   // A Home is told once, whatever it was doing.
@@ -990,7 +1007,7 @@ function agent(d) {
       crouched: p.crouch > 0.5,
       ...(p.follow && { following: p.follow.name }),
       // Said once, when a friend was lost or a camp was reached.
-      ...(stopped && { stopped }),
+      ...(flying(p) && { flying: { speed: Math.round(p.wing.v), above: Math.round(p.y - surface(p.x, p.z)) } }),      ...(stopped && { stopped }),
       ...(startled && { startled }),
       mode: p.gentle ? 'peaceful' : 'adventure',
       ...(p.cooties && { cooties: `${p.cooties} of ${mostCooties}. Water washes them off` }),

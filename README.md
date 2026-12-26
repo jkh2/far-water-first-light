@@ -118,6 +118,7 @@ Start with a deck on dry ground and the rest stands on it. Decks can reach out o
 | The land, animals, building, gathering and survival | ✓ | ✓ |
 | Cootie monsters | ✓ | ✓ |
 | Log rafts, with room for three | ✓ | ✓ |
+| A wing to fly from the mountains | ✓ | ✓ |
 | Friends in the same world | Not yet | ✓ |
 | A shared radio by the fire | Not yet | ✓ |
 | Speaking aloud | Not yet | [With setup](docs/VOICES.md) |

@@ -232,7 +232,7 @@ export function dogSeen(d, x, z, mine) {
     ...(mine && { yours: true }),
     distance: Math.round(far * 10) / 10,
     toward: far < 0.5 ? 'here' : direction(bearing(d.x - x, d.z - z)),
-    doing: d.aboard ? 'standing in the bow, nose in the wind' : looks
+    doing: d.aboard ? (d.aboard.startsWith('wing:') ? 'slung in his harness, ears streaming, having the time of his life' : 'standing in the bow, nose in the wind') : looks
       ? (d.mood === 'uneasy' ? (d.voice?.ago < 4 && d.voice.how !== 'growl' ? 'barking, hackles up, staring ' : 'pressed close, growling low, staring ') : 'standing dead still, ears up, staring ') + direction(bearing(d.watch.x - d.x, d.watch.z - d.z))
       : { happy: 'wagging all over', working: work, reporting: d.report && 'back at your side, looking up at you, then ' + direction(bearing(d.report.x - d.x, d.report.z - d.z)), 'with you': 'trotting along', 'lying down': 'lying down, chin on paws', swimming: 'paddling hard, nose up' }[d.mood] || 'standing by',
   }

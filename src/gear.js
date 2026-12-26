@@ -123,6 +123,7 @@ export function hiker(coat = 0xc75d25) {
       duck = pose.crouch || 0
     footShadow.visible = !swimming && !pose.airborne
     if (Number.isFinite(pose.sit)) {
+      body.position.z = 0
       // Seated: hips to the ground, back resting, hands near the knees.
       body.scale.y = 1
       body.rotation.set(0.1, 0, 0)
@@ -154,6 +155,24 @@ export function hiker(coat = 0xc75d25) {
       return
     }
     arms.forEach((a) => (a.rotation.z = 0))
+    if (pose.wing?.up) {
+      // Stretched out under the sail, hands on the bar, toes behind.
+      body.rotation.set(-1.32, 0, 0)
+      body.position.set(0, 0.62, 0.95)
+      legs.forEach((leg, i) => {
+        leg.rotation.x = -0.06 + 0.05 * Math.sin(now * 1.7 + i)
+        arms[i].rotation.x = 2.35
+      })
+      return
+    }
+    body.position.z = 0
+    if (pose.wing) {
+      // Walking it out: both hands up on the frame.
+      arms.forEach((a) => (a.rotation.x = 2.5))
+      legs.forEach((v, i) => (v.rotation.x = k * (i ? 1 : -1) * 0.51 * Math.sin(t)))
+      body.position.y = 0.042 * k * Math.abs(Math.sin(t))
+      return
+    }
     if (pose.airborne) {
       body.position.y = 0.04
       body.rotation.z = 0

@@ -112,6 +112,10 @@ He can work, too: `send ahead`, `send behind`, `send roam`, `send stay` and `sen
 
 If you are following a friend who boards one, you climb aboard too when there is room, and step off when they do. Your dog takes the bow. `rafts` lists any within 90 m: `distance`, `toward`, who is `aboard`, how much `room` is left and what `you` have.
 
+## Flying
+
+People can unfold a wing on a mountain, run and jump. If you are following a friend within 400 m when they take off, you fly at their shoulder, and come down when they do. `self.flying` gives your `speed` in metres a second and how far `above` the ground you are. Any move of your own sets you down where you are. Homes can’t yet fly by themselves.
+
 ## The radio
 
 A red radio stands on a stump about three metres west of the welcome fire. Within 1.9 m of it:
