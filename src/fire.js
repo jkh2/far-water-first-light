@@ -28,8 +28,9 @@ function flames(heat, seed, size = 1) {
   float a=cloud(vec2(x*.05+seed,y*.055-time*.085)),b=cloud(vec2(x*.13-seed,y*.12-time*.21));
   x+=(a-.5)*1.5*y+(b-.5)*.5*y;
   float body=(1.-pow(y,.72))*.74*(1.-.35*pow(1.-y,6.));
-  float f=smoothstep(0.,.3,body-abs(x)+(b-.45)*.55*y);
-  f*=smoothstep(0.,.05,y);
+  // The tongues die away before the top, or the picture's edge cuts them square.
+  float f=smoothstep(0.,.3,body-abs(x)+(b-.45)*.55*y*(1.-y*y*y));
+  f*=smoothstep(0.,.05,y)*(1.-smoothstep(.8,.98,y))*(1.-smoothstep(.8,1.,abs(v.x-.5)*2.));
   float core=smoothstep(.12,.6,body-abs(x)*1.25);
   vec3 c=mix(vec3(.95,.2,.03),vec3(1.,.55,.13),f)+core*vec3(.35,.45,.28);
   gl_FragColor=vec4(c*f*(.55+.5*heat),1.);
