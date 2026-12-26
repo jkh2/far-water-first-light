@@ -2,7 +2,7 @@
 // what theirs does: walks when they walk, creeps when they creep, sits when they
 // sit, jumps and dives with them. Its mind stays free to talk, notice and decide.
 // Any move of its own ends it.
-import { hike } from './contact.js'
+import { travel } from './contact.js'
 import { stepMotion } from './motion.js'
 export const sightline = 80
 const near = 2.6,
@@ -44,13 +44,13 @@ export function keepStep(p, h, friend, { walls, floor, onDeck, seat }, dt) {
       dx /= far
       dz /= far
       p.yaw = Math.atan2(-dx, -dz)
-      let m = hike(p, dx * s, dz * s, walls, onDeck)
+      let m = travel(p, dx * s, dz * s, walls, onDeck)
       moved = m.distance
       if (m.blocked && moved < s * 0.4) {
         if (++h.stuck % 8 === 0) h.side = -h.side
         // Round it with what is left of this step, never faster than walking.
         const rest = s - moved
-        moved += hike(p, -dz * rest * h.side, dx * rest * h.side, walls, onDeck).distance
+        moved += travel(p, -dz * rest * h.side, dx * rest * h.side, walls, onDeck).distance
       } else h.stuck = 0
     } else {
       // Standing together, look where they are looking.

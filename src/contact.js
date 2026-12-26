@@ -1,5 +1,5 @@
 import { height, ramp } from './land.js'
-import { stand, tileSize, grassDensity, crown } from './forest.js'
+import { stand, tileSize, grassDensity } from './forest.js'
 
 export const shoulders = 0.32
 // The host has no scene graph. Query the same seeded trees on both sides,
@@ -113,7 +113,7 @@ function stopAtWalls(p, dx, dz, walls) {
   return [x, z]
 }
 
-function drag(trees, p, hiker) {
+function drag(trees, p) {
   let resistance = 0
   if (!p.airborne && !p.swimming) {
     const density = grassDensity(p.x, p.z)
@@ -124,16 +124,13 @@ function drag(trees, p, hiker) {
   }
   for (const t of trees) {
     const d = Math.hypot(t.x - p.x, t.z - p.z)
-    // Use the same skirt and spread that are drawn and felled. The solid
-    // trunk keeps its original radius, even at the edge of a streamed tile.
-    const shape = hiker ? crown(t) : null
-    const edge = t.size * (shape ? shape.spread * .71 : .18) + shoulders
+    const edge = t.size * 0.18 + 0.32
     if (d >= edge) continue
     // A crouching hiker can duck under higher boughs. Overlapping crowns
     // use the strongest resistance only, so a thicket never traps anyone.
     const head =
       (p.airborne ? p.y : height(p.x, p.z)) + 1.78 - 0.54 * (p.crouch || 0)
-    const bottom = t.y + (shape ? shape.skirt : .125) * t.size
+    const bottom = t.y + 0.125 * t.size
     const contact = ramp(bottom - 0.35, bottom + 0.35, head)
     resistance = Math.max(
       resistance,
@@ -143,12 +140,9 @@ function drag(trees, p, hiker) {
   return resistance
 }
 
-// Hikers and Homes push through the visible canopy. Wildlife keeps its own
-// brush clearance so its feeding and retreat paths do not change.
-export const hike = (p, dx, dz, walls, onDeck) => travel(p, dx, dz, walls, onDeck, true)
-export function travel(p, dx, dz, walls = [], onDeck = () => false, hiker = false) {
+export function travel(p, dx, dz, walls = [], onDeck = () => false) {
   const length = Math.hypot(dx, dz)
-  const trees = nearby(p.x, p.z, length + (hiker ? 4.0 : 3.6))
+  const trees = nearby(p.x, p.z, length + 3.6)
   const steps = Math.ceil(length / 0.2),
     startX = p.x,
     startZ = p.z
@@ -157,7 +151,7 @@ export function travel(p, dx, dz, walls = [], onDeck = () => false, hiker = fals
     blocked = false,
     slowed = false
   for (let i = 0; i < steps; i++) {
-    const resistance = onDeck(p.x, p.z) ? 0 : drag(trees, p, hiker)
+    const resistance = onDeck(p.x, p.z) ? 0 : drag(trees, p)
     slowed ||= resistance > 0
     let vx = (dx * (1 - resistance)) / steps,
       vz = (dz * (1 - resistance)) / steps

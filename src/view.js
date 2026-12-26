@@ -41,7 +41,7 @@ import { hearths } from './fire.js'
 import { lately } from './wild.js'
 import { smallView } from './smallgame.js'
 import { fireNear, heatOf, tend, fireplaces, reachOf } from './hearth.js'
-import { hike, cameraLimit } from './contact.js'
+import { travel, cameraLimit } from './contact.js'
 import { settingsKey, preferences, lookDelta, renderRatio, sounds, loudOf } from './settings.js'
 import { resetMotion, stepMotion, breathSeconds, eye } from './motion.js'
 import { attachLook } from './look.js'
@@ -1348,7 +1348,7 @@ function move(dt) {
               : 4.2) *
         Math.min(1, v)) /
       Math.hypot(1, me.swimming || me.airborne ? 0 : slope)
-    const { distance } = hike(
+    const { distance } = travel(
       me,
       step * dx,
       step * dz,
@@ -1367,7 +1367,7 @@ function move(dt) {
         // Down among the branches, a trunk is as solid as ever.
         if (p.y - height(x, z) > 9) return false
         const try1 = { x: p.x, z: p.z, airborne: true }
-        return hike(try1, x - p.x, z - p.z, bench.walls, bench.onDeck).blocked
+        return travel(try1, x - p.x, z - p.z, bench.walls, bench.onDeck).blocked
       })
       if (down) {
         toast(down.says, 4)

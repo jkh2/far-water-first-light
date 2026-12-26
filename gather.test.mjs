@@ -6,7 +6,7 @@ import { spawn as start } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { createLedger, savedLedger, gatherView, work, regrow, within, packOf, laden, swings, lumber, sheltered, regrowMs, mostCarried, logCount, breakUp, rotMs } from './src/gather.js'
-import { hike, felled, trunkBeside, travel, tentFits, trunksNear } from './src/contact.js'
+import { felled, trunkBeside, travel, tentFits, trunksNear } from './src/contact.js'
 import { boulders, stonesNear, taken, loose } from './src/stones.js'
 import { stand, rand } from './src/forest.js'
 import { height } from './src/land.js'
@@ -217,12 +217,12 @@ test('Growing new crowns never moves a fir or changes the next rock draw', () =>
 })
 test('The same crown and solid trunk return after the camp is saved and the fir regrows', () => {
   const l = createLedger(), p = beside(lone), before = crown(lone)
-  assert(hike({ ...p }, -2, 0).blocked)
+  assert(travel({ ...p }, -2, 0).blocked)
   chopDown(l, 'one', lone)
   const restored = createLedger(savedLedger(l))
-  assert(!hike({ ...p }, -2, 0).blocked)
+  assert(!travel({ ...p }, -2, 0).blocked)
   regrow(restored, regrowMs + 10000)
-  assert(hike({ ...p }, -2, 0).blocked)
+  assert(travel({ ...p }, -2, 0).blocked)
   assert.deepEqual(crown(trunkBeside(p.x, p.z)), before)
 })
 test('Skip the mirror only when even the lowest corner looks above the lake', () => {
@@ -230,14 +230,4 @@ test('Skip the mirror only when even the lowest corner looks above the lake', ()
   assert(!canSeePlane(.8, .6, 0, .6, 1.78))
   assert(canSeePlane(.6, .5, .61, .6, 1.78)) // banking in the wing
   assert(canSeePlane(-.75, .66, 0, .6, 1.78))
-})
-
-test('A hiker slides past the flag fir and can back away from the bark', () => {
-  const t = stand(-1, -1).find(a => a.x === -6.5)
-  const p = { x: -4, z: t.z + .25 }
-  assert(hike(p, -4, 0).blocked)
-  assert(p.z > t.z + .5 && p.x < t.x)
-  const direct = { x: -4, z: t.z }
-  assert(hike(direct, -12, 0).blocked)
-  assert(hike(direct, 1, 0).distance > .5)
 })
