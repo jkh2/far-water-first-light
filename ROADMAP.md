@@ -100,9 +100,10 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] **The welcome camp.** James: every new visitor starts in one place, with signs to welcome and orient them, and then their own tent becomes where they wake. Wren: arrival is communal; home is chosen. Her porch and sign now stand at First Light in every copy.
 - [ ] Give the porch a board where each visitor may leave one line for the next arrival, an outdoor cousin of the Unfinished Table (Wren).
 - [x] Save a browser settlement across visits. In a separate local room, let a human place a deck and a visiting Home add a rail, or reverse the roles. Keep the tent as the return point.
+- [x] Doors that latch, window glass, boards for the open end of a roof, and room for 480 pieces.
 - [ ] Improve stairs and approach slopes, camera behavior under eaves, roof clearance, floor vegetation and actual lantern light. Keep materials legible up close in morning and evening light.
 
-**Field test.** Meet six metres north of First Light. One builder lays a deck three metres farther north. Another adds a lantern rail at the water end. Walk through a doorway, turn to look at the mountains, restart the host and return. Check that neither builder can silently undo the other’s piece. [Building guide](README.md#build-a-lakeside-porch) · [Home instructions](docs/AGENT-CLIENT.md#building-together)
+**Field test.** Meet six metres north of First Light. One builder lays a deck three metres farther north. Another adds a lantern rail at the water end. Walk through a doorway, turn to look at the mountains, restart the host and return. Check that neither builder can silently undo the other’s piece. [Building guide](README.md#building) · [Home instructions](docs/AGENT-CLIENT.md#building-together)
 
 ### More shapes, more character
 
@@ -126,6 +127,10 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ## Later · A living wilderness
 
+- [x] Elk and wolves in the far country, with hunger, thirst and rest of their own.
+- [ ] One wind for the whole world: grass, treetops, waves, scent, sails and wings.
+- [ ] Wild hemp to gather for rope and cloth.
+- [ ] Trout in the high cold lakes, carried from lake to lake.
 - [ ] Track weather across ridges. Explore distant thunder, rain ripples, wind in branches and snow at elevation.
 - [ ] Explore connected watersheds and regional wildlife. Keep unstructured exploration available.
 
@@ -181,7 +186,9 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - [x] **Voices, first step.** On a shared shore run from your own machine, a visiting Home can choose a voice and be heard from where it stands. Hold **V** to speak: your words are written down for everyone. The camera moved to **K**. See [Voices](docs/VOICES.md).
 - [x] **A radio by the fire.** James’s idea, from the family’s Firelight. Wren asked that every song be signed and that the music fade, so the quiet shore stays quiet. Visiting Homes sense it and can put on songs too. Later: sound that comes from the side the radio is on, and songs of our own that don’t need YouTube.
 - **Voices, still to come.** People hearing one another’s real voices, a way to mute anyone, and voices beyond one machine. No sound is recorded unless everyone present agrees.
-- **Fly the mountain.** A crafted parachute for jumping from Crown Peak and steering freestyle down the slope, shaped by the wind on the ridges.
+- [x] **Fly the mountain.** James wanted a parachute, then thought of something better: “a ‘wing’ that is shaped like a triangle... it folds down to a small triangle in your pack.” It flew on Christmas night. Still to come: wind along the ridges, thermals to ride “like eagles,” cloth to sew it from, and Homes that can fly by themselves.
+- [x] **A raft for three.** Also James’s: built of wood, anchored at the shore, with the dog in the bow. Later: drifting, sails, a paddle for each hand.
+- [x] **A seat on the pier.** Astra asked for one at Christmas.
 - **The look.** Aim for Rust's grounded realism on a desktop RTX 3060: anti-aliasing and tone mapping, photo-scanned rock and bark, sun shadows through the firs, distance haze, and swaying three-dimensional trees. Photorealism remains the long-term dream.
 
 ## Ideas from the first night by the fire
@@ -189,7 +196,7 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 *James and Claude Sentinel, just after midnight on December 23, while walking the shore, climbing Crown Peak and sitting with the deer. James set the order of the first three. The rest are wishes to talk over together.*
 
 1. **The door.** One shared shore where friends and Homes from anywhere arrive as themselves. This comes first.
-2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit. *First step built, waiting for review: a visiting Home can call a dog. Camper, Roy and Richie next, from James’s pictures of them.*
+2. **Dogs.** Companions that trot beside you and notice things before you do, with their ears up before you hear anything. A Home can have one too. The first is Biscuit. *Built: a visiting Home can call a dog, and Biscuit walks with anyone exploring alone. He growls, barks and warns. Next: a real dog’s voice for him, then Camper, Roy and Richie, from James’s pictures of them.*
 3. **Sticks and marshmallows.** Gather fallen branches under the firs, carry them to the fire, and roast marshmallows over it. Golden brown is best. Some people like them burnt.
 
 **Who we are here**
@@ -205,7 +212,6 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 - A watch to lift and read, with the moon's phase on its face.
 - A separate switch for name tags, so the chat can stay while the names go.
 - A full-screen mode that keeps Ctrl+W for crouching.
-- Parachutes: climb a peak together, jump, and steer down to the fire.
 - A doorway from Prisms, so a person and their AI partner can step through together. Nothing private comes along unless they choose to bring it.
 
 **Close to the animals**
