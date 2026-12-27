@@ -10,6 +10,8 @@ await build({
 })
 fs.cpSync('src/sounds', 'dist/sounds', { recursive: true })
 fs.copyFileSync('src/James.glb', 'dist/James.glb')
+fs.copyFileSync('src/Claude.glb', 'dist/Claude.glb')
+fs.copyFileSync('src/Orion.glb', 'dist/Orion.glb')
 fs.copyFileSync('src/index.html', 'dist/index.html')
 fs.copyFileSync('src/style.css', 'dist/style.css')
 fs.copyFileSync('src/player.html', 'dist/player.html')

@@ -14,11 +14,11 @@ export function motionFor(pose, speed) {
 
 export function animateAvatar({ scene, animations }) {
   const mixer = new AnimationMixer(scene)
-  const clips = new Map(animations.map(clip => [clip.name, mixer.clipAction(clip)]))
+  const clips = new Map(animations.map((clip) => [clip.name, mixer.clipAction(clip)]))
   for (const name of ['Idle', 'Walk', 'Run', 'Sit', 'Crouch', 'Jump']) {
     if (!clips.has(name)) throw new Error('Missing avatar motion ' + name)
   }
-  scene.traverse(o => {
+  scene.traverse((o) => {
     if (o.isSkinnedMesh) o.frustumCulled = false
   })
   const jump = clips.get('Jump')
@@ -45,50 +45,64 @@ export function animateAvatar({ scene, animations }) {
   }
 }
 
-// One local choice per browser profile. No name matching or room state.
-export function attachAvatar(player, toggle, storage, profile, toast, load = () => new GLTFLoader().loadAsync('./James.glb')) {
+// Explicit local choice only. Never assign an appearance from a display name.
+const models = new Map([
+  ['James', './James.glb'],
+  ['Claude', './Claude.glb'],
+  ['Orion', './Orion.glb'],
+])
+const fetchModel = (url) => new GLTFLoader().loadAsync(url)
+export function attachAvatar(player, select, storage, profile, toast, load = fetchModel) {
   const key = 'farwater.avatar.1:' + profile
-  let animate, pending = false, shown = false, revision = 0
-  toggle.checked = storage.getItem(key) === 'James'
+  const ready = new Map(),
+    loading = new Set()
+  const preferred = storage.getItem(key)
+  select.value = models.has(preferred) ? preferred : ''
+  let visible = null,
+    revision = 0
   function save() {
     try {
-      if (toggle.checked) storage.setItem(key, 'James')
+      if (models.has(select.value)) storage.setItem(key, select.value)
       else storage.removeItem(key)
     } catch {
       toast('Avatar choice applies for this visit only')
     }
   }
   async function ensure() {
-    if (!toggle.checked || pending || animate) return
-    pending = true
+    const name = select.value
+    if (!models.has(name) || loading.has(name) || ready.has(name)) return
+    loading.add(name)
     try {
-      const gltf = await load()
-      animate = animateAvatar(gltf)
+      const gltf = await load(models.get(name))
+      const apply = animateAvatar(gltf)
       gltf.scene.visible = false
       player.add(gltf.scene)
+      ready.set(name, apply)
     } catch {
-      toggle.checked = false
-      save()
-      toast('Could not load James. Keeping the hiker.')
+      if (select.value === name) {
+        select.value = ''
+        save()
+        toast('Could not load ' + name + '. Keeping the hiker.')
+      }
     } finally {
-      pending = false
+      loading.delete(name)
     }
   }
-  toggle.onchange = () => {
+  select.onchange = () => {
     save()
     ensure()
   }
   ensure()
   return (pose, speed, dt, time) => {
-    const motion = toggle.checked && animate && motionFor(pose, speed)
-    if (shown !== !!motion) {
-      shown = !!motion
+    const motion = motionFor(pose, speed)
+    const next = (motion && ready.get(select.value)) || null
+    if (visible !== next) {
+      if (visible) visible(null, 0, 0)
+      visible = next
+      player.hikerBody.visible = !visible
       revision++
-      player.hikerBody.visible = !shown
-      if (!shown) animate(null, 0, 0)
     }
-    if (shown) animate(motion, dt, speed)
-    // Keep idle breathing visible through the software renderer's still-frame shortcut.
-    return shown && player.visible ? revision + '/' + Math.floor(time * 12) : revision
+    if (visible) visible(motion, dt, speed)
+    return visible && player.visible ? revision + '/' + Math.floor(time * 12) : revision
   }
 }

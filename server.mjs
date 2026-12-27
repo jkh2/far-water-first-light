@@ -1092,6 +1092,8 @@ const files = {
   '/style.css': 'style.css',
   '/farwater.js': 'farwater.js',
   '/James.glb': 'James.glb',
+  '/Claude.glb': 'Claude.glb',
+  '/Orion.glb': 'Orion.glb',
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
   '/sounds/first-sight.mp3': 'sounds/first-sight.mp3',

@@ -264,7 +264,7 @@ const stream = world(scene, soft || innerWidth < 750),
   player = hiker(),
   tent = shelter()
 scene.add(player, tent)
-const dress = attachAvatar(player, $('jamesAvatar'), storage, profile, toast)
+const dress = attachAvatar(player, $('avatarChoice'), storage, profile, toast)
 let avatarStamp = 0
 let jumpPending = false,
   cameraReach = 1
