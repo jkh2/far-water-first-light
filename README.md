@@ -23,6 +23,8 @@ You wake on the south shore of an alpine lake. Pick a peak across the water and 
 
 Press **?** at any time for the guide.
 
+**Try James in third person.** Press **O** and tick **James avatar (my view only)**. The choice stays with this browser profile. It changes how you see yourself, and other explorers still see the usual hiker. The model downloads only when selected. Stand, sit on the ground, walk, run, crouch or jump as usual. Swimming, carrying a light or using the glider temporarily restores the hiker. Clear the box at any time to switch back.
+
 ## What there is to do
 
 | | |

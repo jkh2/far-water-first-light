@@ -1091,6 +1091,7 @@ const files = {
   '/player.html': 'player.html',
   '/style.css': 'style.css',
   '/farwater.js': 'farwater.js',
+  '/James.glb': 'James.glb',
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
   '/sounds/first-sight.mp3': 'sounds/first-sight.mp3',
@@ -1286,6 +1287,7 @@ const server = http.createServer(async (req, res) => {
     res.writeHead(200, {
       'Content-Type':
         {
+          glb: 'model/gltf-binary',
           js: 'text/javascript; charset=utf-8',
           css: 'text/css; charset=utf-8',
           html: 'text/html; charset=utf-8',

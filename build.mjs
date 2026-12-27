@@ -9,6 +9,7 @@ await build({
   outfile: 'dist/farwater.js',
 })
 fs.cpSync('src/sounds', 'dist/sounds', { recursive: true })
+fs.copyFileSync('src/James.glb', 'dist/James.glb')
 fs.copyFileSync('src/index.html', 'dist/index.html')
 fs.copyFileSync('src/style.css', 'dist/style.css')
 fs.copyFileSync('src/player.html', 'dist/player.html')
