@@ -50,6 +50,7 @@ import * as T from 'three'
 import { height, noise, clamp, biome, points, food, ramp, onLoch } from './land.js'
 import { sky, water, uniforms as U, updateValley } from './light.js'
 import { world } from './flora.js'
+import { attachAvatar } from './avatar.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
 import { attachTalk } from './talk.js'
@@ -263,6 +264,8 @@ const stream = world(scene, soft || innerWidth < 750),
   player = hiker(),
   tent = shelter()
 scene.add(player, tent)
+const dress = attachAvatar(player, $('avatarChoice'), storage, profile, toast)
+let avatarStamp = 0
 let jumpPending = false,
   cameraReach = 1
 let crates = new Map(),
@@ -1494,6 +1497,7 @@ function move(dt) {
   rush?.(flying(me) ? me.wing.v : me.airborne ? Math.min(24, Math.abs(me.vy || 0)) : 0, sound ? loudOf(prefs, 'wind') : 0)
   lowered += ((seated ? 0.72 : 0) - lowered) * (1 - Math.exp(-dt * 5))
   player.stride(walking, stride, me, t)
+  avatarStamp = dress(me, dt > 0 ? (stride * step0) / dt : 0, dt, t)
   // James: "we should add binoculars!" Hold Z.
   const raised = key('z') && !dial.open && !me.under
   glass += ((raised ? 1 : 0) - glass) * (1 - Math.exp(-dt * 11))
@@ -1650,6 +1654,7 @@ function draw(now) {
     oogles.stamp,
     beasts.stamp,
     woods.stamp,
+    avatarStamp,
     flicker,
   ].join('|')
 

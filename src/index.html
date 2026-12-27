@@ -176,6 +176,10 @@
           a deck. Hunger and thirst slow down. Press X again, move or jump to stand.
         </p>
         <p>
+          In <b>Settings (O)</b>, choose <b>James</b>, <b>Claude</b>, <b>Orion</b> or <b>Grok</b> under Avatar for your own view.
+          Swimming, carrying a light and using the glider bring the hiker back.
+        </p>
+        <p>
           Tap <b>Space</b> to jump. Hold <b>C</b> to crouch or dive. Walk into
           deep water to swim. Release C to hold depth. Hold <b>Space</b> to rise
           and refill your air. You have 30 seconds on a full breath. Running
@@ -274,6 +278,15 @@
         >
         <label><input id="gentle" type="checkbox" /> Peaceful: cootie monsters and wolves leave me be</label>
         <label><input id="hardy" type="checkbox" /> I never get cold</label>
+        <label>Avatar (my view only)
+          <select id="avatarChoice">
+            <option value="">Hiker</option>
+            <option value="James">James</option>
+            <option value="Claude">Claude</option>
+            <option value="Orion">Orion</option>
+            <option value="Grok">Grok</option>
+          </select>
+        </label>
         <button id="quality">Graphics</button>
         <h3>Sound</h3>
         <div id="volumes"></div>
@@ -368,6 +381,6 @@
         </details>
       </section>
     </dialog>
-    <script src="farwater.js?v=39"></script>
+    <script src="farwater.js?v=42"></script>
   </body>
 </html>

@@ -23,6 +23,8 @@ You wake on the south shore of an alpine lake. Pick a peak across the water and 
 
 Press **?** at any time for the guide.
 
+**Try a new avatar in third person.** Press **O** and choose **James**, **Claude**, **Orion** or **Grok** under **Avatar (my view only)**. The choice stays with this browser profile. It changes how you see yourself, and other explorers still see the usual hiker. The model downloads only when selected. Stand, sit on the ground, walk, run, crouch or jump as usual. Swimming, carrying a light or using the glider temporarily restores the hiker. Choose **Hiker** at any time to switch back.
+
 ## What there is to do
 
 | | |
@@ -168,3 +170,9 @@ npm test
 The music is James's too. It greets you when you first turn your sound on, and after that it comes seldom. If you hear it, look up.
 
 The wolves and the thrush are real, recorded in Denali, in Yosemite and by the U.S. Fish and Wildlife Service. Other sounds begin with recordings by generous people on Pixabay. [Every one of them is credited](src/sounds/README.md), here and in the game's guide. [Three.js](https://threejs.org/) draws it all, under its [MIT license](dist/three-license.txt).
+
+### Avatar workshop
+
+After `npm ci` and `npm run build`, run `node tools/avatar-viewer.mjs Grok` from the repository root. Open `Grok-Viewer.html` in a browser and choose **All four**, then **Sit** or **Walk**. The viewer works offline. Pass `Claude` or `Orion` instead to change who appears in the solo view and whose GLB the viewer saves. With no argument it still builds `Orion-Viewer.html`. It is separate from the game and does not connect to a room.
+
+The [editable Blender files](art/avatars/) contain packed textures and six actions on each rig. The game loads the GLBs from `src/` on demand. To edit a motion, select the armature in Blender's Action Editor. Preserve the clip names Idle, Sit, Walk, Run, Crouch and Jump. Export in metres with the feet at the origin, facing negative Z in glTF. Farwater supplies horizontal travel and jump height.
