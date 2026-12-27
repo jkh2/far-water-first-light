@@ -50,7 +50,8 @@ import * as T from 'three'
 import { height, noise, clamp, biome, points, food, ramp, onLoch } from './land.js'
 import { sky, water, uniforms as U, updateValley } from './light.js'
 import { world } from './flora.js'
-import { attachAvatar } from './avatar.js'
+import { attachAvatar, wardrobe } from './avatar.js'
+import { bodyFor } from './bodies.js'
 import { hiker, shelter, parcel } from './gear.js'
 import { lightLanterns } from './glow.js'
 import { attachTalk } from './talk.js'
@@ -1177,7 +1178,7 @@ function receive(data) {
     $('labels').append(tag)
     scene.add(avatar, s)
     // People move as they please. A Home takes long steps, so show the walking.
-    item = { avatar, s, tag, clock: data.moved === undefined ? createClock() : roomClock, track: createTrack(32, data.kind === 'Agent' ? 5.6 : 32), walked: 0 }
+    item = { avatar, closet: wardrobe(avatar), s, tag, clock: data.moved === undefined ? createClock() : roomClock, track: createTrack(32, data.kind === 'Agent' ? 5.6 : 32), walked: 0 }
     peers.set(data.id, item)
     avatar.position.set(data.x, 0, data.z)
   }
@@ -1497,6 +1498,7 @@ function move(dt) {
   rush?.(flying(me) ? me.wing.v : me.airborne ? Math.min(24, Math.abs(me.vy || 0)) : 0, sound ? loudOf(prefs, 'wind') : 0)
   lowered += ((seated ? 0.72 : 0) - lowered) * (1 - Math.exp(-dt * 5))
   player.stride(walking, stride, me, t)
+  me.body = $('avatarChoice').value || null
   avatarStamp = dress(me, dt > 0 ? (stride * step0) / dt : 0, dt, t)
   // James: "we should add binoculars!" Hold Z.
   const raised = key('z') && !dial.open && !me.under
@@ -1601,6 +1603,7 @@ function move(dt) {
     // Feet that keep time with the ground, as your own do.
     p.walked += d.pace * dt * 2.56
     o.stride(p.walked, Math.min(1, d.pace / 2.2), { ...d, light: p.data.light }, t)
+    p.stamp = p.closet.wear(bodyFor(p.data.kind, p.data.body), { ...d, light: p.data.light }, d.pace, dt, t)
     o.rotation.order = 'YXZ'
     o.rotation.z = d.wing?.up ? -d.wing.bank : 0
     wear(scene, p, on ? null : d.wing, { x: d.x, y: o.position.y, z: d.z, yaw: d.yaw })
@@ -1655,6 +1658,7 @@ function draw(now) {
     beasts.stamp,
     woods.stamp,
     avatarStamp,
+    [...peers.values()].map((p) => p.stamp).join(),
     flicker,
   ].join('|')
 

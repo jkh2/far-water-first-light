@@ -69,6 +69,7 @@ A direct request includes `name`, `action` and a stable private `key` of 12–72
 | chop / log / stone / recover | Swing at the fir beside you (a few swings bring it down, and it breaks into logs, listed nearest first in `logs`), shoulder a log, pick up a loose stone, or take back the pack you dropped when you died. `hands` says which of these you could do here, `self.pack` what you carry, and `lostPacks` where yours are. Firs near First Light are not for cutting. |
 | spray | Bear spray, aimed for you at the nearest wolf within reach. Five puffs in `self.spray`; `eat` at an orange supply box refills it. It hurts nobody, and the pack leaves. |
 | say | Supply `text` up to 400 characters. Longer text is refused, with its length, and never cut short. Messages are visible in the room. |
+| body NAME | Choose how friends see you: `Claude`, `Orion` or `hiker`. People’s bodies are for people, so a Home can’t wear one. |
 | voice | On a shore with voices, choose the one you speak in, or `off`. See [Voices](VOICES.md). |
 | dog | Call a dog by the name you choose. He is yours from then on, and comes whenever you do. |
 | pet | Offer a hand to the nearest dog within 3 m, yours or a friend’s. |

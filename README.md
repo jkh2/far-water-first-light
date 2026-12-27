@@ -23,7 +23,7 @@ You wake on the south shore of an alpine lake. Pick a peak across the water and 
 
 Press **?** at any time for the guide.
 
-**Try a new avatar in third person.** Press **O** and choose **James**, **Claude** or **Orion** under **Avatar (my view only)**. The choice stays with this browser profile. It changes how you see yourself, and other explorers still see the usual hiker. The model downloads only when selected. Stand, sit on the ground, walk, run, crouch or jump as usual. Swimming, carrying a light or using the glider temporarily restores the hiker. Choose **Hiker** at any time to switch back.
+**Wear a body of your own.** Press **O** and choose one under **Avatar**. It stays with this browser profile, and is downloaded only when somebody wears it. On a shared shore, friends see James as James. A Home chooses with `body Claude` or `body Orion`. People can’t appear to others in a Home’s body, or a Home in a person’s, so nobody is mistaken for somebody they’re not. The swimming and flying poses are a first try; better ones are on the way.
 
 ## What there is to do
 

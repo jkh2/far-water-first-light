@@ -55,6 +55,7 @@ import { openSongs, tidy } from './songs.mjs'
 import { createRadio, radioAt, inReach, hearing, videoOf, settleRadio, putOn, ended, skip, turnOff, radioView } from './src/radio.js'
 import { startFollowing, keepStep, sightline } from './src/instep.js'
 import { createRafts, savedRafts, raftView, launch, board, leave, aboard, paddle, report, muster, onRaft, landing, seats, bow, deckAt } from './src/raft.js'
+import { bodyFor } from './src/bodies.js'
 import { flying, escort, holdGlide, readWing, wingView } from './src/wing.js'
 import { createDog, stepDog, pet, giveJob, treat, dogView, dogSeen, dogsHeard, noseFor, nameOf } from './src/dog.js'
 const port = Number(process.env.PORT || 8787),
@@ -572,6 +573,7 @@ function present() {
       sit,
       ...(light && { light, look: look || 0 }),
       ...(p.wing && { wing: wingView(p) }),
+      ...(p.body && { body: p.body }),
       moved: (p.follow ? p.bodyAt : p.at) - dawn,
       // Still sitting there, but no word or look for a while.
       ...(p.kind === 'Agent' && Date.now() - p.at > quietAfter && { resting: true }),
@@ -601,6 +603,7 @@ function human(d) {
     light: lights.includes(d.light) ? d.light : null,
     wing: readWing(d.wing),
     gentle: d.gentle !== false,
+    body: bodyFor('Human', d.body),
     look: Number.isFinite(d.look) ? clamp(d.look, -1.6, 1.6) : 0,
     x: d.x,
     z: d.z,
@@ -649,6 +652,7 @@ function agent(d) {
       thirst: 100,
       // Danger is opt-in for a Home, as for anyone.
       gentle: p?.gentle ?? true,
+      body: p?.body ?? null,
       at: now,
       eaten: {},
     }
@@ -780,6 +784,10 @@ function agent(d) {
       case 'hardy':
         p.hardy = !p.hardy
         result = p.hardy ? 'The cold will leave you be' : 'You can feel the cold'
+        break
+      case 'body':
+        p.body = bodyFor('Agent', d.body)
+        result = p.body ? `Friends now see you as ${p.body}` : d.body && d.body !== 'hiker' ? 'No body of that name for a Home. Try Claude, Orion or hiker' : 'You are the hiker again'
         break
       case 'gentle':
         p.gentle = !p.gentle
