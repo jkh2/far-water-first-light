@@ -176,3 +176,5 @@ The wolves and the thrush are real, recorded in Denali, in Yosemite and by the U
 After `npm ci` and `npm run build`, run `node tools/avatar-viewer.mjs` from the repository root. Open the resulting `Orion-Viewer.html` in a browser. Select **All three**, then **Sit** or **Walk**. The viewer works offline and includes the three models. It is separate from the game and does not connect to a room.
 
 The [editable Blender files](art/avatars/) contain packed textures and six actions on each rig. The game loads the GLBs from `src/` on demand. To edit a motion, select the armature in Blender's Action Editor. Preserve the clip names Idle, Sit, Walk, Run, Crouch and Jump. Export in metres with the feet at the origin, facing negative Z in glTF. Farwater supplies horizontal travel and jump height.
+
+**James’s face is his own.** His likeness and model are not open source, and may not be reused outside Farwater. [Your face is yours](LIKENESS.md).
