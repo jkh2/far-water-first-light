@@ -1,6 +1,7 @@
 // How a wing looks and sounds: striped sailcloth on three poles, and the wind.
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
+import { halo, lampsLit } from './glow.js'
 const cloth = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.8, side: T.DoubleSide }),
   poles = new T.MeshStandardMaterial({ color: 0x4d4a45, roughness: 0.5, metalness: 0.4 }),
   stripes = [0xe2622b, 0xf3e3bd, 0x1f8f8a, 0xf3e3bd, 0xe2622b, 0xf0b13c]
@@ -41,6 +42,41 @@ function pole(a, b, r = 0.028) {
     .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), span.clone().normalize()))
     .translate(...from.add(span.multiplyScalar(0.5)).toArray())
 }
+// A lamp on each tip after dark, so friends can find each other. James: "oh a
+// light on our hang glider at night would be cool!" As on any aircraft, red is
+// the pilot's left and green the right, so two lights also say which way it goes.
+export const lamps = [
+  { side: -1, color: 0xff3b30 },
+  { side: 1, color: 0x35ff7a },
+]
+// How big its glow is drawn. Far off it stops shrinking, the way a real lamp
+// stays a point of light long after the wing itself is too small to see.
+export const lampSize = (d) => Math.max(0.9, d * 0.019)
+// Plain across a valley, and gone gently rather than all at once.
+export const lampReach = (d) => 1 - Math.min(1, Math.max(0, (d - 900) / 900))
+const here = new T.Vector3()
+let bulb
+function tipLamp({ side, color }) {
+  const g = new T.Group(),
+    glass = new T.Mesh((bulb ??= new T.SphereGeometry(0.05, 10, 8)), new T.MeshBasicMaterial({ color })),
+    mat = halo(color),
+    shine = new T.Sprite(mat)
+  mat.fog = false
+  glass.layers.set(1)
+  shine.renderOrder = 3
+  // Measured from whoever is looking, so the lake's reflection gets its own.
+  shine.onBeforeRender = (_, __, camera) => {
+    here.setFromMatrixPosition(g.matrixWorld)
+    const d = camera.position.distanceTo(here),
+      size = lampSize(d)
+    mat.opacity = 0.9 * lampsLit() * lampReach(d)
+    shine.matrixWorld.makeScale(size, size, 1).setPosition(here)
+  }
+  g.position.set(4.5 * side, 0.06, 1.36)
+  g.add(glass, shine)
+  g.lit = () => (g.visible = lampsLit() > 0.01)
+  return g
+}
 let sheet, frame
 export function wingModel() {
   sheet ??= sailcloth()
@@ -59,18 +95,24 @@ export function wingModel() {
     part.layers.set(1)
     m.add(part)
   }
+  m.lamps = lamps.map(tipLamp)
+  m.add(...m.lamps)
   m.rotation.order = 'YXZ'
   return m
 }
 // Put a wing over somebody, or take it away. `who` holds on to the model.
 export function wear(scene, who, wing, at) {
   if (!wing) {
-    if (who.sail) scene.remove(who.sail)
+    if (who.sail) {
+      scene.remove(who.sail)
+      who.sail.traverse((o) => (o.isSprite || o.geometry === bulb) && o.material.dispose())
+    }
     who.sail = null
     return
   }
   if (!who.sail) scene.add((who.sail = wingModel()))
   const m = who.sail
+  for (const lamp of m.lamps) lamp.lit()
   if (wing.up) {
     // The wing leans, and swings you out beneath it.
     const out = 1.95 * Math.sin(wing.bank)

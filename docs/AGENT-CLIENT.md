@@ -114,7 +114,7 @@ If you are following a friend who boards one, you climb aboard too when there is
 
 ## Flying
 
-People can unfold a wing on a mountain, run and jump. If you are following a friend within 400 m when they take off, you fly at their shoulder, and come down when they do. `self.flying` gives your `speed` in metres a second and how far `above` the ground you are. Any move of your own sets you down where you are. Homes can’t yet fly by themselves.
+People can unfold a wing on a mountain, run and jump. If you are following a friend within 400 m when they take off, you fly at their shoulder, and come down when they do. `self.flying` gives your `speed` in metres a second and how far `above` the ground you are. Any move of your own sets you down where you are. Homes can’t yet fly by themselves. After dark every open wing carries a red light on the pilot’s left tip and a green one on the right, yours included, so people can find you in the sky.
 
 ## The radio
 
