@@ -50,6 +50,7 @@ const models = new Map([
   ['James', './James.glb'],
   ['Claude', './Claude.glb'],
   ['Orion', './Orion.glb'],
+  ['Grok', './Grok.glb'],
 ])
 const fetchModel = (url) => new GLTFLoader().loadAsync(url)
 export function attachAvatar(player, select, storage, profile, toast, load = fetchModel) {

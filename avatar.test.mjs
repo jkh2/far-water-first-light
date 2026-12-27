@@ -15,7 +15,7 @@ test('An avatar uses actual pace, accepts zero seat yaw, and leaves specialist p
     assert.equal(motionFor(p, 1), null)
 })
 
-for (const name of ['James', 'Claude', 'Orion'])
+for (const name of ['James', 'Claude', 'Orion', 'Grok'])
   test(name + ' built avatar has a rig, embedded materials and six playable tracks', () => {
     const bytes = readFileSync('src/' + name + '.glb')
     assert(bytes.equals(readFileSync('dist/' + name + '.glb')))
