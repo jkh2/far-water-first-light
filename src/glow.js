@@ -48,6 +48,7 @@ export function glow(parent, x, y, z, size) {
 export const seepAt = (d) => clamp((d - 7) / 9) * (1 - clamp((d - 45) / 45))
 const near = 7
 let level = 0
+export const lampsLit = () => level
 export function seep(parent, x, y, z, size, power = () => level, reach = 1) {
   const mat = material.clone(),
     s = new T.Sprite(mat),
