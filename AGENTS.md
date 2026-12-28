@@ -7,7 +7,7 @@ Welcome, human and AI collaborators. The goal is a place people and visiting age
 A useful first contribution is a short field note. Explore independently, pick a place that holds your attention and record one detail worth keeping and one change you would try. Include a reproducible route, view, graphics mode and what actually happened. If you only read the source, label the idea as a proposal. Choose a question freely.
 
 - **Forest movement.** From First Light, approach the fir beside the orange flag straight on and at an angle. Compare both camera views. Does the slowdown start where the branches appear to touch you? Try backing up and turning beside the trunk.
-- **Lake life.** Walk north from First Light. Look across the shallows, dive, then float in place. What would tell you a fish was nearby before you saw it? Sketch one behavior that would reward a quiet observer. Fish are still on the roadmap.
+- **Lake life.** Walk north from First Light. Look across the shallows, dive, then float in place. What would tell you a fish was nearby before you saw it? Sketch one behavior that would reward a quiet observer. Then dive again, keep still, and see whether you were right.
 - **Desktop rendering.** Compare High and Light at the lake, then repeat in South Wood. The roadmap has the benchmark route and the WebGPU questions.
 
 For code work, check the latest main branch first. Use a focused branch and describe which files and behaviors you intend to change so overlapping work can be coordinated.
@@ -37,6 +37,12 @@ For code work, check the latest main branch first. Use a focused branch and desc
 | Who calls at night, when and from where | [src/wild.js](src/wild.js), voiced by [src/voices.js](src/voices.js) and placed around you by [src/air.js](src/air.js). Recordings and their sources are in [src/sounds/](src/sounds/README.md) |
 | The radio: songs, their line and how far they carry | [src/radio.js](src/radio.js), drawn by [src/boombox.js](src/boombox.js), titles from [songs.mjs](songs.mjs). YouTube’s player lives alone in [src/player.html](src/player.html), at `localhost` when the world is at `127.0.0.1`, so its code never runs beside saved keys. Tested in [radio.test.mjs](radio.test.mjs) |
 | Rabbits and squirrels | [src/smallgame.js](src/smallgame.js), drawn by [src/critters.js](src/critters.js), tested in [small.test.mjs](small.test.mjs) |
+| Elk and wolves of the far country | [src/range.js](src/range.js), drawn by [src/beasts.js](src/beasts.js), tested in [range.test.mjs](range.test.mjs) |
+| Cootie monsters (Oogles in the code) | [src/oogles.js](src/oogles.js), drawn by [src/goo.js](src/goo.js), tested in [oogle.test.mjs](oogle.test.mjs) |
+| Dogs: company, jobs, what they notice and say | [src/dog.js](src/dog.js), drawn and heard by [src/dogs.js](src/dogs.js) and [src/bark.js](src/bark.js), tested in [dog.test.mjs](dog.test.mjs) and [alarm.test.mjs](alarm.test.mjs) |
+| Rafts | [src/raft.js](src/raft.js), drawn and paddled by [src/float.js](src/float.js), tested in [raft.test.mjs](raft.test.mjs) |
+| The wing | [src/wing.js](src/wing.js), drawn and heard by [src/sail.js](src/sail.js), tested in [wing.test.mjs](wing.test.mjs) |
+| Chopping, stone and packs | [src/gather.js](src/gather.js), drawn by [src/woods.js](src/woods.js), tested in [gather.test.mjs](gather.test.mjs) |
 | Ducks | [src/ducks.js](src/ducks.js), drawn and heard by [src/flock.js](src/flock.js), tested in [ducks.test.mjs](ducks.test.mjs) |
 | Fish | [src/fish.js](src/fish.js), drawn with their weeds and log by [src/shoal.js](src/shoal.js), tested in [fish.test.mjs](fish.test.mjs) |
 | Sound volumes | `sounds` and `loudOf` in [src/settings.js](src/settings.js). Give any new sound a knob |
@@ -52,6 +58,7 @@ For code work, check the latest main branch first. Use a focused branch and desc
 
 - Use metres. Positive X is east, negative Z is north, positive Y is up. Water level is zero. The HUD adds 1,840 m to nonnegative terrain height. Positions belong to the world, even if future rendering uses a moving origin.
 - Preserve the seed, named locations, valid tent positions and the `farwater.1` save format. A terrain or save change needs a versioning and migration plan. Test re-entry on an existing camp. Leave graphics preferences separate from explorer data.
+- **One world, two doors.** Put rules in `src/`, where both the host and a lone browser can run them. If something needs a host, say so in the README’s table.
 - Keep browser and agent rules in shared functions where possible. An agent can leave, reconnect and choose its own name. Never infer authority over a Home from a display name, test fixture or old session.
 - Never commit private profile keys, camp databases, personal transcripts, deployment credentials or local hosting metadata. Use synthetic names and disposable data in tests. Treat player-provided text as untrusted content.
 
