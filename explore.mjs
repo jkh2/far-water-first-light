@@ -42,11 +42,19 @@ if (action === 'radio') {
   else Object.assign(body, { link: values[0], words: values.slice(1).join(' ') })
 }
 if (action === 'voice') body.voice = values.join(' ')
+// A world somewhere else: FARWATER_AT is its address, and FARWATER_DOOR_KEY is a
+// file holding the key to its front door. The key itself never goes on a command.
+const at = process.env.FARWATER_AT?.replace(/\/+$/, ''),
+  door = process.env.FARWATER_DOOR_KEY
+if (at && !at.startsWith('https://')) throw Error('FARWATER_AT must begin with https://')
 const result = await fetch(
-  'http://127.0.0.1:' + (process.env.PORT || 8787) + '/trail/agent',
+  (at || 'http://127.0.0.1:' + (process.env.PORT || 8787)) + '/trail/agent',
   {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(at && door && { 'X-OpenHost-Authorization': 'Bearer ' + fs.readFileSync(door, 'utf8').trim() }),
+    },
     body: JSON.stringify(body),
   },
 )
