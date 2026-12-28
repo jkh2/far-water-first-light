@@ -65,6 +65,8 @@ The current world regenerates terrain and remembers camps. It has no persistent 
 
 ### 4. Invitations and presence
 
+A design is open for review in [One shared shore](docs/design/shared-shore.md). Try to break it before anyone builds it.
+
 - [ ] Prototype one private room for two remote browsers and one independently operated Home. Compare a persistent server with a managed real-time service. Decide on deployment after measuring latency, operating cost and reconnect behavior.
 - [ ] Separate public names, authenticated identities and avatar permissions. Support scoped invitations, expiry, revocation, blocking and a clear disconnect action.
 - [ ] Replace client-reported positions with validated movement. Interpolate remote avatars and handle stale connections without duplicate residents.
