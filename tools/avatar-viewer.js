@@ -40,18 +40,15 @@ const oc = new T.Mesh(
 oc.rotation.x = -Math.PI / 2
 oc.position.y = 0.002
 oc.scale.set(0.69, 0.52, 1)
-scene.add(oc)
-const oc2 = oc.clone()
-oc2.visible = false
-const oc3 = oc.clone()
-scene.add(oc2, oc3)
+const names = AVATAR_NAMES
+const shadows = names.map(() => oc.clone())
+scene.add(...shadows)
 let group = 1,
   playing = true,
   speed = 1,
   current = 'Idle',
   cast = [],
   mode = 'front'
-const names = ['Orion', 'James', 'Claude']
 function frameCamera() {
   const angle = mode === 'back' ? Math.PI : mode === 'side' ? 1.3 : mode === 'angled' ? 0.27 : 0
   const portrait = mode === 'portrait'
@@ -63,7 +60,11 @@ function frameCamera() {
   d = Math.max(
     d,
     group > 1 ? 4.08 : 0,
-    group === 3 ? 7.52 / cam.aspect : group === 2 ? 4.3 / cam.aspect : 2.05 / cam.aspect,
+    group === names.length
+      ? (sit ? 9.95 : 9.3) / cam.aspect
+      : group === 2
+        ? 4.3 / cam.aspect
+        : 2.05 / cam.aspect,
   )
   cam.position.set(d * Math.sin(angle), height + (portrait ? 0.048 : 0.14), -d * Math.cos(angle))
   orbit.target.set(0, height, 0)
@@ -101,21 +102,21 @@ function set(n) {
     a.sel.reset().play()
     if (i && n !== 'Jump')
       a.sel.time =
-        a.sel.getClip().duration * (n === 'Walk' || n === 'Run' ? [0, 0.47, 0.13][i] : i * 0.27)
+        a.sel.getClip().duration * (n === 'Walk' || n === 'Run' ? [0, 0.47, 0.13, 0.71][i] : i * 0.27)
     a.mixer.update(0)
     a.model.visible = i < group
-    const column = group === 3 ? [1, 0, -1][i] : group === 2 ? [0.5, -0.5, 0][i] : 0
+    const column = (group - 1) / 2 - i
     a.model.position.x = column * 0.91
     a.model.rotation.y = n === 'Sit' ? column * 0.09 : 0
-    const shade = [oc, oc2, oc3][i]
+    const shade = shadows[i]
     shade.visible = a.model.visible
     shade.position.x = a.model.position.x
   }
-  base.scale.setScalar(group === 1 ? 0.75 : group === 2 ? 0.84 : 1)
+  base.scale.setScalar(group === 1 ? 0.75 : group === 2 ? 0.84 : 1.26)
   $('pair').classList.toggle('active', group === 2)
-  $('pair').textContent = group === 2 ? 'Orion solo' : 'With James'
-  $('all').classList.toggle('active', group === 3)
-  $('all').textContent = group === 3 ? 'Orion solo' : 'All three'
+  $('pair').textContent = group === 2 ? names[0] + ' solo' : 'With James'
+  $('all').classList.toggle('active', group === names.length)
+  $('all').textContent = group === names.length ? names[0] + ' solo' : 'All four'
   document.querySelectorAll('[data-move]').forEach((b) => {
     b.classList.toggle('active', b.dataset.move === n)
     b.setAttribute('aria-pressed', String(b.dataset.move === n))
@@ -164,14 +165,14 @@ async function init() {
     set(current)
   }
   $('all').onclick = () => {
-    group = group === 3 ? 1 : 3
+    group = group === names.length ? 1 : names.length
     mode = 'front'
     set(current)
   }
   $('download').onclick = () => {
     let a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([cast[0].raw], { type: 'model/gltf-binary' }))
-    a.download = 'Orion.glb'
+    a.download = names[0] + '.glb'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }

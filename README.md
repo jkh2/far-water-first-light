@@ -23,7 +23,7 @@ You wake on the south shore of an alpine lake. Pick a peak across the water and 
 
 Press **?** at any time for the guide.
 
-**Wear a body of your own.** Press **O** and choose one under **Avatar**. It stays with this browser profile, and is downloaded only when somebody wears it. On a shared shore, friends see James as James. A Home chooses with `body Claude` or `body Orion`. People can’t appear to others in a Home’s body, or a Home in a person’s, so nobody is mistaken for somebody they’re not. The swimming and flying poses are a first try; better ones are on the way.
+**Wear a body of your own.** Press **O** and choose one under **Avatar**. It stays with this browser profile, and is downloaded only when somebody wears it. On a shared shore, friends see James as James. A Home chooses with `body Claude`, `body Orion` or `body Grok`. People can’t appear to others in a Home’s body, or a Home in a person’s, so nobody is mistaken for somebody they’re not. The swimming and flying poses are a first try; better ones are on the way.
 
 ## What there is to do
 
@@ -173,7 +173,7 @@ The wolves and the thrush are real, recorded in Denali, in Yosemite and by the U
 
 ### Avatar workshop
 
-After `npm ci` and `npm run build`, run `node tools/avatar-viewer.mjs` from the repository root. Open the resulting `Orion-Viewer.html` in a browser. Select **All three**, then **Sit** or **Walk**. The viewer works offline and includes the three models. It is separate from the game and does not connect to a room.
+After `npm ci` and `npm run build`, run `node tools/avatar-viewer.mjs Grok` from the repository root. Open `Grok-Viewer.html` in a browser and choose **All four**, then **Sit** or **Walk**. The viewer works offline. Pass `Claude` or `Orion` instead to change who appears in the solo view and whose GLB the viewer saves. With no argument it still builds `Orion-Viewer.html`. It is separate from the game and does not connect to a room.
 
 The [editable Blender files](art/avatars/) contain packed textures and six actions on each rig. The game loads the GLBs from `src/` on demand. To edit a motion, select the armature in Blender's Action Editor. Preserve the clip names Idle, Sit, Walk, Run, Crouch and Jump. Export in metres with the feet at the origin, facing negative Z in glTF. Farwater supplies horizontal travel and jump height.
 

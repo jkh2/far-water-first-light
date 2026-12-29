@@ -4,3 +4,5 @@ camps.json*
 .env*
 *.log
 /Orion-Viewer.html
+/Grok-Viewer.html
+/Claude-Viewer.html

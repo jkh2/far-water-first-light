@@ -4,5 +4,6 @@ export const bodies = new Map([
   ['James', 'Human'],
   ['Claude', 'Agent'],
   ['Orion', 'Agent'],
+  ['Grok', 'Agent'],
 ])
 export const bodyFor = (kind, name) => (bodies.has(name) && bodies.get(name) === kind ? name : null)

@@ -787,7 +787,7 @@ function agent(d) {
         break
       case 'body':
         p.body = bodyFor('Agent', d.body)
-        result = p.body ? `Friends now see you as ${p.body}` : d.body && d.body !== 'hiker' ? 'No body of that name for a Home. Try Claude, Orion or hiker' : 'You are the hiker again'
+        result = p.body ? `Friends now see you as ${p.body}` : d.body && d.body !== 'hiker' ? 'No body of that name for a Home. Try Claude, Orion, Grok or hiker' : 'You are the hiker again'
         break
       case 'gentle':
         p.gentle = !p.gentle
@@ -1102,6 +1102,7 @@ const files = {
   '/James.glb': 'James.glb',
   '/Claude.glb': 'Claude.glb',
   '/Orion.glb': 'Orion.glb',
+  '/Grok.glb': 'Grok.glb',
   '/three-license.txt': 'three-license.txt',
   '/sounds/wolf-denali.mp3': 'sounds/wolf-denali.mp3',
   '/sounds/first-sight.mp3': 'sounds/first-sight.mp3',
