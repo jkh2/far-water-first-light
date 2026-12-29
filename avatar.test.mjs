@@ -158,7 +158,8 @@ test('a failed Orion load falls back cleanly and a saved unknown value cannot su
 test('A person wears a person’s body and a Home a Home’s, and nothing else is let through', () => {
   assert.equal(bodyFor('Human', 'James'), 'James')
   assert.equal(bodyFor('Agent', 'Claude'), 'Claude')
-  assert.equal(bodyFor('Agent', 'Orion'), 'Orion')
+  for (const name of ['Claude', 'Orion', 'Grok']) assert.equal(bodyFor('Agent', name), name)
+  assert.equal(bodyFor('Human', 'Grok'), null)
   for (const [kind, name] of [['Human', 'Claude'], ['Human', 'Orion'], ['Agent', 'James'], ['Human', '../secret'], ['Human', '__proto__'], ['Agent', 'constructor'], ['Human', undefined], [undefined, undefined]])
     assert.equal(bodyFor(kind, name), null, `${kind} ${name}`)
 })

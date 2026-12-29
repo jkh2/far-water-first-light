@@ -1120,7 +1120,17 @@ const files = {
 // folder is played instead. Handy for one you may use but not pass on.
 const ownSounds = process.env.FARWATER_SOUNDS
 const hasOwn = (name) => !!ownSounds && /^[a-z0-9-]+\.(wav|mp3|ogg)$/.test(name) && existsSync(ownSounds + '/' + name)
-const nearby = (req) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
+// A world with a public address (FARWATER_PUBLIC, like https://farwater.example)
+// sits behind a front door, and then every visitor seems to come from this
+// machine. So an address proves nothing there: the only proof of being at home
+// is the header that door adds for its owner, named by FARWATER_OWNER_HEADER.
+// Set it only if the door removes that header from everybody else.
+const publicly = process.env.FARWATER_PUBLIC?.replace(/\/+$/, ''),
+  ownerHeader = process.env.FARWATER_OWNER_HEADER?.toLowerCase()
+const nearby = (req) =>
+  publicly
+    ? !!ownerHeader && req.headers[ownerHeader] === 'true'
+    : ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
 const server = http.createServer(async (req, res) => {
   req.url = req.url.split('?')[0]
   function send(data, s = 200) {
@@ -1135,7 +1145,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST') {
       if (
         req.headers.origin &&
-        req.headers.origin !== 'http://' + req.headers.host
+        req.headers.origin !== (publicly || 'http://' + req.headers.host)
       )
         return send({}, 403)
       // Speech in, words out. Only for people at this machine.
