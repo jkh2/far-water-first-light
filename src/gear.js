@@ -53,6 +53,7 @@ export function hiker(coat = 0xc75d25) {
     legs = [],
     arms = []
   p.add(body)
+  p.hikerBody = body
   const footShadow = shade(p, 0.36)
   blob(body, coat, 0, 1.13, 0, 0.278, 0.42, 0.19)
   blob(body, coat, 0, 1.39, 0.06, 0.26, 0.134, 0.204)

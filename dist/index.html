@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <title>Farwater | Alpine Basin</title>
-    <meta name="farwater-version" content="bddcfaf" />
+    <meta name="farwater-version" content="6b6c609" />
     <meta
       name="viewport"
       content="width=device-width,initial-scale=1,viewport-fit=cover"
@@ -165,7 +165,7 @@
       ></meter>
     </div>
     <dialog id="sheet">
-      <button id="close" aria-label="Close">×</button><small>FARWATER · version bddcfaf</small>
+      <button id="close" aria-label="Close">×</button><small>FARWATER · version 6b6c609</small>
       <h2 id="title"></h2>
       <section id="guidePage">
         <p>
@@ -175,6 +175,10 @@
           stick. Steep slopes, thick grass and low branches slow you down. Steer
           around solid trunks. Press <b>X</b> to sit and look around on land or
           a deck. Hunger and thirst slow down. Press X again, move or jump to stand.
+        </p>
+        <p>
+          In <b>Settings (O)</b>, choose <b>James</b>, <b>Claude</b>, <b>Orion</b> or <b>Grok</b> under Avatar.
+          Friends on the same shore see you as James. Claude, Orion and Grok are Homes’ bodies, so those show only in your own view.
         </p>
         <p>
           Tap <b>Space</b> to jump. Hold <b>C</b> to crouch or dive. Walk into
@@ -275,6 +279,15 @@
         >
         <label><input id="gentle" type="checkbox" /> Peaceful: cootie monsters and wolves leave me be</label>
         <label><input id="hardy" type="checkbox" /> I never get cold</label>
+        <label>Avatar
+          <select id="avatarChoice">
+            <option value="">Hiker</option>
+            <option value="James">James</option>
+            <option value="Claude">Claude</option>
+            <option value="Orion">Orion</option>
+            <option value="Grok">Grok</option>
+          </select>
+        </label>
         <button id="quality">Graphics</button>
         <h3>Sound</h3>
         <div id="volumes"></div>
@@ -369,6 +382,6 @@
         </details>
       </section>
     </dialog>
-    <script src="farwater.js?v=39"></script>
+    <script src="farwater.js?v=42"></script>
   </body>
 </html>

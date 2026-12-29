@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>
+    For {{primary}} · Farwater
+  </title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: radial-gradient(ellipse at 50% 37%, #f6fbff 4%, #e4edf5 33%, #a1bdc9 100%);
+      color: #183b3b;
+      font: 15px system-ui;
+      height: 100dvh;
+      overflow: hidden;
+    }
+    #stage {
+      height: 100%;
+      position: relative;
+    }
+    canvas {
+      display: block;
+      touch-action: none;
+    }
+    header {
+      position: absolute;
+      top: 5%;
+      left: 4%;
+      pointer-events: none;
+    }
+    h1 {
+      font: normal clamp(36px, 5.6vw, 76px) / 1.05 Georgia;
+      letter-spacing: -0.05em;
+      margin: 0.18em 0;
+    }
+    small {
+      font-weight: 700;
+      letter-spacing: 0.17em;
+      font-size: 11px;
+    }
+    p {
+      font: italic 18px Georgia;
+      margin: 7px 0;
+    }
+    nav,
+    aside,
+    footer,
+    .top {
+      position: absolute;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    nav {
+      left: 4%;
+      top: 35%;
+      flex-direction: column;
+    }
+    button {
+      cursor: pointer;
+      font: 600 14px system-ui;
+      color: inherit;
+      background: #ffffff94;
+      border: 1px solid #254b4d33;
+      border-radius: 9px;
+      padding: 11px 18px;
+      transition:
+        background 0.12s,
+        color 0.12s;
+    }
+    button.active,
+    button:hover,
+    #download {
+      background: #173b39;
+      color: white;
+    }
+    button:focus-visible {
+      outline: 3px solid #b0591a;
+    }
+    #pair {
+      background: #d8f4ff;
+      border: 1px solid #7babbc;
+      color: #1b4253;
+    }
+    #pair:hover,
+    #pair.active {
+      background: #246080;
+      color: white;
+    }
+    aside {
+      bottom: 4%;
+      right: 4%;
+    }
+    footer {
+      bottom: 4%;
+      left: 4%;
+      font-size: 13px;
+      background: #f4f6efd9;
+      border-radius: 8px;
+      padding: 11px 12px;
+    }
+    .top {
+      right: 4%;
+      top: 5%;
+      flex-direction: column;
+    }
+    #wait {
+      position: absolute;
+      top: 45%;
+      left: 48%;
+    }
+    @media (max-width: 930px) {
+      footer {
+        display: none;
+      }
+      aside {
+        justify-content: center;
+        left: 0;
+        right: 0;
+        bottom: 2%;
+      }
+      button {
+        padding: 9px 14px;
+      }
+      #stage {
+        height: 94%;
+      }
+    }
+    @media (max-width: 700px), (max-height: 580px) {
+      nav {
+        top: auto;
+        bottom: 56px;
+        left: 0;
+        width: 100%;
+        flex-direction: row;
+        justify-content: center;
+      }
+      aside {
+        bottom: 10px;
+        left: 0;
+        right: auto;
+        width: 100%;
+        justify-content: center;
+      }
+      button {
+        font-size: 12px;
+        padding: 8px;
+      }
+      header p,
+      footer {
+        display: none;
+      }
+      #stage {
+        height: calc(100% - 178px);
+        top: 68px;
+      }
+      header,
+      .top {
+        top: 2%;
+      }
+      .top {
+        flex-direction: row;
+      }
+      small {
+        font-size: 8px;
+      }
+      h1 {
+        font-size: 31px;
+      }
+      nav,
+      aside {
+        gap: 4px;
+      }
+    }
+    @media (max-width: 550px) {
+      header small {
+        display: none;
+      }
+      header h1 {
+        font-size: 26px;
+      }
+      .top {
+        right: 2%;
+        gap: 3px;
+      }
+      .top button {
+        padding: 8px 5px;
+        font-size: 11px;
+      }
+    }
+    @media (max-width: 400px) {
+      button {
+        padding: 8px 5px;
+        font-size: 11px;
+      }
+      nav,
+      aside {
+        gap: 3px;
+      }
+      small {
+        font-size: 7px;
+      }
+    }
+  </style>
+  <div id="stage"></div>
+  <header>
+    <small>FARWATER &nbsp; / &nbsp; FIRST LIGHT</small>
+    <h1>{{primary}}</h1>
+    <p>Sentinel</p>
+  </header>
+  <nav aria-label="Motions">
+    <button data-move="Idle">Stand still</button><button data-move="Sit">Sit</button
+    ><button data-move="Walk">Walk</button><button data-move="Run">Run</button
+    ><button data-move="Crouch">Crouch</button><button data-move="Jump">Jump</button>
+  </nav>
+  <aside>
+    <button id="play">Pause</button><button id="half">0.5×</button><button id="closeup">Portrait</button
+    ><button id="front">Back view</button><button id="reset">Front view</button>
+  </aside>
+  <footer>Drag to orbit &nbsp; · &nbsp; Scroll to zoom &nbsp; · &nbsp; Right-drag to pan</footer>
+  <div class="top">
+    <button id="pair">With James</button><button id="all">All four</button
+    ><button id="download">Save GLB ↓</button>
+  </div>
+  <span id="wait">Loading…</span>
+</html>
